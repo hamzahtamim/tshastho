@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
 import { ArrowLeft, Loader2, Sparkles, Plus } from "lucide-react";
 
 async function api(url: string, method = "GET", body?: any) {
@@ -74,29 +75,30 @@ export default function IncentivesPage() {
   async function apply() {
     if (!confirm(`${month} incentives: add to payroll? Previous auto incentives will be replaced.`)) return;
     setBusy(true); setMsg("");
-    try { const r = await api("/api/diagnostic/hr/incentives/run", "POST", { month }); setMsg(`${r.count} ta incentive (${money(r.total)}) payroll-e joreche ✓. Payroll-e giye "Abar generate" chapun.`); } catch (e: any) { setMsg(e.message); }
+    try { const r = await api("/api/diagnostic/hr/incentives/run", "POST", { month }); setMsg(`${r.count}ta incentive (${money(r.total)}) payroll-e joreche ✓. Payroll-e giye "Abar generate" chapun.`); } catch (e: any) { setMsg(e.message); }
     setBusy(false);
   }
 
   if (loading || !user) return <div className="p-8 text-center text-slate-500">Loading...</div>;
   const amountLabel = f.mode === "PERCENT" ? "Percent (%)" : f.mode === "SLAB" ? "—" : "Amount (৳)";
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4">
-      <Link href="/diagnostic/hr" className="flex items-center gap-1 text-sm font-semibold text-blue-600"><ArrowLeft size={14} /> Staff HR</Link>
-      <div><h1 className={ui.h1}>Incentive</h1><p className={ui.sub}>Create rules, preview, then add to payroll automatically</p></div>
-      {msg && <div className="rounded-xl bg-blue-50 p-3 text-sm font-semibold text-blue-700">{msg}</div>}
+    <div className="mx-auto max-w-3xl space-y-4">
+      <PageHead title="Incentive" sub="Create rules, preview, then add to payroll automatically" icon={Sparkles}>
+        <Link href="/diagnostic/hr" className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg"><ArrowLeft size={15} /> Staff HR</Link>
+      </PageHead>
+      {msg && <div className="rounded-2xl bg-blue-50 p-3 text-sm font-semibold text-blue-700">{msg}</div>}
 
-      <div className={ui.card + " space-y-3"}>
-        <div className="font-bold">Preview and apply</div>
+      <div className={CARD + " space-y-3"}>
+        <div className="font-black">Preview and apply</div>
         <div className="flex gap-2">
           <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={ui.field} />
           <button onClick={apply} disabled={busy || !prev?.items?.length} className={ui.btn + " flex items-center gap-1 whitespace-nowrap disabled:opacity-50"}>{busy ? <Loader2 className="animate-spin" size={14} /> : <Sparkles size={14} />} Payroll-e apply</button>
         </div>
         {prev && (
           <div className="space-y-2">
-            <div className="text-sm font-bold text-emerald-700">Total incentive: {money(prev.total)}</div>
+            <div className="rounded-2xl bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-700">Total incentive: {money(prev.total)}</div>
             {prev.byStaff.map((s: any) => (
-              <div key={s.staffId} className="rounded-xl bg-slate-50 p-2 text-sm">
+              <div key={s.staffId} className="rounded-xl bg-slate-50 p-2.5 text-sm">
                 <div className="flex justify-between font-bold"><span>{s.name}</span><span>{money(s.total)}</span></div>
                 {prev.items.filter((i: any) => i.staffId === s.staffId).map((i: any, k: number) => (
                   <div key={k} className="flex justify-between text-xs text-slate-500"><span>{i.ruleName} ({METRIC[i.metric]}: {i.value})</span><span>{money(i.amount)}</span></div>
@@ -109,44 +111,44 @@ export default function IncentivesPage() {
       </div>
 
       <div className="space-y-2">
-        <div className="text-sm font-bold">Rules</div>
+        <div className="px-1 text-sm font-black text-slate-700">Rules</div>
         {rules.map((r) => (
-          <div key={r.id} className={ui.card + " !p-3 flex items-center gap-3 " + (r.isActive ? "" : "opacity-50")}>
+          <div key={r.id} className={CARD + " !p-3 flex items-center gap-3 " + (r.isActive ? "" : "opacity-50")}>
             <div className="min-w-0 flex-1"><div className="font-bold">{r.name}</div><div className="text-xs text-slate-500">{describe(r, roles)}</div></div>
             <button onClick={() => toggle(r)} className={ui.btnGhost}>{r.isActive ? "Off" : "On"}</button>
           </div>
         ))}
-        {rules.length === 0 && <div className={ui.card + " text-center text-slate-500"}>No rules yet</div>}
+        {rules.length === 0 && <div className={CARD + " text-center text-slate-500"}>No rules yet</div>}
       </div>
 
-      <div className={ui.card + " space-y-3"}>
-        <div className="flex items-center gap-2 font-bold"><Plus size={16} /> Notun rule</div>
+      <div className={CARD + " space-y-3"}>
+        <div className="flex items-center gap-2 font-black"><Plus size={16} /> Notun rule</div>
         <div className="flex flex-wrap gap-1.5">
           {PRESETS.map((p) => <button key={p.label} onClick={() => setF({ ...f, ...p.v })} className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{p.label}</button>)}
         </div>
         <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Rule name" className={ui.field} />
         <div className="grid grid-cols-2 gap-2">
-          <div><label className={ui.label}>Applies to (role)</label>
+          <div className="min-w-0"><label className={ui.label}>Applies to (role)</label>
             <select value={f.scopeRole} onChange={(e) => setF({ ...f, scopeRole: e.target.value })} className={ui.field}><option value="">Shob role</option>{Object.entries(roles).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-          <div><label className={ui.label}>Ba ekjon staff</label>
+          <div className="min-w-0"><label className={ui.label}>Ba ekjon staff</label>
             <select value={f.scopeStaffId} onChange={(e) => setF({ ...f, scopeStaffId: e.target.value })} className={ui.field}><option value="">Shobai</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.name || s.email}</option>)}</select></div>
-          <div><label className={ui.label}>Kisher upor</label>
+          <div className="min-w-0"><label className={ui.label}>Kisher upor</label>
             <select value={f.metric} onChange={(e) => setF({ ...f, metric: e.target.value })} className={ui.field}>{Object.entries(METRIC).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-          <div><label className={ui.label}>Kibhabe</label>
+          <div className="min-w-0"><label className={ui.label}>Kibhabe</label>
             <select value={f.mode} onChange={(e) => setF({ ...f, mode: e.target.value })} className={ui.field}>{Object.entries(MODE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-          {f.mode !== "SLAB" && <div><label className={ui.label}>{amountLabel}</label><input type="number" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={ui.field} /></div>}
-          {f.mode !== "SLAB" && <div><label className={ui.label}>{f.mode === "FLAT_IF" ? "Target (≥)" : "Threshold (above)"}</label><input type="number" value={f.threshold} onChange={(e) => setF({ ...f, threshold: e.target.value })} className={ui.field} /></div>}
+          {f.mode !== "SLAB" && <div className="min-w-0"><label className={ui.label}>{amountLabel}</label><input type="number" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={ui.field} /></div>}
+          {f.mode !== "SLAB" && <div className="min-w-0"><label className={ui.label}>{f.mode === "FLAT_IF" ? "Target (≥)" : "Threshold (above)"}</label><input type="number" value={f.threshold} onChange={(e) => setF({ ...f, threshold: e.target.value })} className={ui.field} /></div>}
         </div>
         {f.mode === "SLAB" && (
           <div><label className={ui.label}>Slab (protiti line-e min:amount)</label>
             <textarea value={f.slabs} onChange={(e) => setF({ ...f, slabs: e.target.value })} rows={3} placeholder={"200:2000\n300:4000"} className={ui.area} /></div>
         )}
         <div className="grid grid-cols-3 gap-2">
-          <div><label className={ui.label}>Min score</label><input type="number" value={f.minScore} onChange={(e) => setF({ ...f, minScore: e.target.value })} placeholder="ixtiyari" className={ui.field} /></div>
-          <div><label className={ui.label}>Cap (৳)</label><input type="number" value={f.capAmount} onChange={(e) => setF({ ...f, capAmount: e.target.value })} placeholder="ixtiyari" className={ui.field} /></div>
-          <div><label className={ui.label}>Kon tarikh theke</label><input type="date" value={f.effectiveFrom} onChange={(e) => setF({ ...f, effectiveFrom: e.target.value })} className={ui.field} /></div>
+          <div className="min-w-0"><label className={ui.label}>Min score</label><input type="number" value={f.minScore} onChange={(e) => setF({ ...f, minScore: e.target.value })} placeholder="ixtiyari" className={ui.field} /></div>
+          <div className="min-w-0"><label className={ui.label}>Cap (৳)</label><input type="number" value={f.capAmount} onChange={(e) => setF({ ...f, capAmount: e.target.value })} placeholder="ixtiyari" className={ui.field} /></div>
+          <div className="min-w-0"><label className={ui.label}>Kon tarikh theke</label><input type="date" value={f.effectiveFrom} onChange={(e) => setF({ ...f, effectiveFrom: e.target.value })} className={ui.field} /></div>
         </div>
-        <button onClick={save} className={ui.btn}>Rule save</button>
+        <button onClick={save} className={ui.btn + " w-full"}>Rule save</button>
       </div>
     </div>
   );

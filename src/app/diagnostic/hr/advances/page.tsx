@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
 import { ArrowLeft, Loader2, Wallet } from "lucide-react";
 
 const J = { credentials: "include" as const, headers: { "Content-Type": "application/json" } };
@@ -63,14 +64,13 @@ export default function AdvancesPage() {
   if (loading || !user) return <div className="p-10 flex justify-center"><Loader2 className="animate-spin" /></div>;
 
   return (
-    <div className="max-w-3xl mx-auto p-4 space-y-4">
-      <Link href="/diagnostic/hr" className="inline-flex items-center gap-1 text-sm text-slate-500"><ArrowLeft size={14} /> HR</Link>
-      <div className="rounded-3xl bg-gradient-to-r from-blue-600 to-teal-500 p-5 text-white">
-        <div className="flex items-center gap-2 text-lg font-semibold"><Wallet size={20} /> Advance / Loan</div>
-        <div className="text-sm opacity-90">Give staff an advance or loan; it is deducted in installments from payroll</div>
-      </div>
+    <div className="mx-auto max-w-3xl space-y-4">
+      <PageHead title="Advance / Loan" sub="Give staff an advance or loan; it is deducted in installments from payroll" icon={Wallet}>
+        <Link href="/diagnostic/hr" className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg"><ArrowLeft size={15} /> HR</Link>
+      </PageHead>
 
-      <div className={ui.card + " space-y-3"}>
+      <div className={CARD + " space-y-3"}>
+        <div className="font-black">Notun advance / loan</div>
         <select className={ui.field} value={f.staffId} onChange={(e) => setF({ ...f, staffId: e.target.value })}>
           <option value="">Select staff</option>
           {staff.map((s) => <option key={s.id} value={s.id}>{s.name || s.user?.name || s.id}{s.role ? " (" + s.role + ")" : ""}</option>)}
@@ -89,23 +89,23 @@ export default function AdvancesPage() {
         </div>
         <input className={ui.field} type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
         <input className={ui.field} placeholder="Karon (optional)" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
-        {msg && <div className="text-sm text-rose-600">{msg}</div>}
-        <button disabled={busy} className={ui.btn} onClick={save}>{busy ? "Saving..." : "Give advance"}</button>
+        {msg && <div className="text-sm font-semibold text-rose-600">{msg}</div>}
+        <button disabled={busy} className={ui.btn + " w-full"} onClick={save}>{busy ? "Saving..." : "Give advance"}</button>
       </div>
 
       <div className="space-y-2">
-        {rows.length === 0 && <div className={ui.card + " text-sm text-slate-500"}>No advances</div>}
+        {rows.length === 0 && <div className={CARD + " text-center text-sm text-slate-500"}>No advances</div>}
         {rows.map((a) => (
-          <div key={a.id} className={ui.card + " flex items-start justify-between gap-3"}>
+          <div key={a.id} className={CARD + " flex items-start justify-between gap-3 !p-4"}>
             <div className="min-w-0">
-              <div className="font-semibold">{a.staffName} <span className="text-xs text-slate-400">{a.kind}</span></div>
+              <div className="font-black">{a.staffName} <span className="text-xs font-bold text-slate-400">{a.kind}</span></div>
               <div className="text-xs text-slate-500">{a.date} · kisti {money(a.installment)}{a.reason ? " · " + a.reason : ""}</div>
               <div className="mt-1 text-sm">Total {money(a.amount)} · baki <b className="text-rose-600">{money(a.remaining)}</b></div>
             </div>
-            <div className="text-right shrink-0">
-              <span className={"text-[11px] px-2 py-0.5 rounded-full " + (STYLE[a.status] || "bg-slate-100")}>{a.status}</span>
+            <div className="shrink-0 text-right">
+              <span className={"rounded-full px-2.5 py-1 text-[11px] font-bold " + (STYLE[a.status] || "bg-slate-100")}>{a.status}</span>
               {a.status === "ACTIVE" && Number(a.recovered) === 0 && (
-                <div><button className="mt-2 text-xs text-rose-600 underline" onClick={() => cancel(a)}>Cancel</button></div>
+                <div><button className="mt-2 text-xs font-bold text-rose-600 underline" onClick={() => cancel(a)}>Cancel</button></div>
               )}
             </div>
           </div>

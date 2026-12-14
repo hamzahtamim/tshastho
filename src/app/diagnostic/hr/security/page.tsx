@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
 import { ArrowLeft, Loader2, ShieldCheck, LogOut, KeyRound, History, MonitorSmartphone } from "lucide-react";
 
 const J = { credentials: "include" as const, headers: { "Content-Type": "application/json" } };
@@ -52,28 +53,26 @@ export default function SecurityPage() {
   const nm = (id: string) => d.who[id]?.name || d.who[id]?.email || "—";
 
   return (
-    <div className="max-w-3xl mx-auto p-4 space-y-4">
-      <Link href="/diagnostic/hr" className="inline-flex items-center gap-1 text-sm text-slate-500"><ArrowLeft size={14} /> HR</Link>
-      <div className="rounded-3xl bg-gradient-to-r from-blue-600 to-teal-500 p-5 text-white">
-        <div className="flex items-center gap-2 text-lg font-semibold"><ShieldCheck size={20} /> Security</div>
-        <div className="text-sm opacity-90">Login history, active sessions, force logout and sensitive-action PIN</div>
-      </div>
+    <div className="mx-auto max-w-3xl space-y-4">
+      <PageHead title="Security" sub="Login history, active sessions, force logout and sensitive-action PIN" icon={ShieldCheck}>
+        <Link href="/diagnostic/hr" className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg"><ArrowLeft size={15} /> HR</Link>
+      </PageHead>
 
-      <div className="flex gap-2 flex-wrap">
-        {([["sessions", "Sessions", MonitorSmartphone], ["events", "Login history", History], ["pin", "PIN", KeyRound]] as any[]).map(([k, l, I]) => (
+      <div className="flex flex-wrap gap-2">
+        {(([["sessions", "Sessions", MonitorSmartphone], ["events", "Login history", History], ["pin", "PIN", KeyRound]]) as any[]).map(([k, l, I]) => (
           <button key={k} onClick={() => { setTab(k); setMsg(""); }}
             className={tab === k ? ui.btn : ui.btnGhost}><I size={14} className="inline mr-1" />{l}</button>
         ))}
       </div>
-      {msg && <div className={ui.card + " text-sm"}>{msg}</div>}
+      {msg && <div className={CARD + " !p-3 text-sm"}>{msg}</div>}
 
       {tab === "sessions" && (
         <div className="space-y-2">
-          {d.sessions.length === 0 && <div className={ui.card + " text-sm text-slate-500"}>No active sessions</div>}
+          {d.sessions.length === 0 && <div className={CARD + " text-sm text-slate-500"}>No active sessions</div>}
           {d.sessions.map((s: any) => (
-            <div key={s.id} className={ui.card + " flex items-center justify-between gap-3"}>
+            <div key={s.id} className={CARD + " !p-4 flex items-center justify-between gap-3"}>
               <div className="min-w-0">
-                <div className="font-medium text-sm">{nm(s.userId)} <span className={ui.pill}>{d.who[s.userId]?.role}</span></div>
+                <div className="text-sm font-medium">{nm(s.userId)} <span className={ui.pill}>{d.who[s.userId]?.role}</span></div>
                 <div className="text-xs text-slate-500">{device(s.userAgent)} · {s.ipAddress || "ip?"} · {fmt(s.createdAt)}</div>
               </div>
               {s.userId !== d.me && (
@@ -90,9 +89,9 @@ export default function SecurityPage() {
 
       {tab === "events" && (
         <div className="space-y-2">
-          {d.events.length === 0 && <div className={ui.card + " text-sm text-slate-500"}>No events yet</div>}
+          {d.events.length === 0 && <div className={CARD + " text-sm text-slate-500"}>No events yet</div>}
           {d.events.map((e: any) => (
-            <div key={e.id} className={ui.card + " flex items-center justify-between gap-3"}>
+            <div key={e.id} className={CARD + " !p-4 flex items-center justify-between gap-3"}>
               <div className="min-w-0">
                 <div className="text-sm font-medium">{nm(e.userId)}</div>
                 <div className="text-xs text-slate-500">{device(e.userAgent)} · {e.ip || "ip?"}{e.note ? " · " + e.note : ""}</div>
@@ -107,7 +106,7 @@ export default function SecurityPage() {
       )}
 
       {tab === "pin" && (
-        <div className={ui.card + " space-y-3"}>
+        <div className={CARD + " space-y-3"}>
           <div className="text-sm text-slate-600">
             {d.hasPin ? "PIN is set. This PIN is required for sensitive actions (payroll lock/pay, advance, salary change)." : "No PIN set. Once set, sensitive actions will ask for it."}
           </div>

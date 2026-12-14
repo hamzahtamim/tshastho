@@ -3,7 +3,8 @@ import { useEffect, useState, useCallback } from "react";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
 import { fileSrc } from "@/lib/diagnostic/fileUrl";
-import { Loader2, BadgeCheck, Check } from "lucide-react";
+import { Loader2, BadgeCheck, Check, ListChecks, Laptop, GraduationCap, Star } from "lucide-react";
+import { CARD, PageHead, Tiles } from "@/components/diagnostic/dashboard/PageKit";
 
 const J = { credentials: "include" as const, headers: { "Content-Type": "application/json" } };
 const today = () => new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
@@ -42,56 +43,64 @@ export default function MyHrPage() {
 
   if (loading || !user) return <div className="p-10 flex justify-center"><Loader2 className="animate-spin" /></div>;
   const open = items.filter((x) => !x.done).length;
+  const waiting = aps.filter((x) => x.status === "SUBMITTED").length;
 
   return (
-    <div className="max-w-3xl mx-auto p-4 space-y-4">
-      <div className="rounded-3xl bg-gradient-to-r from-blue-600 to-teal-500 p-5 text-white">
-        <div className="flex items-center gap-2 text-lg font-semibold"><BadgeCheck size={20} /> My HR</div>
-        <div className="text-sm opacity-90">My assets, checklist, training and appraisal</div>
-      </div>
-      {msg && <div className={ui.card + " text-sm text-rose-600"}>{msg}</div>}
+    <div className="mx-auto max-w-3xl space-y-4">
+      <PageHead title="My HR" sub="My assets, checklist, training and appraisal" icon={BadgeCheck} />
+      {msg && <div className={CARD + " !p-3 text-sm font-semibold text-rose-600"}>{msg}</div>}
 
-      {aps.filter((x) => x.status === "SUBMITTED").length > 0 && <div className="rounded-2xl bg-amber-50 text-amber-800 text-sm p-3">Your appraisal is awaiting your acknowledgement</div>}
+      {aps.filter((x) => x.status === "SUBMITTED").length > 0 && <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-800">Your appraisal is awaiting your acknowledgement</div>}
 
-      <div className={ui.card + " space-y-2"}>
-        <div className="font-semibold text-sm">Amar checklist {items.length > 0 && <span className="text-xs text-slate-400">({open} baki)</span>}</div>
+      <Tiles items={[
+        { l: "Checklist baki", v: open, ic: ListChecks, tone: open > 0 ? "amber" : "green" },
+        { l: "Assets", v: assets.length, ic: Laptop, tone: "blue" },
+        { l: "Training", v: trs.length, ic: GraduationCap, tone: "violet" },
+        { l: "Appraisal", v: aps.length, ic: Star, tone: waiting > 0 ? "rose" : "slate" },
+      ]} />
+
+      <div className={CARD + " space-y-3"}>
+        <div className="font-black text-slate-900">Amar checklist {items.length > 0 && <span className="text-xs font-bold text-slate-400">({open} baki)</span>}</div>
         {items.length === 0 && <div className="text-sm text-slate-500">No items</div>}
         {items.map((x) => (
-          <div key={x.id} className="flex items-center gap-3">
-            <button onClick={() => tick(x)} className={"h-6 w-6 rounded-full border flex items-center justify-center shrink-0 " + (x.done ? "bg-emerald-500 border-emerald-500 text-white" : "border-slate-300")}>{x.done && <Check size={14} />}</button>
+          <div key={x.id} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+            <button onClick={() => tick(x)} className={"flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 " + (x.done ? "border-emerald-500 bg-emerald-500 text-white" : "border-slate-300 bg-white")}>{x.done && <Check size={14} />}</button>
             <div className="min-w-0">
-              <div className={"text-sm " + (x.done ? "line-through text-slate-400" : "")}>{x.title}</div>
+              <div className={"text-sm font-semibold " + (x.done ? "text-slate-400 line-through" : "text-slate-900")}>{x.title}</div>
               <div className="text-xs text-slate-400">{x.dueDate ? "due " + x.dueDate : ""}{!x.done && x.dueDate && x.dueDate < today() ? " · OVERDUE" : ""}</div>
             </div>
           </div>
         ))}
       </div>
 
-      <div className={ui.card + " space-y-2"}>
-        <div className="font-semibold text-sm">What I have</div>
+      <div className={CARD + " space-y-2"}>
+        <div className="font-black text-slate-900">What I have</div>
         {assets.length === 0 && <div className="text-sm text-slate-500">No assets</div>}
         {assets.map((x) => (
-          <div key={x.id} className="text-sm">{x.asset?.name} <span className="text-xs text-slate-400">{x.asset?.code} · {x.assignedAt} theke</span></div>
+          <div key={x.id} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3 text-sm">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700"><Laptop size={16} /></span>
+            <div className="min-w-0"><div className="font-semibold text-slate-900">{x.asset?.name}</div><div className="text-xs text-slate-400">{x.asset?.code} · {x.assignedAt} theke</div></div>
+          </div>
         ))}
       </div>
 
-      <div className={ui.card + " space-y-2"}>
-        <div className="font-semibold text-sm">Training &amp; certificate</div>
+      <div className={CARD + " space-y-2"}>
+        <div className="font-black text-slate-900">Training &amp; certificate</div>
         {trs.length === 0 && <div className="text-sm text-slate-500">No records</div>}
         {trs.map((t) => (
-          <div key={t.id} className="text-sm">
-            {t.title} <span className="text-xs text-slate-400">{t.date}{t.expiresOn ? " · expiry " + t.expiresOn : ""}</span>
-            {t.certificateUrl && <a className="ml-2 text-xs text-blue-700 underline" href={fileSrc(t.certificateUrl)} target="_blank" rel="noreferrer">Certificate</a>}
+          <div key={t.id} className="rounded-2xl bg-slate-50 p-3 text-sm">
+            <span className="font-semibold text-slate-900">{t.title}</span> <span className="text-xs text-slate-400">{t.date}{t.expiresOn ? " · expiry " + t.expiresOn : ""}</span>
+            {t.certificateUrl && <a className="ml-2 text-xs font-bold text-blue-700 underline" href={fileSrc(t.certificateUrl)} target="_blank" rel="noreferrer">Certificate</a>}
           </div>
         ))}
       </div>
 
       <div className="space-y-2">
-        <div className="font-semibold text-sm px-1">Appraisal</div>
-        {aps.length === 0 && <div className={ui.card + " text-sm text-slate-500"}>No appraisals yet</div>}
+        <div className="px-1 font-black text-slate-900">Appraisal</div>
+        {aps.length === 0 && <div className={CARD + " text-sm text-slate-500"}>No appraisals yet</div>}
         {aps.map((x) => (
-          <div key={x.id} className={ui.card + " space-y-2"}>
-            <div className="flex justify-between"><div className="font-semibold text-sm">{x.cycle?.name}</div><div className="text-sm">Score <b>{x.score != null ? Number(x.score).toFixed(2) : "-"}</b>/5</div></div>
+          <div key={x.id} className={CARD + " space-y-2"}>
+            <div className="flex items-center justify-between gap-2"><div className="font-bold text-slate-900">{x.cycle?.name}</div><div className="rounded-full bg-blue-50 px-3 py-1 text-sm text-blue-700">Score <b>{x.score != null ? Number(x.score).toFixed(2) : "-"}</b>/5</div></div>
             {x.strengths && <div className="text-sm"><b>Strengths:</b> {x.strengths}</div>}
             {x.improvements && <div className="text-sm"><b>Improve:</b> {x.improvements}</div>}
             {x.goals && <div className="text-sm"><b>Goals:</b> {x.goals}</div>}
@@ -100,7 +109,7 @@ export default function MyHrPage() {
                 <input className={ui.field} placeholder="Apnar comment (optional)" value={cm[x.id] || ""} onChange={(e) => setCm({ ...cm, [x.id]: e.target.value })} />
                 <button className={ui.btn} onClick={() => ack(x.id)}>Acknowledge</button>
               </>
-            ) : <div className="text-xs text-emerald-700">Acknowledged{x.staffComment ? ": " + x.staffComment : ""}</div>}
+            ) : <div className="text-xs font-semibold text-emerald-700">Acknowledged{x.staffComment ? ": " + x.staffComment : ""}</div>}
           </div>
         ))}
       </div>

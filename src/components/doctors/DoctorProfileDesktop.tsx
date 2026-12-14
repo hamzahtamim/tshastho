@@ -243,7 +243,7 @@ export default function DoctorProfileDesktop(c: any) {
               <div className="grid grid-cols-2 xl:grid-cols-3 gap-5">
                 {doctor.experiences?.length > 0 && (
                   <section className={card + " p-5"}><Head icon={<Briefcase size={17} />}>{t("dp.experience", "Experience")}</Head>
-                    <div className="space-y-3">{doctor.experiences.map((e: any) => (<div key={e.id} className="flex gap-3"><div className="w-1 rounded-full bg-blue-200" /><div><div className="font-bold text-sm text-slate-900">{e.designation}</div><div className="text-xs text-slate-600">{e.hospitalName}</div><div className="text-[11px] text-slate-500">{e.startYear} – {e.isCurrent ? t("dd.present", "Present") : e.endYear}</div></div></div>))}</div></section>
+                    <div className="space-y-3">{doctor.experiences.map((e: any) => (<div key={e.id} className="flex gap-3"><div className="w-1 rounded-full bg-blue-200" /><div><div className="font-bold text-sm text-slate-900">{e.hospitalName}</div><div className="mt-0.5 inline-block rounded-full bg-blue-600 px-2.5 py-0.5 text-xs font-bold text-white">{e.designation}</div><div className="text-[11px] text-slate-500">{e.startYear ? e.startYear + " – " : ""}{e.isCurrent ? t("dd.present", "Present") : e.endYear}</div></div></div>))}</div></section>
                 )}
                 {doctor.awards?.length > 0 && (
                   <section className={card + " p-5"}><Head icon={<Award size={17} />}>{t("dp.awards", "Awards & Recognitions")}</Head>

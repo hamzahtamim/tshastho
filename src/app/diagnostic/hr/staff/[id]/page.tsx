@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
 import { ArrowLeft, Loader2, UserRound, Wallet, FileText, Camera, Trash2, ExternalLink } from "lucide-react";
 
 const J = { credentials: "include" as const };
@@ -43,23 +44,27 @@ export default function StaffProfilePage() {
 
   const tabs = [["profile", "Profile", UserRound], ["salary", "Salary", Wallet], ["docs", `Documents (${d.documents.length})`, FileText]] as const;
   return (
-    <div className="mx-auto max-w-2xl space-y-4 p-4">
-      <Link href={`/diagnostic/hr/staff/${id}/career`} className={ui.btnGhost + " inline-block"}>Career: Transfer / Resign clearance</Link>
-      <Link href="/diagnostic/hr" className="flex items-center gap-1 text-sm font-semibold text-blue-600"><ArrowLeft size={14} /> Staff HR</Link>
-      <div className="flex items-center gap-3 rounded-3xl bg-gradient-to-br from-blue-600 to-teal-500 p-4 text-white shadow-lg">
+    <div className="mx-auto max-w-2xl space-y-4">
+      <PageHead title={d.user?.name || "Staff"} sub={<>{d.profile?.designation || d.staff.role} · {d.user?.phone || d.user?.email}</>} icon={UserRound}>
+        <Link href="/diagnostic/hr" className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg"><ArrowLeft size={15} /> Staff HR</Link>
+        <Link href={`/diagnostic/hr/staff/${id}/career`} className="flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-sm font-bold text-white ring-1 ring-white/30">Career: Transfer / Resign clearance</Link>
+      </PageHead>
+
+      <div className={CARD + " flex items-center gap-3"}>
         {d.profile?.photoUrl
-          ? <img src={fileSrc(d.profile.photoUrl)} alt="" className="h-16 w-16 rounded-full border-2 border-white/70 object-cover" />
-          : <div className="flex h-16 w-16 items-center justify-center rounded-full bg-white/20 text-2xl font-black">{(d.user?.name || "S").slice(0, 1)}</div>}
+          ? <img src={fileSrc(d.profile.photoUrl)} alt="" className="h-16 w-16 rounded-full border-2 border-blue-100 object-cover" />
+          : <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#0a2a78] to-[#1383c9] text-2xl font-black text-white">{(d.user?.name || "S").slice(0, 1)}</div>}
         <div className="min-w-0">
           <div className="truncate text-lg font-black">{d.user?.name}</div>
-          <div className="truncate text-sm opacity-90">{d.profile?.designation || d.staff.role} · {d.user?.phone || d.user?.email}</div>
-          <div className="mt-0.5 text-xs font-semibold opacity-90">{d.profile?.employmentStatus || "ACTIVE"}{d.currentSalary ? ` · ${money(Number(d.currentSalary.basic) + Number(d.currentSalary.houseRent) + Number(d.currentSalary.medical) + Number(d.currentSalary.conveyance) + Number(d.currentSalary.otherAllow))}/mash` : ""}</div>
+          <div className="truncate text-sm text-slate-500">{d.profile?.designation || d.staff.role} · {d.user?.phone || d.user?.email}</div>
+          <div className="mt-0.5 text-xs font-bold text-blue-700">{d.profile?.employmentStatus || "ACTIVE"}{d.currentSalary ? ` · ${money(Number(d.currentSalary.basic) + Number(d.currentSalary.houseRent) + Number(d.currentSalary.medical) + Number(d.currentSalary.conveyance) + Number(d.currentSalary.otherAllow))}/mash` : ""}</div>
         </div>
       </div>
+
       <div className="flex gap-2 overflow-x-auto">
         {tabs.map(([k, l, I]) => (
           <button key={k} onClick={() => setTab(k as any)}
-            className={"flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold " + (tab === k ? "bg-gradient-to-r from-blue-600 to-teal-500 text-white shadow" : "bg-white text-slate-600 border border-slate-200")}>
+            className={"flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold " + (tab === k ? "bg-gradient-to-r from-[#0a2a78] to-[#1383c9] text-white shadow" : "bg-white text-slate-600 border border-slate-200")}>
             <I size={14} /> {l}
           </button>
         ))}
@@ -90,7 +95,7 @@ function ProfileTab({ id, d, reload }: any) {
     setBusy(false);
   }
   return (
-    <div className={ui.card + " space-y-3"}>
+    <div className={CARD + " space-y-3"}>
       <div className="flex items-center gap-3">
         {f.photoUrl && <img src={fileSrc(f.photoUrl)} alt="" className="h-14 w-14 rounded-full object-cover" />}
         <label className={ui.btnGhost + " flex cursor-pointer items-center gap-2"}><Camera size={14} /> Photo
@@ -111,7 +116,7 @@ function ProfileTab({ id, d, reload }: any) {
       </div>
       {T("address", "Thikana")}
       <div className="grid grid-cols-2 gap-2">{T("emergencyName", "Emergency contact")}{T("emergencyPhone", "Emergency phone")}</div>
-      <div className="rounded-xl bg-slate-50 p-3">
+      <div className="rounded-2xl bg-slate-50 p-3">
         <div className="mb-2 text-sm font-bold">License / Registration</div>
         <div className="grid grid-cols-3 gap-2">{T("licenseBody", "Body (BMDC)")}{T("licenseNo", "Number")}{T("licenseExpiry", "Expiry", "date")}</div>
       </div>
@@ -146,8 +151,8 @@ function SalaryTab({ id, d, reload }: any) {
   const t = f.salaryType;
   return (
     <div className="space-y-3">
-      <div className={ui.card + " space-y-3"}>
-        <div className="font-bold">Notun salary (version)</div>
+      <div className={CARD + " space-y-3"}>
+        <div className="font-black">Notun salary (version)</div>
         <div className="grid grid-cols-2 gap-2">
           <div><label className={ui.label}>Kon tarikh theke</label><input type="date" value={f.effectiveFrom} onChange={(e) => setF({ ...f, effectiveFrom: e.target.value })} className={ui.field} /></div>
           <div><label className={ui.label}>Salary type</label>
@@ -159,20 +164,20 @@ function SalaryTab({ id, d, reload }: any) {
         {t === "HOURLY" && N("hourlyRate", "Hourly rate")}
         {t === "PER_SHIFT" && N("shiftRate", "Per shift rate")}
         {t === "COMMISSION" && <div className="text-sm text-slate-500">Incentive/commission only (calculated in Phase 2)</div>}
-        {["MONTHLY", "HYBRID"].includes(t) && <div className="text-sm font-bold text-emerald-700">Gross: {money(gross(f))}</div>}
+        {["MONTHLY", "HYBRID"].includes(t) && <div className="rounded-2xl bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-700">Gross: {money(gross(f))}</div>}
         <div><label className={ui.label}>Karon (increment / promotion...) *</label><input value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} className={ui.field} /></div>
         {msg && <div className="text-sm font-semibold text-blue-700">{msg}</div>}
         <button onClick={save} disabled={busy} className={ui.btn + " flex w-full items-center justify-center gap-2"}>{busy && <Loader2 className="animate-spin" size={16} />} Save</button>
       </div>
-      <div className="text-sm font-bold">Salary history</div>
+      <div className="px-1 text-sm font-black text-slate-700">Salary history</div>
       {d.salaryHistory.map((s: any) => (
-        <div key={s.id} className={ui.card + " !p-3 text-sm"}>
+        <div key={s.id} className={CARD + " !p-3 text-sm"}>
           <div className="flex justify-between font-bold"><span>{s.effectiveFrom} · {s.salaryType}</span>
             <span>{["MONTHLY", "HYBRID"].includes(s.salaryType) ? money(gross(s)) : s.salaryType === "DAILY" ? money(s.dailyRate) + "/day" : s.salaryType === "HOURLY" ? money(s.hourlyRate) + "/hour" : s.salaryType === "PER_SHIFT" ? money(s.shiftRate) + "/shift" : "—"}</span></div>
           {s.reason && <div className="text-xs text-slate-500">{s.reason}</div>}
         </div>
       ))}
-      {d.salaryHistory.length === 0 && <div className={ui.card + " text-center text-slate-500"}>No salary structure yet</div>}
+      {d.salaryHistory.length === 0 && <div className={CARD + " text-center text-slate-500"}>No salary structure yet</div>}
     </div>
   );
 }
@@ -200,29 +205,29 @@ function DocsTab({ id, d, reload }: any) {
   }
   return (
     <div className="space-y-3">
-      <div className={ui.card + " space-y-3"}>
-        <div className="font-bold">Document upload</div>
+      <div className={CARD + " space-y-3"}>
+        <div className="font-black">Document upload</div>
         <div className="grid grid-cols-2 gap-2">
           <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} className={ui.field}>
             {["NID", "CERTIFICATE", "APPOINTMENT", "CONTRACT", "LICENSE", "OTHER"].map((s) => <option key={s}>{s}</option>)}</select>
           <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Title" className={ui.field} />
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <div><label className={ui.label}>Expiry (thakle)</label><input type="date" value={f.expiryDate} onChange={(e) => setF({ ...f, expiryDate: e.target.value })} className={ui.field} /></div>
-          <div><label className={ui.label}>File</label><input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} className="text-xs" /></div>
+          <div className="min-w-0"><label className={ui.label}>Expiry (thakle)</label><input type="date" value={f.expiryDate} onChange={(e) => setF({ ...f, expiryDate: e.target.value })} className={ui.field} /></div>
+          <div className="min-w-0"><label className={ui.label}>File</label><input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} className="w-full min-w-0 text-xs" /></div>
         </div>
         {msg && <div className="text-sm font-semibold text-red-600">{msg}</div>}
         <button onClick={add} disabled={busy} className={ui.btn + " flex w-full items-center justify-center gap-2"}>{busy && <Loader2 className="animate-spin" size={16} />} Upload</button>
       </div>
       {d.documents.map((x: any) => (
-        <div key={x.id} className={ui.card + " !p-3 flex items-center gap-3"}>
-          <FileText size={18} className="text-blue-600" />
+        <div key={x.id} className={CARD + " flex items-center gap-3 !p-3"}>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><FileText size={18} /></span>
           <div className="min-w-0 flex-1"><div className="truncate font-bold">{x.title}</div><div className="text-xs text-slate-500">{x.type}{x.expiryDate ? ` · expiry ${x.expiryDate}` : ""}</div></div>
           {x.fileUrl && <a href={fileSrc(x.fileUrl)} target="_blank" className="text-slate-500"><ExternalLink size={16} /></a>}
           <button onClick={() => voidDoc(x.id)} className="text-red-500"><Trash2 size={16} /></button>
         </div>
       ))}
-      {d.documents.length === 0 && <div className={ui.card + " text-center text-slate-500"}>No documents</div>}
+      {d.documents.length === 0 && <div className={CARD + " text-center text-slate-500"}>No documents</div>}
     </div>
   );
 }

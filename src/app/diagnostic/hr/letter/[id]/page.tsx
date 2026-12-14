@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
-import { Printer } from "lucide-react";
+import { Printer, ArrowLeft } from "lucide-react";
 
 export default function LetterPrint() {
   const { user, loading } = useRequireAuth(["DIAGNOSTIC_OWNER"]);
@@ -23,8 +23,8 @@ export default function LetterPrint() {
   const dt = l.issuedDate ? l.issuedDate.slice(8) + "/" + l.issuedDate.slice(5, 7) + "/" + l.issuedDate.slice(0, 4) : "";
   return (
     <div className="bg-slate-100 p-3 print:bg-white print:p-0">
-      <div className="mx-auto mb-3 flex max-w-[800px] items-center justify-end print:hidden">
-        <button onClick={() => window.print()} className="flex items-center gap-1 rounded-xl bg-gradient-to-r from-blue-600 to-teal-500 px-4 py-2 text-sm font-bold text-white shadow"><Printer size={14} /> Print / PDF</button>
+      <div className="mx-auto mb-3 flex max-w-[800px] flex-wrap items-center justify-between gap-2 rounded-3xl border border-slate-100 bg-white p-3 shadow-[0_10px_40px_-12px_rgba(15,23,42,.10)] print:hidden"><button onClick={() => window.history.back()} className="flex items-center gap-1 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700"><ArrowLeft size={14} /> Back</button>
+        <button onClick={() => window.print()} className="flex items-center gap-1 rounded-full bg-gradient-to-r from-[#0d3fa8] to-[#1383c9] px-5 py-2 text-sm font-bold text-white shadow"><Printer size={14} /> Print / PDF</button>
       </div>
       <div className="relative mx-auto min-h-[1000px] max-w-[800px] bg-white p-10 shadow print:min-h-0 print:shadow-none">
         {l.voidedAt && <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-8xl font-black text-red-500/20 -rotate-12">VOID</div>}

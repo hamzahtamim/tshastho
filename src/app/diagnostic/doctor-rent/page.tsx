@@ -1,8 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { ui } from "@/lib/diagnostic/ui";
+import { PageHead, Tiles, CARD } from "@/components/diagnostic/dashboard/PageKit";
+import { Landmark, Wallet, HandCoins, Receipt, Plus } from "lucide-react";
 
-const inp = "rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400";
 const bd = (n: number) => "৳" + Math.round(n).toLocaleString("en-US");
 const COLOR: Record<string, string> = { DUE: "bg-rose-50 text-rose-700", PARTIAL: "bg-amber-50 text-amber-700", PAID: "bg-emerald-50 text-emerald-700", WAIVED: "bg-slate-100 text-slate-500" };
 
@@ -32,57 +34,59 @@ export default function DoctorRentPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-blue-600 to-teal-500 p-5 text-white shadow">
-        <h1 className="text-xl font-bold">Doctor Rent Ledger</h1>
-        <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="rounded-xl px-3 py-2 text-sm text-slate-800" />
-      </div>
-      {msg && <div className="rounded-xl bg-teal-50 p-3 text-sm text-teal-800">{msg}</div>}
+    <div className="space-y-5">
+      <PageHead title="Doctor Rent Ledger" sub="Chamber doctor der mashik / session bhara" icon={Landmark}>
+        <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="rounded-full bg-white px-4 py-2 text-sm font-bold text-slate-800 shadow-lg outline-none" />
+      </PageHead>
+      {msg && <div className="rounded-2xl bg-teal-50 p-3 text-sm font-semibold text-teal-800">{msg}</div>}
       {data && (
-        <div className="grid grid-cols-3 gap-3 text-center">
-          {[["Total rent", data.summary.total], ["Collected", data.summary.paid], ["Due", data.summary.due]].map(([l, v]: any) => (
-            <div key={l} className="rounded-2xl border bg-white p-3 shadow-sm"><div className="text-xs text-slate-500">{l}</div><div className="text-lg font-bold text-blue-700">{bd(v)}</div></div>
-          ))}
-        </div>
+        <Tiles items={[
+          { l: "Total rent", v: bd(data.summary.total), ic: Receipt, tone: "blue" },
+          { l: "Collected", v: bd(data.summary.paid), ic: Wallet, tone: "green" },
+          { l: "Due", v: bd(data.summary.due), ic: HandCoins, tone: "rose" },
+        ]} />
       )}
-      <div className="rounded-2xl border bg-white p-3 shadow-sm">
-        <div className="mb-2 text-sm font-semibold">Manual session joro</div>
-        <div className="flex flex-wrap gap-2">
-          <select className={inp} value={add.linkId} onChange={(e) => setAdd({ ...add, linkId: e.target.value })}>
+
+      <div className={CARD + " !p-4"}>
+        <div className="mb-2 text-sm font-black text-slate-800">Manual session joro</div>
+        <div className="flex flex-col gap-2 min-[900px]:flex-row">
+          <select className={ui.field} value={add.linkId} onChange={(e) => setAdd({ ...add, linkId: e.target.value })}>
             <option value="">Doctor</option>{data?.links.map((l: any) => <option key={l.id} value={l.id}>{l.doctor}</option>)}
           </select>
-          <input type="date" className={inp} value={add.date} onChange={(e) => setAdd({ ...add, date: e.target.value })} />
-          <button disabled={!add.linkId || !add.date} onClick={() => call({ action: "addSession", ...add })} className="rounded-xl bg-blue-600 px-3 py-2 text-sm text-white disabled:opacity-40">Add</button>
+          <input type="date" className={ui.field} value={add.date} onChange={(e) => setAdd({ ...add, date: e.target.value })} />
+          <button disabled={!add.linkId || !add.date} onClick={() => call({ action: "addSession", ...add })} className={ui.btn + " inline-flex items-center justify-center gap-1.5"}><Plus size={15} /> Add</button>
         </div>
       </div>
-      <div className="space-y-2">
+
+      <div className="grid gap-3 min-[900px]:grid-cols-2">
         {data?.rows.map((r: any) => (
-          <div key={r.id} className="rounded-2xl border bg-white p-3 shadow-sm">
+          <div key={r.id} className={CARD + " !p-4"}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="font-medium">{r.doctor} <span className="text-xs text-slate-500">{r.kind === "MONTHLY" ? "Monthly" : `Session ${r.periodKey}`}</span></div>
+              <div className="min-w-0">
+                <div className="font-black text-slate-900">{r.doctor} <span className="text-xs font-normal text-slate-500">{r.kind === "MONTHLY" ? "Monthly" : `Session ${r.periodKey}`}</span></div>
                 <div className="text-xs text-slate-500">Rent {bd(r.amount)} · Paid {bd(r.paid)}</div>
               </div>
-              <div className="flex items-center gap-2">
-                <span className={`rounded-full px-2 py-1 text-xs ${COLOR[r.status]}`}>{r.status}</span>
-                {r.status !== "PAID" && r.status !== "WAIVED" && <button onClick={() => { setOpen(r.id); setAmt(String(r.amount - r.paid)); }} className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs text-white">Receive</button>}
-                {r.status === "WAIVED" ? <button onClick={() => call({ action: "unwaive", rentId: r.id })} className="rounded-lg bg-slate-100 px-2 py-1.5 text-xs">Un-waive</button>
-                  : r.paid === 0 && <button onClick={() => { if (confirm("Waive korben?")) call({ action: "waive", rentId: r.id }); }} className="rounded-lg bg-slate-100 px-2 py-1.5 text-xs">Waive</button>}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${COLOR[r.status]}`}>{r.status}</span>
+                {r.status !== "PAID" && r.status !== "WAIVED" && <button onClick={() => { setOpen(r.id); setAmt(String(r.amount - r.paid)); }} className="rounded-full bg-teal-600 px-3 py-1.5 text-xs font-bold text-white">Receive</button>}
+                {r.status === "WAIVED"
+                  ? <button onClick={() => call({ action: "unwaive", rentId: r.id })} className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold">Un-waive</button>
+                  : r.paid === 0 && <button onClick={() => { if (confirm("Waive korben?")) call({ action: "waive", rentId: r.id }); }} className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold">Waive</button>}
               </div>
             </div>
             {open === r.id && (
-              <div className="mt-2 flex gap-2"><input type="number" className={inp} value={amt} onChange={(e) => setAmt(e.target.value)} />
-                <button onClick={() => call({ action: "pay", rentId: r.id, amount: Number(amt) })} className="rounded-xl bg-blue-600 px-3 text-sm text-white">Confirm</button></div>
+              <div className="mt-2 flex gap-2"><input type="number" className={ui.field} value={amt} onChange={(e) => setAmt(e.target.value)} />
+                <button onClick={() => call({ action: "pay", rentId: r.id, amount: Number(amt) })} className="rounded-xl bg-blue-600 px-4 text-sm font-bold text-white">Confirm</button></div>
             )}
             {r.payments.map((p: any) => (
-              <div key={p.id} className={`mt-1 flex justify-between text-xs ${p.voided ? "text-slate-400 line-through" : "text-slate-600"}`}>
+              <div key={p.id} className={`mt-1.5 flex justify-between border-t border-slate-100 pt-1.5 text-xs ${p.voided ? "text-slate-400 line-through" : "text-slate-600"}`}>
                 <span>{new Date(p.paidAt).toLocaleDateString("en-GB")} · {p.method} · {bd(p.amount)}</span>
-                {!p.voided && <button onClick={() => { const reason = prompt("Void-er karon?"); if (reason) call({ action: "voidPayment", paymentId: p.id, reason }); }} className="text-rose-500">Void</button>}
+                {!p.voided && <button onClick={() => { const reason = prompt("Void-er karon?"); if (reason) call({ action: "voidPayment", paymentId: p.id, reason }); }} className="font-bold text-rose-500">Void</button>}
               </div>
             ))}
           </div>
         ))}
-        {data && data.rows.length === 0 && <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-slate-500">No rent this month</div>}
+        {data && data.rows.length === 0 && <div className="col-span-full rounded-3xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-500">No rent this month</div>}
       </div>
     </div>
   );

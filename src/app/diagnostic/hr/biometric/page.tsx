@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
 import { ArrowLeft, Loader2, Upload, Fingerprint } from "lucide-react";
 
 const J = { credentials: "include" as const, headers: { "Content-Type": "application/json" } };
@@ -93,21 +94,19 @@ export default function BiometricPage() {
     </select>
   );
   return (
-    <div className="mx-auto max-w-2xl space-y-4 p-4">
-      <Link href="/diagnostic/hr" className="flex items-center gap-1 text-sm font-semibold text-blue-600"><ArrowLeft size={14} /> Staff HR</Link>
-      <div className="rounded-3xl bg-gradient-to-br from-blue-600 to-teal-500 p-5 text-white shadow-lg">
-        <div className="flex items-center gap-2 text-sm font-semibold opacity-90"><Fingerprint size={16} /> Biometric machine</div>
-        <div className="text-sm opacity-90">Match machine user IDs to staff, then import attendance from a CSV.</div>
-      </div>
+    <div className="mx-auto max-w-2xl space-y-4">
+      <PageHead title="Biometric machine" sub="Match machine user IDs to staff, then import attendance from a CSV." icon={Fingerprint}>
+        <Link href="/diagnostic/hr" className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg"><ArrowLeft size={15} /> Staff HR</Link>
+      </PageHead>
       <div className="flex gap-2">
         {([["map", "ID mapping"], ["import", "CSV import"]] as const).map(([k, l]) => (
-          <button key={k} onClick={() => setTab(k)} className={"rounded-full px-4 py-2 text-sm font-bold " + (tab === k ? "bg-gradient-to-r from-blue-600 to-teal-500 text-white shadow" : "border border-slate-200 bg-white text-slate-600")}>{l}</button>
+          <button key={k} onClick={() => setTab(k)} className={"rounded-full px-4 py-2 text-sm font-bold " + (tab === k ? "bg-gradient-to-r from-[#0a2a78] to-[#1383c9] text-white shadow" : "border border-slate-200 bg-white text-slate-600")}>{l}</button>
         ))}
       </div>
-      {msg && <div className="rounded-xl bg-blue-50 p-3 text-sm font-semibold text-blue-700">{msg}</div>}
+      {msg && <div className="rounded-2xl bg-blue-50 p-3 text-sm font-semibold text-blue-700">{msg}</div>}
 
       {tab === "map" && staff.map((s) => (
-        <div key={s.id} className={ui.card + " flex items-center gap-2 !p-3"}>
+        <div key={s.id} className={CARD + " flex items-center gap-2 !p-3"}>
           <div className="min-w-0 flex-1"><div className="truncate font-bold">{s.name}</div><div className="text-xs text-slate-500">{s.role}</div></div>
           <input className={ui.field + " !w-28"} placeholder="Machine ID" value={edit[s.id] ?? ""} onChange={(e) => setEdit({ ...edit, [s.id]: e.target.value })} />
           <button onClick={() => saveMap(s.id)} disabled={(edit[s.id] ?? "") === s.deviceUserId} className={ui.btn}>Save</button>
@@ -115,21 +114,21 @@ export default function BiometricPage() {
       ))}
 
       {tab === "import" && (
-        <div className={ui.card + " space-y-3"}>
+        <div className={CARD + " space-y-3"}>
           <label className={ui.btnGhost + " flex cursor-pointer items-center justify-center gap-2"}><Upload size={16} /> Select CSV file
             <input type="file" accept=".csv,.txt,.tsv" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} /></label>
           {raw.length > 0 && (
             <>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hasHeader} onChange={(e) => setHasHeader(e.target.checked)} /> First row has column names</label>
               <div className="grid grid-cols-2 gap-2">
-                <div><label className={ui.label}>Machine user ID column</label><Col v={cId} set={setCId} /></div>
-                <div><label className={ui.label}>Date (ba date+time) column</label><Col v={cDt} set={setCDt} /></div>
-                <div><label className={ui.label}>Alada Time column</label><Col v={cTime} set={setCTime} none /></div>
-                <div><label className={ui.label}>Date format</label>
+                <div className="min-w-0"><label className={ui.label}>Machine user ID column</label><Col v={cId} set={setCId} /></div>
+                <div className="min-w-0"><label className={ui.label}>Date (ba date+time) column</label><Col v={cDt} set={setCDt} /></div>
+                <div className="min-w-0"><label className={ui.label}>Alada Time column</label><Col v={cTime} set={setCTime} none /></div>
+                <div className="min-w-0"><label className={ui.label}>Date format</label>
                   <select className={ui.field} value={fmt} onChange={(e) => setFmt(e.target.value)}><option value="YMD">2026-11-30</option><option value="DMY">30/11/2026</option><option value="MDY">11/30/2026</option></select></div>
               </div>
-              <div className="rounded-xl bg-slate-50 p-2 text-xs text-slate-600">Parsed: <b>{rows.length}</b> punch / {body.length} line{rows[0] ? ` · first: ${rows[0].deviceUserId} @ ${rows[0].at}` : ""}</div>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} /> Ager attendance thakleo replace korbo</label>
+              <div className="rounded-xl bg-slate-50 p-2.5 text-xs text-slate-600">Parsed: <b>{rows.length}</b> punch / {body.length} line{rows[0] ? ` · first: ${rows[0].deviceUserId} @ ${rows[0].at}` : ""}</div>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} /> Ager attendance thakle replace korbo</label>
               <div className="grid grid-cols-2 gap-2">
                 <button onClick={() => run(true)} disabled={busy || !rows.length} className={ui.btnGhost + " flex items-center justify-center gap-2"}>{busy && <Loader2 className="animate-spin" size={16} />} Preview</button>
                 <button onClick={() => window.confirm("Import now?") && run(false)} disabled={busy || !res || !res.dryRun || (!res.create && !res.update)} className={ui.btn}>Import</button>

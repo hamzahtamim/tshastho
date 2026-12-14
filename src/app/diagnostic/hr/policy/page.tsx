@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
+import { ArrowLeft, Loader2, ScrollText } from "lucide-react";
 
 const today = () => new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);
 const WD = ["Rob", "Som", "Mon", "Bud", "Bri", "Shu", "Sho"];
@@ -79,11 +80,12 @@ export default function PolicyPage() {
 
   if (loading || !user) return <div className="p-8 text-center text-slate-500">Loading...</div>;
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4">
-      <Link href="/diagnostic/hr" className="flex items-center gap-1 text-sm font-semibold text-blue-600"><ArrowLeft size={14} /> Staff HR</Link>
-      <div><h1 className={ui.h1}>HR Policy</h1><p className={ui.sub}>Company → Branch → Role → ekjon staff. Shobcheye specific tai jitbe.</p></div>
+    <div className="mx-auto max-w-3xl space-y-4">
+      <PageHead title="HR Policy" sub="Company → Branch → Role → ekjon staff. Shobcheye specific tai jitbe." icon={ScrollText}>
+        <Link href="/diagnostic/hr" className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg"><ArrowLeft size={15} /> Staff HR</Link>
+      </PageHead>
 
-      <div className={ui.card + " space-y-3"}>
+      <div className={CARD + " space-y-3"}>
         <div className="grid grid-cols-2 gap-2">
           <div><label className={ui.label}>Applies to</label>
             <select value={scope} onChange={(e) => { setScope(e.target.value); setScopeId(""); }} className={ui.field}>
@@ -102,8 +104,8 @@ export default function PolicyPage() {
 
       {p && (
         <>
-          <div className={ui.card + " space-y-3"}>
-            <div className="font-bold">Attendance</div>
+          <div className={CARD + " space-y-3"}>
+            <div className="font-black">Attendance</div>
             <div className="flex flex-wrap gap-4">
               {[["SELFIE_GPS", "Selfie + GPS"], ["QR", "Branch QR"]].map(([m, l]) => (
                 <label key={m} className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={p.attendance.methods.includes(m)} onChange={() => tog("attendance", "methods", m)} /> {l}</label>
@@ -121,8 +123,8 @@ export default function PolicyPage() {
             </div>
           </div>
 
-          <div className={ui.card + " space-y-3"}>
-            <div className="font-bold">Shaptahik chhuti</div>
+          <div className={CARD + " space-y-3"}>
+            <div className="font-black">Shaptahik chhuti</div>
             <div className="flex flex-wrap gap-1.5">
               {WD.map((n, i) => (
                 <button key={i} onClick={() => tog("week", "offDays", i)} className={"rounded-full px-3 py-1 text-xs font-bold " + (p.week.offDays.includes(i) ? "bg-slate-700 text-white" : "bg-slate-100 text-slate-500")}>{n}</button>
@@ -130,8 +132,8 @@ export default function PolicyPage() {
             </div>
           </div>
 
-          <div className={ui.card + " space-y-3"}>
-            <div className="font-bold">Overtime</div>
+          <div className={CARD + " space-y-3"}>
+            <div className="font-black">Overtime</div>
             <Chk sec="overtime" k="enabled" label="Overtime chalu" />
             <div className="grid grid-cols-2 gap-2">
               <Num sec="overtime" k="afterMin" label="Minutes after shift end" />
@@ -139,8 +141,8 @@ export default function PolicyPage() {
             </div>
           </div>
 
-          <div className={ui.card + " space-y-3"}>
-            <div className="font-bold">Payroll rule</div>
+          <div className={CARD + " space-y-3"}>
+            <div className="font-black">Payroll rule</div>
             <div className="grid grid-cols-2 gap-2">
               <div><label className={ui.label}>Days in month</label>
                 <select value={p.payroll.daysBasis} onChange={(e) => set("payroll", "daysBasis", e.target.value)} className={ui.field}>
@@ -149,53 +151,54 @@ export default function PolicyPage() {
               <Num sec="payroll" k="lateDeductEvery" label="Late arrivals per 1-day deduction (0=off)" />
             </div>
             <Chk sec="payroll" k="absentDeduct" label="Absent-e kete nibo" />
-              <div className="pt-3 text-xs font-bold text-slate-500">PF (Provident fund)</div>
-              <Chk sec="pf" k="enabled" label="PF kata chalu" />
-              <Chk sec="pf" k="onGross" label="On gross (off = on basic only)" />
-              <Num sec="pf" k="employeePct" label="Employee PF %" />
-              <Num sec="pf" k="employerPct" label="Employer PF % (calculation only)" />
-              <div className="pt-3 text-xs font-bold text-slate-500">Income tax</div>
-              <Chk sec="tax" k="enabled" label="Tax kata chalu" />
-              <Num sec="tax" k="exemptMonthly" label="Mashik tax-free (taka)" />
-              <Num sec="tax" k="flatPct" label="Tax %" />
-                <div className="rounded-2xl border border-slate-200 p-3 space-y-2">
-                  <div className="text-xs font-semibold text-slate-600">Tax slabs (if slabs are set they replace the flat %; leave empty for flat %). A first slab at 0% makes that portion tax-free.</div>
-                  {slabs.map((sl: any, i: number) => (
-                    <div key={i} className="grid grid-cols-5 items-center gap-2">
-                      <input className={ui.field + " col-span-2"} type="number" placeholder="Porjonto taka (khali = shesh slab)" value={sl.upTo ?? ""} onChange={(e) => setSlabs(slabs.map((x: any, j: number) => (j === i ? { ...x, upTo: e.target.value === "" ? null : Number(e.target.value) } : x)))} />
-                      <input className={ui.field + " col-span-2"} type="number" placeholder="Tax %" value={sl.pct ?? ""} onChange={(e) => setSlabs(slabs.map((x: any, j: number) => (j === i ? { ...x, pct: Number(e.target.value) } : x)))} />
-                      <button type="button" className="text-xs text-rose-600 underline" onClick={() => setSlabs(slabs.filter((_: any, j: number) => j !== i))}>Bad</button>
-                    </div>
-                  ))}
-                  <button type="button" className={ui.btnGhost} onClick={() => setSlabs([...slabs, { upTo: null, pct: 0 }])}>+ Slab</button>
-                  <div className="text-[11px] text-slate-400">Example: 0 to 30000 = 0%, 30000 to 50000 = 5%, then (empty) = 10%. Enter from smallest to largest.</div>
+            <div className="pt-3 text-xs font-bold text-slate-500">PF (Provident fund)</div>
+            <Chk sec="pf" k="enabled" label="PF kata chalu" />
+            <Chk sec="pf" k="onGross" label="On gross (off = on basic only)" />
+            <Num sec="pf" k="employeePct" label="Employee PF %" />
+            <Num sec="pf" k="employerPct" label="Employer PF % (calculation only)" />
+            <div className="pt-3 text-xs font-bold text-slate-500">Income tax</div>
+            <Chk sec="tax" k="enabled" label="Tax kata chalu" />
+            <Num sec="tax" k="exemptMonthly" label="Mashik tax-free (taka)" />
+            <Num sec="tax" k="flatPct" label="Tax %" />
+            <div className="space-y-2 rounded-2xl border border-slate-200 p-3">
+              <div className="text-xs font-semibold text-slate-600">Tax slabs (if slabs are set they replace the flat %; leave empty for flat %). A first slab at 0% makes that portion tax-free.</div>
+              {slabs.map((sl: any, i: number) => (
+                <div key={i} className="grid grid-cols-5 items-center gap-2">
+                  <input className={ui.field + " col-span-2"} type="number" placeholder="Porjonto taka (khali = shesh slab)" value={sl.upTo ?? ""} onChange={(e) => setSlabs(slabs.map((x: any, j: number) => (j === i ? { ...x, upTo: e.target.value === "" ? null : Number(e.target.value) } : x)))} />
+                  <input className={ui.field + " col-span-2"} type="number" placeholder="Tax %" value={sl.pct ?? ""} onChange={(e) => setSlabs(slabs.map((x: any, j: number) => (j === i ? { ...x, pct: Number(e.target.value) } : x)))} />
+                  <button type="button" className="text-xs text-rose-600 underline" onClick={() => setSlabs(slabs.filter((_: any, j: number) => j !== i))}>Bad</button>
                 </div>
-              <div className="pt-3 text-xs font-bold text-slate-500">Gratuity</div>
-              <Chk sec="gratuity" k="enabled" label="Gratuity hisab chalu" />
-              <Num sec="gratuity" k="afterYears" label="Koto bochor por eligible" />
-              <Num sec="gratuity" k="daysPerYear" label="Basic salary days per year of service" />
-          <div className="pt-2 font-bold">KPI target (mashe, per staff)</div>
-          <div className="grid grid-cols-2 gap-2">
-            <Chk sec="kpi" k="staffCanView" label="Staff nijer performance dekhte parbe" />
-            <Num sec="kpi" k="targetOrders" label="Order target" />
-            <Num sec="kpi" k="targetSamples" label="Sample target" />
-            <Num sec="kpi" k="targetResults" label="Result entry target" />
-            <Num sec="kpi" k="targetVerified" label="Verify target" />
-            <Num sec="kpi" k="goodTatEntryMin" label="Bhalo TAT: entry (min)" />
-            <Num sec="kpi" k="goodTatVerifyMin" label="Bhalo TAT: verify (min)" />
-            <Num sec="kpi" k="maxEditRatePct" label="Max edit rate %" />
-            <Num sec="kpi" k="maxAmendRatePct" label="Max amend rate %" />
-          </div>
-          <div className="pt-2 font-bold">Approval (ke korte parbe)</div>
-          <div className="grid grid-cols-2 gap-2">
-            <div><label className={ui.label}>Advance deya (kon role)</label><select value={p.approval.advance} onChange={(e) => set("approval", "advance", e.target.value)} className={ui.field}><option value="OWNER">Shudhu owner</option><option value="MANAGER">Branch manager-o</option></select></div>
-                <Num sec="approval" k="advanceMgrMax" label="Max advance a manager can approve (taka, 0 = no limit)" />
-                <div><label className={ui.label}>Manual attendance edit</label><select value={p.approval.manualAttendance} onChange={(e) => set("approval", "manualAttendance", e.target.value)} className={ui.field}><option value="OWNER">Shudhu Owner</option><option value="MANAGER">Owner + Branch manager</option></select></div>
-            <div><label className={ui.label}>Leave approve / reject</label><select value={p.approval.leave} onChange={(e) => set("approval", "leave", e.target.value)} className={ui.field}><option value="OWNER">Shudhu Owner</option><option value="MANAGER">Owner + Branch manager</option></select></div>
-          </div>
+              ))}
+              <button type="button" className={ui.btnGhost} onClick={() => setSlabs([...slabs, { upTo: null, pct: 0 }])}>+ Slab</button>
+              <div className="text-[11px] text-slate-400">Example: 0 to 30000 = 0%, 30000 to 50000 = 5%, then (empty) = 10%. Enter from smallest to largest.</div>
+            </div>
+            <div className="pt-3 text-xs font-bold text-slate-500">Gratuity</div>
+            <Chk sec="gratuity" k="enabled" label="Gratuity hisab chalu" />
+            <Num sec="gratuity" k="afterYears" label="Koto bochor pore eligible" />
+            <Num sec="gratuity" k="daysPerYear" label="Basic salary days per year of service" />
+
+            <div className="pt-2 font-black">KPI target (mashe, per staff)</div>
+            <div className="grid grid-cols-2 gap-2">
+              <Chk sec="kpi" k="staffCanView" label="Staff nijer performance dekhte parbe" />
+              <Num sec="kpi" k="targetOrders" label="Order target" />
+              <Num sec="kpi" k="targetSamples" label="Sample target" />
+              <Num sec="kpi" k="targetResults" label="Result entry target" />
+              <Num sec="kpi" k="targetVerified" label="Verify target" />
+              <Num sec="kpi" k="goodTatEntryMin" label="Bhalo TAT: entry (min)" />
+              <Num sec="kpi" k="goodTatVerifyMin" label="Bhalo TAT: verify (min)" />
+              <Num sec="kpi" k="maxEditRatePct" label="Max edit rate %" />
+              <Num sec="kpi" k="maxAmendRatePct" label="Max amend rate %" />
+            </div>
+            <div className="pt-2 font-black">Approval (ke korte parbe)</div>
+            <div className="grid grid-cols-2 gap-2">
+              <div><label className={ui.label}>Advance deya (kon role)</label><select value={p.approval.advance} onChange={(e) => set("approval", "advance", e.target.value)} className={ui.field}><option value="OWNER">Shudhu owner</option><option value="MANAGER">Branch manager-o</option></select></div>
+              <Num sec="approval" k="advanceMgrMax" label="Max advance a manager can approve (taka, 0 = no limit)" />
+              <div><label className={ui.label}>Manual attendance edit</label><select value={p.approval.manualAttendance} onChange={(e) => set("approval", "manualAttendance", e.target.value)} className={ui.field}><option value="OWNER">Shudhu Owner</option><option value="MANAGER">Owner + Branch manager</option></select></div>
+              <div><label className={ui.label}>Leave approve / reject</label><select value={p.approval.leave} onChange={(e) => set("approval", "leave", e.target.value)} className={ui.field}><option value="OWNER">Shudhu Owner</option><option value="MANAGER">Owner + Branch manager</option></select></div>
+            </div>
           </div>
 
-          <div className={ui.card + " space-y-3"}>
+          <div className={CARD + " space-y-3"}>
             <div className="grid grid-cols-2 gap-2">
               <div><label className={ui.label}>Kon tarikh theke kaj korbe</label><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={ui.field} /></div>
               <div><label className={ui.label}>Note</label><input value={note} onChange={(e) => setNote(e.target.value)} className={ui.field} /></div>
@@ -208,7 +211,7 @@ export default function PolicyPage() {
           <div className="space-y-2">
             <div className="text-sm font-bold">Version history</div>
             {versions.map((v) => (
-              <div key={v.id} className={ui.card + " !p-3 text-xs"}>
+              <div key={v.id} className={CARD + " !p-3 text-xs"}>
                 <div className="font-bold">{v.effectiveFrom} · {v.scope}{v.scopeId ? ` · ${v.scopeId.slice(0, 6)}` : ""}</div>
                 <div className="mt-1 break-all text-slate-500">{JSON.stringify(v.config)}</div>
                 {v.note && <div className="mt-1 text-slate-600">Note: {v.note}</div>}

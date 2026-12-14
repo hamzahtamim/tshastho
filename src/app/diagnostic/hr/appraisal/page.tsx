@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
 import { ArrowLeft, Loader2, Star } from "lucide-react";
 
 const J = { credentials: "include" as const, headers: { "Content-Type": "application/json" } };
@@ -70,19 +71,15 @@ export default function AppraisalPage() {
   const avg = f ? (() => { const v = Object.values(f.ratings).map(Number); return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(2) : "-"; })() : "-";
 
   return (
-    <div className="max-w-3xl mx-auto p-4 space-y-4">
-      <Link href="/diagnostic/hr" className="inline-flex items-center gap-1 text-sm text-slate-500"><ArrowLeft size={14} /> HR</Link>
-      <div className="rounded-3xl bg-gradient-to-r from-blue-600 to-teal-500 p-5 text-white flex items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2 text-lg font-semibold"><Star size={20} /> Appraisal</div>
-          <div className="text-sm opacity-90">Periodic performance review</div>
-        </div>
-        {isOwner && <button className="rounded-2xl bg-white/20 px-4 py-2 text-sm font-semibold" onClick={() => setNc({ name: "", startDate: "", endDate: "" })}>New cycle</button>}
-      </div>
-      {msg && <div className={ui.card + " text-sm text-rose-600"}>{msg}</div>}
+    <div className="mx-auto max-w-3xl space-y-4">
+      <PageHead title="Appraisal" sub="Periodic performance review" icon={Star}>
+        <Link href="/diagnostic/hr" className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg"><ArrowLeft size={15} /> HR</Link>
+        {isOwner && <button className="rounded-full bg-white/15 px-4 py-2 text-sm font-bold text-white ring-1 ring-white/30" onClick={() => setNc({ name: "", startDate: "", endDate: "" })}>New cycle</button>}
+      </PageHead>
+      {msg && <div className={CARD + " text-sm text-rose-600"}>{msg}</div>}
 
       {nc && (
-        <div className={ui.card + " space-y-2"}>
+        <div className={CARD + " space-y-2"}>
           <input className={ui.field} placeholder="Cycle name (e.g. Jan-Jun 2027)" value={nc.name} onChange={(e) => setNc({ ...nc, name: e.target.value })} />
           <div className="grid grid-cols-2 gap-2">
             <input className={ui.field} type="date" value={nc.startDate} onChange={(e) => setNc({ ...nc, startDate: e.target.value })} />
@@ -95,8 +92,8 @@ export default function AppraisalPage() {
         </div>
       )}
 
-      {cycles.length === 0 ? <div className={ui.card + " text-sm text-slate-500"}>No cycles{isOwner ? ". New cycle banan." : "."}</div> : (
-        <div className="flex gap-2 items-center">
+      {cycles.length === 0 ? <div className={CARD + " text-sm text-slate-500"}>No cycles{isOwner ? ". New cycle banan." : "."}</div> : (
+        <div className="flex items-center gap-2">
           <select className={ui.field} value={cid} onChange={(e) => { setCid(e.target.value); setF(null); }}>
             {cycles.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.status})</option>)}
           </select>
@@ -105,14 +102,14 @@ export default function AppraisalPage() {
       )}
 
       {f ? (
-        <div className={ui.card + " space-y-3"}>
-          <div className="flex justify-between items-center"><div className="font-semibold">{f.name}</div><div className="text-sm">Score: <b>{avg}</b>/5</div></div>
+        <div className={CARD + " space-y-3"}>
+          <div className="flex justify-between items-center"><div className="font-black">{f.name}</div><div className="rounded-full bg-blue-50 px-3 py-1 text-sm font-bold text-blue-700">Score: <b>{avg}</b>/5</div></div>
           {crit.map((k) => (
             <div key={k}>
-              <div className="text-sm mb-1">{k}</div>
+              <div className="text-sm font-semibold mb-1">{k}</div>
               <div className="flex gap-2">
                 {[1, 2, 3, 4, 5].map((n) => (
-                  <button key={n} onClick={() => setF({ ...f, ratings: { ...f.ratings, [k]: n } })} className={"h-9 w-9 rounded-xl border text-sm " + (f.ratings[k] === n ? "bg-gradient-to-r from-blue-600 to-teal-500 text-white border-transparent" : "border-slate-200")}>{n}</button>
+                  <button key={n} onClick={() => setF({ ...f, ratings: { ...f.ratings, [k]: n } })} className={"h-9 w-9 rounded-xl border text-sm font-bold " + (f.ratings[k] === n ? "bg-gradient-to-r from-[#0a2a78] to-[#1383c9] text-white border-transparent" : "border-slate-200 bg-white text-slate-600")}>{n}</button>
                 ))}
               </div>
             </div>
@@ -124,7 +121,7 @@ export default function AppraisalPage() {
             <select className={ui.field} value={f.recommendation} onChange={(e) => setF({ ...f, recommendation: e.target.value })}>{RECS.map((r) => <option key={r}>{r}</option>)}</select>
             <input className={ui.field} type="number" min={0} max={100} placeholder="Increment %" value={f.incrementPct} onChange={(e) => setF({ ...f, incrementPct: e.target.value })} />
           </div>
-          {f.staffComment && <div className="text-sm rounded-2xl bg-slate-50 p-3">Staff comment: {f.staffComment}</div>}
+          {f.staffComment && <div className="rounded-2xl bg-slate-50 p-3 text-sm">Staff comment: {f.staffComment}</div>}
           <div className="flex gap-2">
             <button disabled={busy} className={ui.btnGhost} onClick={() => save(false)}>Draft save</button>
             <button disabled={busy} className={ui.btn} onClick={() => save(true)}>Submit</button>
@@ -134,13 +131,13 @@ export default function AppraisalPage() {
         </div>
       ) : (
         <div className="space-y-2">
-          {cid && data.staff.length === 0 && <div className={ui.card + " text-sm text-slate-500"}>No staff</div>}
+          {cid && data.staff.length === 0 && <div className={CARD + " text-sm text-slate-500"}>No staff</div>}
           {data.staff.map((s) => {
             const ap = data.appraisals.find((x) => x.staffId === s.id);
             return (
-              <button key={s.id} onClick={() => open(s)} disabled={cyc?.status !== "OPEN" && !ap} className={ui.card + " w-full text-left flex items-center justify-between gap-3"}>
-                <div><div className="font-semibold text-sm">{s.name}</div>{ap?.score != null && <div className="text-xs text-slate-500">Score {Number(ap.score).toFixed(2)}/5</div>}</div>
-                <span className={"text-[11px] px-2 py-0.5 rounded-full " + (ST[ap?.status || ""] || "bg-amber-50 text-amber-700")}>{ap?.status || "PENDING"}</span>
+              <button key={s.id} onClick={() => open(s)} disabled={cyc?.status !== "OPEN" && !ap} className={CARD + " w-full text-left flex items-center justify-between gap-3 !p-4"}>
+                <div><div className="font-black text-sm">{s.name}</div>{ap?.score != null && <div className="text-xs text-slate-500">Score {Number(ap.score).toFixed(2)}/5</div>}</div>
+                <span className={"text-[11px] px-2.5 py-1 rounded-full font-bold " + (ST[ap?.status] || "bg-amber-50 text-amber-700")}>{ap?.status || "PENDING"}</span>
               </button>
             );
           })}

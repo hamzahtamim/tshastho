@@ -9,7 +9,8 @@ import { ui } from "@/lib/diagnostic/ui";
 import HistoryPanel from "@/components/diagnostic/HistoryPanel";
 import RefundButton from "@/components/diagnostic/RefundButton";
 import CancelOrderButton from "@/components/diagnostic/CancelOrderButton";
-import { Pencil, Printer, X, Plus, Search } from "lucide-react";
+import { Pencil, Printer, X, Plus, Search, ArrowLeft, Receipt, Wallet, CheckCircle2, AlertCircle, FlaskConical } from "lucide-react";
+import { CARD, PageHead, Tiles, Sheet } from "@/components/diagnostic/dashboard/PageKit";
 
 type Ref = { id: string; name: string; type: string; degree: string | null };
 type Test = { id: string; code: string; name: string; price: string };
@@ -98,30 +99,21 @@ export default function OrderDetail() {
 
   const doctors = refs.filter((r) => r.type === "DOCTOR");
   const agents = refs.filter((r) => r.type !== "DOCTOR");
-  const stat = [
-    { l: "Total", v: taka(o.total), c: "text-slate-900" },
-    { l: "Paid", v: taka(o.paid), c: "text-emerald-600" },
-    { l: "Due", v: taka(o.due), c: Number(o.due) > 0 ? "text-red-600" : "text-emerald-600" },
-    { l: "Tests", v: o.items.length, c: "text-slate-900" },
-  ];
+  const dueN = Number(o.due) > 0;
+  const lbl = "mb-2 text-[11px] font-black uppercase tracking-[.15em] text-slate-400";
+  const chip = "flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-sm font-bold text-white ring-1 ring-white/30";
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <Link href="/diagnostic/orders" className="text-xs font-bold text-blue-600">← Orders</Link>
-          <h1 className={ui.h1}>Order <span className="bg-gradient-to-r from-blue-600 to-teal-500 bg-clip-text text-transparent">{o.orderNo}</span></h1>
-          <p className={ui.sub}>{new Date(o.createdAt).toLocaleString("en-GB", { timeZone: "Asia/Dhaka" })} • {o.status} • {o.payStatus}</p>
-        </div>
-        <div className="flex gap-2">
-          <Link href={`/diagnostic/orders/${id}/memo`} className={ui.btnGhost + " flex items-center gap-1.5"}><Printer size={15} /> Memo</Link>
-        <Link href={`/diagnostic/orders/${id}/labels`} className={ui.btnGhost + " flex items-center gap-1.5"}><Printer size={15} /> Labels</Link>
-          {o.items.some((i: any) => i.status === "VERIFIED" || i.status === "APPROVED") && (
-            <Link href={`/diagnostic/orders/${id}/report`} className={ui.btnGhost + " flex items-center gap-1.5"}><Printer size={15} /> Report</Link>
-          )}
-          {o.status !== "CANCELLED" && <button onClick={openEdit} className={ui.btn + " flex items-center gap-1.5"}><Pencil size={15} /> Edit</button>}
-        </div>
-      </div>
+      <PageHead title={o.orderNo} icon={Receipt} sub={<>{new Date(o.createdAt).toLocaleString("en-GB", { timeZone: "Asia/Dhaka" })} • {o.status} • {o.payStatus}</>}>
+        <Link href="/diagnostic/orders" className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg"><ArrowLeft size={15} /> Orders</Link>
+        <Link href={`/diagnostic/orders/${id}/memo`} className={chip}><Printer size={15} /> Memo</Link>
+        <Link href={`/diagnostic/orders/${id}/labels`} className={chip}><Printer size={15} /> Labels</Link>
+        {o.items.some((i: any) => i.status === "VERIFIED" || i.status === "APPROVED") && (
+          <Link href={`/diagnostic/orders/${id}/report`} className={chip}><Printer size={15} /> Report</Link>
+        )}
+        {o.status !== "CANCELLED" && <button onClick={openEdit} className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg"><Pencil size={15} /> Edit</button>}
+      </PageHead>
 
       {isOwner && o.status !== "CANCELLED" && (
         <div className="flex flex-wrap gap-2">
@@ -130,37 +122,36 @@ export default function OrderDetail() {
         </div>
       )}
 
-      <div className="grid grid-cols-4 gap-3">
-        {stat.map((s) => (
-          <div key={s.l} className={ui.card + " !p-3 text-center"}>
-            <p className={`text-lg font-black ${s.c}`}>{s.v}</p><p className="text-[11px] text-slate-500">{s.l}</p>
-          </div>
-        ))}
-      </div>
+      <Tiles items={[
+        { l: "Total", v: taka(o.total), ic: Receipt, tone: "blue" },
+        { l: "Paid", v: taka(o.paid), ic: CheckCircle2, tone: "green" },
+        { l: "Due", v: taka(o.due), ic: dueN ? AlertCircle : Wallet, tone: dueN ? "rose" : "green" },
+        { l: "Tests", v: o.items.length, ic: FlaskConical, tone: "violet" },
+      ]} />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className={ui.card}>
-          <p className="mb-2 text-xs font-black uppercase tracking-wide text-slate-400">Patient</p>
-          <p className="text-base font-black">{o.patient.name}</p>
+        <div className={CARD}>
+          <p className={lbl}>Patient</p>
+          <p className="text-base font-black text-slate-900">{o.patient.name}</p>
           <p className="text-sm text-slate-600">{o.patient.patientNo} • {o.patient.phone || "No phone"}</p>
           <p className="text-sm text-slate-600">{o.patient.age ? `${o.patient.age}${o.patient.ageUnit}` : "-"} • {o.patient.gender || "-"}</p>
           {o.patient.address && <p className="text-sm text-slate-600">{o.patient.address}</p>}
         </div>
-        <div className={ui.card}>
-          <p className="mb-2 text-xs font-black uppercase tracking-wide text-slate-400">Referral</p>
+        <div className={CARD}>
+          <p className={lbl}>Referral</p>
           <p className="text-sm"><b>Doctor:</b> {o.referrer ? `${doctorLabel(o.referrer, { degree: false })}${o.referrer.degree ? ` (${o.referrer.degree})` : ""}` : "Self"}</p>
           <p className="mt-1 text-sm"><b>Agent:</b> {o.agent ? o.agent.name : "None"} <span className="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">internal</span></p>
           {o.note && <p className="mt-2 text-sm text-slate-600">Note: {o.note}</p>}
         </div>
       </div>
 
-      <div className={ui.card}>
-        <p className="mb-3 text-xs font-black uppercase tracking-wide text-slate-400">Tests</p>
-        <div className="divide-y divide-slate-100">
+      <div className={CARD}>
+        <p className={lbl}>Tests</p>
+        <div className="space-y-2">
           {o.items.map((i: any) => (
-            <div key={i.id} className="flex items-center justify-between py-2">
-              <div><p className="text-sm font-semibold">{i.testName}</p><p className="text-xs text-slate-500">{i.testCode} • {i.status}</p></div>
-              <p className="text-sm font-black">{taka(i.price)}</p>
+            <div key={i.id} className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 p-3">
+              <div className="min-w-0"><p className="text-sm font-semibold text-slate-900">{i.testName}</p><p className="text-xs text-slate-500">{i.testCode} • {i.status}</p></div>
+              <p className="shrink-0 text-sm font-black">{taka(i.price)}</p>
             </div>
           ))}
         </div>
@@ -172,8 +163,8 @@ export default function OrderDetail() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className={ui.card}>
-          <p className="mb-3 text-xs font-black uppercase tracking-wide text-slate-400">Payments</p>
+        <div className={CARD}>
+          <p className={lbl}>Payments</p>
           {o.payments.length === 0 && <p className="text-sm text-slate-500">No payments yet.</p>}
           {o.payments.map((p: any) => (
             <p key={p.id} className="flex justify-between py-1 text-sm">
@@ -183,8 +174,8 @@ export default function OrderDetail() {
           ))}
         </div>
         {isOwner && (
-          <div className={ui.card}>
-            <p className="mb-3 text-xs font-black uppercase tracking-wide text-slate-400">Commission (internal)</p>
+          <div className={CARD}>
+            <p className={lbl}>Commission (internal)</p>
             {(!o.commissions || o.commissions.length === 0) && <p className="text-sm text-slate-500">No commission.</p>}
             {o.commissions?.map((c: any) => (
               <p key={c.id} className="flex items-center justify-between py-1 text-sm">
@@ -196,40 +187,35 @@ export default function OrderDetail() {
         )}
       </div>
 
-      <div className={ui.card}>
-        <p className="mb-4 text-xs font-black uppercase tracking-wide text-slate-400">Edit History</p>
+      <div className={CARD}>
+        <p className={lbl}>Edit History</p>
         <HistoryPanel entity="ORDER" entityId={id} refreshKey={hk} />
       </div>
 
       {open && (
-        <div className="fixed inset-0 z-[9999] flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center" onClick={() => setOpen(false)}>
-          <form onSubmit={save} onClick={(e) => e.stopPropagation()}
-            className="max-h-[92vh] w-full max-w-xl space-y-3 overflow-y-auto rounded-t-3xl bg-white p-5 text-slate-900 sm:rounded-3xl [color-scheme:light]">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-black">Edit {o.orderNo}</h2>
-              <button type="button" onClick={() => setOpen(false)}><X size={20} /></button>
-            </div>
+        <Sheet title={`Edit ${o.orderNo}`} onClose={() => setOpen(false)}>
+          <form onSubmit={save} className="space-y-3">
             {msg && <p className="rounded-xl bg-red-50 p-2 text-sm font-semibold text-red-600">{msg}</p>}
 
-            <p className="text-xs font-black uppercase tracking-wide text-slate-400">Patient</p>
+            <p className={lbl}>Patient</p>
             <div><label className={ui.label}>Naam</label><input className={ui.field} value={f.name} onChange={(e) => set("name", e.target.value)} /></div>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className={ui.label}>Phone</label><input className={ui.field} value={f.phone} onChange={(e) => set("phone", e.target.value)} /></div>
-              <div><label className={ui.label}>Gender</label>
+              <div className="min-w-0"><label className={ui.label}>Phone</label><input className={ui.field} value={f.phone} onChange={(e) => set("phone", e.target.value)} /></div>
+              <div className="min-w-0"><label className={ui.label}>Gender</label>
                 <select className={ui.field} value={f.gender} onChange={(e) => set("gender", e.target.value)}>
                   <option value="">--</option><option value="MALE">Male</option><option value="FEMALE">Female</option><option value="OTHER">Other</option>
                 </select></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className={ui.label}>Age</label><input type="number" min="0" className={ui.field} value={f.age} onChange={(e) => set("age", e.target.value)} /></div>
-              <div><label className={ui.label}>Unit</label>
+              <div className="min-w-0"><label className={ui.label}>Age</label><input type="number" min="0" className={ui.field} value={f.age} onChange={(e) => set("age", e.target.value)} /></div>
+              <div className="min-w-0"><label className={ui.label}>Unit</label>
                 <select className={ui.field} value={f.ageUnit} onChange={(e) => set("ageUnit", e.target.value)}>
                   <option value="Y">Year</option><option value="M">Month</option><option value="D">Day</option>
                 </select></div>
             </div>
             <div><label className={ui.label}>Address</label><input className={ui.field} value={f.address} onChange={(e) => set("address", e.target.value)} /></div>
 
-            <p className="pt-2 text-xs font-black uppercase tracking-wide text-slate-400">Referral</p>
+            <p className={lbl + " pt-2"}>Referral</p>
             <div><label className={ui.label}>Doctor</label>
               <select className={ui.field} value={f.referrerId} onChange={(e) => set("referrerId", e.target.value)}>
                 <option value="">Self / None</option>
@@ -245,7 +231,7 @@ export default function OrderDetail() {
 
             {isOwner && (
               <>
-                <p className="pt-2 text-xs font-black uppercase tracking-wide text-slate-400">Tests and Discount</p>
+                <p className={lbl + " pt-2"}>Tests and Discount</p>
                 {locked ? (
                   <p className="rounded-xl bg-amber-50 p-2 text-xs font-semibold text-amber-700">Sample collection has started; tests can no longer be changed.</p>
                 ) : (
@@ -282,7 +268,7 @@ export default function OrderDetail() {
             </div>
             <button disabled={saving} className={ui.btn + " w-full"}>{saving ? "Saving..." : "Save changes"}</button>
           </form>
-        </div>
+        </Sheet>
       )}
     </div>
   );

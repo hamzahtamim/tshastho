@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
 import { CalendarOff, Loader2 } from "lucide-react";
 
 const J = { credentials: "include" as const };
@@ -44,21 +45,22 @@ export default function MyLeavePage() {
 
   if (loading || !user) return <div className="p-8 text-center text-slate-500">Loading...</div>;
   return (
-    <div className="mx-auto max-w-md space-y-4 p-4">
-      <div className="rounded-3xl bg-gradient-to-br from-blue-600 to-teal-500 p-5 text-white shadow-lg">
-        <div className="flex items-center gap-2 text-sm font-semibold opacity-90"><CalendarOff size={16} /> Amar Leave</div>
-        <div className="mt-3 grid grid-cols-2 gap-2">
+    <div className="mx-auto max-w-2xl space-y-4">
+      <PageHead title="Amar Leave" sub="Leave balance, apply ar ager application" icon={CalendarOff} />
+
+      {bal.filter((b) => b.allowed > 0).length > 0 && (
+        <div className="grid grid-cols-2 gap-3 min-[900px]:grid-cols-3">
           {bal.filter((b) => b.allowed > 0).map((b) => (
-            <div key={b.leaveTypeId} className="rounded-2xl bg-white/15 p-2.5">
-              <div className="truncate text-[11px] opacity-85">{b.name}</div>
-              <div className="text-lg font-black">{Math.max(0, b.allowed - b.used - b.pending)}<span className="text-xs font-semibold opacity-80"> / {b.allowed} din baki</span></div>
+            <div key={b.leaveTypeId} className="rounded-3xl border border-white bg-gradient-to-br from-blue-50 to-white p-3.5 shadow-[0_10px_40px_-12px_rgba(15,23,42,.12)]">
+              <div className="truncate text-[11px] font-bold text-slate-600">{b.name}</div>
+              <div className="text-2xl font-black text-slate-900">{Math.max(0, b.allowed - b.used - b.pending)}<span className="text-xs font-semibold text-slate-500"> / {b.allowed} din baki</span></div>
             </div>
           ))}
         </div>
-      </div>
+      )}
 
-      <div className={ui.card + " space-y-3"}>
-        <div className="font-bold">Leave apply</div>
+      <div className={CARD + " space-y-3"}>
+        <div className="font-black">Leave apply</div>
         <select value={f.leaveTypeId} onChange={(e) => setF({ ...f, leaveTypeId: e.target.value })} className={ui.field}>
           {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
@@ -74,7 +76,7 @@ export default function MyLeavePage() {
 
       <div className="space-y-2">
         {rows.map((l) => (
-          <div key={l.id} className={ui.card + " !p-3"}>
+          <div key={l.id} className={CARD + " !p-4"}>
             <div className="flex items-center justify-between">
               <div className="font-bold">{l.typeName}</div>
               <span className={ui.pill + " " + (COLOR[l.status] || "")}>{l.status}</span>
@@ -84,7 +86,7 @@ export default function MyLeavePage() {
             {l.status === "PENDING" && <button onClick={() => cancel(l.id)} className="mt-1 text-xs font-semibold text-red-600">Cancel</button>}
           </div>
         ))}
-        {rows.length === 0 && <div className={ui.card + " text-center text-slate-500"}>No leave yet</div>}
+        {rows.length === 0 && <div className={CARD + " text-center text-slate-500"}>No leave yet</div>}
       </div>
     </div>
   );

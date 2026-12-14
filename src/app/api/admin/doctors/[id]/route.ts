@@ -22,7 +22,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const doctor = await prisma.doctor.findUnique({
     where: { id },
-    include: { user: { select: { id: true, name: true, email: true, phone: true, avatarUrl: true } } },
+    include: { user: { select: { id: true, name: true, email: true, phone: true, avatarUrl: true } }, experiences: { orderBy: [{ isCurrent: 'desc' }, { startYear: 'desc' }] } },
   });
   if (!doctor) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   return NextResponse.json({ doctor });
@@ -76,6 +76,17 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     data.licenseNumber = lic;
   }
 
+  let positions: any[] | null = null;
+  if (Array.isArray(b.positions)) {
+    positions = b.positions.slice(0, 12).map((x: any) => ({
+      hospitalName: String(x.hospitalName || '').trim().slice(0, 200),
+      designation: String(x.designation || '').trim().slice(0, 200),
+      startYear: parseInt(x.startYear, 10) || 0,
+      endYear: x.isCurrent ? null : (parseInt(x.endYear, 10) || null),
+      isCurrent: !!x.isCurrent,
+    })).filter((x: any) => x.hospitalName && x.designation);
+  }
+
   try {
     const doctor = await prisma.$transaction(async (tx) => {
       if (exists.userId) {
@@ -85,7 +96,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         if ('photoUrl' in b && String(b.photoUrl || '').trim()) ud.avatarUrl = String(b.photoUrl).trim();
         if (Object.keys(ud).length) await tx.user.update({ where: { id: exists.userId }, data: ud });
       }
-      return tx.doctor.update({ where: { id }, data });
+      const upd = await tx.doctor.update({ where: { id }, data });
+      if (positions) {
+        await tx.doctorExperience.deleteMany({ where: { doctorId: id } });
+        if (positions.length) await tx.doctorExperience.createMany({ data: positions.map((p: any) => ({ ...p, doctorId: id })) });
+      }
+      return upd;
     });
     return NextResponse.json({ success: true, doctor });
   } catch (e) {

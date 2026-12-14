@@ -165,10 +165,10 @@ export default function ReportPage() {
         .sheet[data-hdr="compact"] .pbox { margin-top: 6px; padding: 8px 12px; gap: 12px; }
         .sheet[data-hdr="compact"] .tbox { margin-top: 4px; }
       `}</style>
-      <div className="print:hidden mb-4 flex flex-wrap gap-2">
-        <button onClick={() => window.print()} className={ui.btn}>Print report</button>
+      <div className="print:hidden mb-4 flex flex-wrap items-center gap-2 rounded-3xl border border-slate-100 bg-white p-3 shadow-[0_10px_40px_-12px_rgba(15,23,42,.10)]">
+        <button onClick={() => window.print()} className={ui.btn + " !rounded-full"}>Print report</button>
           <label className="flex items-center gap-1 text-sm text-slate-600"><input type="checkbox" checked={showPg} onChange={(e) => setShowPg(e.target.checked)} /> Page X of Y</label>
-        <select value={hdr} onChange={(e) => chgHdr(e.target.value as Hdr)} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm">
+        <select value={hdr} onChange={(e) => chgHdr(e.target.value as Hdr)} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm">
           <option value="compact">Header: Compact</option>
           <option value="full">Header: Full</option>
           <option value="none">Header: Blank (letterhead paper)</option>

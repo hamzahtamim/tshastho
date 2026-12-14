@@ -84,5 +84,5 @@ export async function GET(req: Request) {
     if (!isClaimed) { delete base.bookingPhone; delete base.userId; }
     return base;
   });
-  return NextResponse.json({ success: true, doctors: out, count: out.length, total, page, pages: Math.ceil(total / limit) }, { headers: PUBLIC_CACHE });
+  return NextResponse.json({ success: true, doctors: out, count: out.length, total, page, pages: Math.ceil(total / limit) }, { headers: url.search ? { 'Cache-Control': 'no-store' } : PUBLIC_CACHE });
 }

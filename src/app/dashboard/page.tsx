@@ -141,23 +141,21 @@ export default function DashboardPage() {
   const accountRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(() => {
-    const get = async (url: string, pick: (d: any) => any, set: (v: any) => void, init?: RequestInit) => {
-      set(undefined);
-      try {
-        const r = await fetch(url, { credentials: "include", cache: "no-store", ...init });
-        const d = await r.json();
-        if (!r.ok) throw new Error(url);
-        set(pick(d));
-      } catch {
-        set(null);
-      }
+    setWallet(undefined); setDues(undefined); setRx(undefined); setHistory(undefined); setBlood(undefined);
+    const fill = (v: any, fn: (x: any) => void, pick: (d: any) => any) => {
+      if (v == null) { fn(null); return; }
+      try { fn(pick(v)); } catch { fn(null); }
     };
-    const post = { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" };
-    get("/api/wallet/me", (d) => d.wallet ?? null, setWallet);
-    get("/api/orders/my-dues", (d) => ({ total: Number(d.totalDue || 0), count: d.dues?.length || 0 }), setDues, post);
-    get("/api/prescriptions", (d) => d.prescriptions || [], setRx);
-    get("/api/patients/me/medical-history", (d) => d, setHistory);
-    get("/api/user/profile", (d) => d.user?.patientProfile?.bloodGroup || "", setBlood);
+    fetch("/api/dashboard/summary", { credentials: "include", cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("summary"))))
+      .then((s) => {
+        fill(s.wallet, setWallet, (d) => d.wallet ?? null);
+        fill(s.dues, setDues, (d) => ({ total: Number(d.totalDue || 0), count: d.dues?.length || 0 }));
+        fill(s.rx, setRx, (d) => d.prescriptions || []);
+        fill(s.history, setHistory, (d) => d);
+        fill(s.profile, setBlood, (d) => d.user?.patientProfile?.bloodGroup || "");
+      })
+      .catch(() => { setWallet(null); setDues(null); setRx(null); setHistory(null); setBlood(null); });
   }, []);
 
   useEffect(() => { load(); }, [load]);

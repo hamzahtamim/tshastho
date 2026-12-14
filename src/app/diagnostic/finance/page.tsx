@@ -3,7 +3,8 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
-import { ArrowLeft, Loader2, TrendingUp, TrendingDown, Download, Printer } from "lucide-react";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
+import { ArrowLeft, Loader2, TrendingUp, TrendingDown, Download, Printer, Wallet } from "lucide-react";
 
 const todayD = () => new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
 const add = (s: string, k: number) => {
@@ -45,8 +46,8 @@ function Delta({ cur, prev, bad, dark }: { cur: number; prev: number; bad?: bool
 
 function Kpi({ label, v, p, bad, hero, onClick }: { label: string; v: number; p?: number; bad?: boolean; hero?: boolean; onClick?: () => void }) {
   return (
-    <button onClick={onClick} className={(hero ? "col-span-2 bg-gradient-to-br from-teal-600 to-blue-700 text-white " : "bg-white ") + "rounded-3xl border border-slate-100 p-4 text-left shadow-sm"}>
-      <div className={"text-xs " + (hero ? "opacity-90" : "text-slate-500")}>{label}</div>
+    <button onClick={onClick} disabled={!onClick} className={(hero ? "col-span-2 bg-gradient-to-br from-[#0a2a78] via-[#0d3fa8] to-[#1383c9] text-white shadow-[0_20px_50px_-15px_rgba(10,42,120,.55)] " : "bg-white shadow-[0_10px_40px_-12px_rgba(15,23,42,.10)] ") + "rounded-3xl border border-slate-100 p-4 text-left disabled:cursor-default min-[900px]:p-5 " + (hero ? "min-[900px]:col-span-2" : "")}>
+      <div className={"text-xs font-bold " + (hero ? "opacity-90" : "text-slate-500")}>{label}</div>
       <div className={"mt-1 font-black " + (hero ? "text-3xl" : "text-xl")}>{money(v)}</div>
       {p !== undefined && <div className="mt-1"><Delta cur={v} prev={p} bad={bad} dark={hero} /></div>}
     </button>
@@ -101,43 +102,37 @@ export default function FinancePage() {
     a.click();
   }
 
-  if (loading || !user) return <div className="p-10 flex justify-center"><Loader2 className="animate-spin" /></div>;
+  if (loading || !user) return <div className="flex justify-center p-10"><Loader2 className="animate-spin text-slate-400" /></div>;
   const k = d?.cur, p = d?.prev;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4">
-      <Link href="/diagnostic" className="inline-flex items-center gap-1 text-sm text-slate-500 print:hidden"><ArrowLeft size={14} /> Dashboard</Link>
-      <div className="rounded-3xl bg-gradient-to-r from-blue-600 to-teal-500 p-5 text-white">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="text-lg font-semibold">Finance Center</div>
-            <div className="text-sm opacity-90">{d ? d.range.from + " to " + d.range.to + " (" + d.range.days + " days)" : "Loading figures..."}</div>
-          </div>
-          <div className="flex gap-2 print:hidden">
-            <button className="rounded-2xl bg-white/20 p-2" onClick={csv} title="CSV"><Download size={16} /></button>
-            <button className="rounded-2xl bg-white/20 p-2" onClick={() => window.print()} title="Print"><Printer size={16} /></button>
-          </div>
+    <div className="space-y-5">
+      <Link href="/diagnostic" className="inline-flex items-center gap-1 text-sm font-semibold text-slate-500 print:hidden"><ArrowLeft size={14} /> Dashboard</Link>
+      <PageHead title="Finance Center" sub={d ? d.range.from + " to " + d.range.to + " (" + d.range.days + " days)" : "Loading figures..."} icon={Wallet}>
+        <div className="flex gap-2 print:hidden">
+          <button className="rounded-full border border-white/40 bg-white/15 p-2.5 backdrop-blur" onClick={csv} title="CSV"><Download size={16} /></button>
+          <button className="rounded-full border border-white/40 bg-white/15 p-2.5 backdrop-blur" onClick={() => window.print()} title="Print"><Printer size={16} /></button>
         </div>
-      </div>
+      </PageHead>
 
       <div className="flex gap-2 overflow-x-auto pb-1 print:hidden">
         {PRESETS.map(([key, label]) => (
-          <button key={key} onClick={() => pick(key)} className={(preset === key ? ui.btn : ui.btnGhost) + " whitespace-nowrap"}>{label}</button>
+          <button key={key} onClick={() => pick(key)} className={(preset === key ? ui.btn : ui.btnGhost) + " !rounded-full whitespace-nowrap"}>{label}</button>
         ))}
       </div>
       {preset === "custom" && (
         <div className="flex items-center gap-2 print:hidden">
           <input type="date" className={ui.field} value={from} onChange={(e) => setFrom(e.target.value)} />
-          <span className="text-slate-400">–</span>
+          <span className="text-slate-400">-</span>
           <input type="date" className={ui.field} value={to} onChange={(e) => setTo(e.target.value)} />
         </div>
       )}
-      {msg && <div className={ui.card + " text-sm"}>{msg}</div>}
+      {msg && <div className="rounded-2xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{msg}</div>}
       {busy && !d && <div className="flex justify-center p-6"><Loader2 className="animate-spin" /></div>}
 
       {d && (
         <>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 min-[900px]:grid-cols-3 min-[900px]:gap-4">
             <Kpi hero label="Net profit (income + rent - refund - expense - commission)" v={k.net} p={p.net} />
             <Kpi label="Income (collection)" v={k.collection} p={p.collection} onClick={() => openDrill("income", "Income")} />
             <Kpi label="Refunds" v={k.refunds} p={p.refunds} bad onClick={() => openDrill("refund", "Refunds")} />
@@ -153,9 +148,9 @@ export default function FinancePage() {
             {" · Tulona: " + d.prevRange.from + " – " + d.prevRange.to}
           </div>
 
-          <div className={ui.card + " space-y-3"}>
+          <div className={CARD + " space-y-3"}>
             <div className="flex items-center justify-between">
-              <div className="text-sm font-semibold">Income vs Expense ({d.mode === "day" ? "day by day" : d.mode === "week" ? "week by week" : "month by month"})</div>
+              <div className="text-sm font-black text-slate-800">Income vs Expense ({d.mode === "day" ? "day by day" : d.mode === "week" ? "week by week" : "month by month"})</div>
               <div className="flex gap-3 text-[11px] text-slate-500"><span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-teal-500" />Income</span><span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-rose-400" />Expense</span></div>
             </div>
             {(() => {
@@ -176,43 +171,45 @@ export default function FinancePage() {
             })()}
           </div>
 
-          <div className={ui.card + " space-y-2"}>
-            <div className="text-sm font-semibold">Kon method-e taka ashlo</div>
-            {d.methods.length === 0 && <div className="text-xs text-slate-400">No income</div>}
-            {(() => {
-              const tot = d.methods.reduce((s: number, m: any) => s + m.in, 0) || 1;
-              return d.methods.map((m: any) => (
-                <button key={m.method} className="block w-full text-left" onClick={() => openDrill("income", m.method + " income", { method: m.method })}>
-                  <div className="flex justify-between text-sm"><span>{m.method}</span><b>{money(m.in)}</b></div>
-                  <div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-gradient-to-r from-blue-600 to-teal-500" style={{ width: (m.in / tot) * 100 + "%" }} /></div>
-                  {m.refund > 0 && <div className="text-[11px] text-rose-600">Refund {money(m.refund)}</div>}
-                </button>
-              ));
-            })()}
-          </div>
-
-          {d.branches.length > 1 && (
-            <div className={ui.card + " space-y-2"}>
-              <div className="text-sm font-semibold">Branch onujayi income (refund bad)</div>
-              {d.branches.map((b: any) => (
-                <div key={b.id} className="flex justify-between text-sm"><span>{b.name}</span><b>{money(b.amount)}</b></div>
-              ))}
+          <div className="grid gap-4 min-[900px]:grid-cols-2">
+            <div className={CARD + " space-y-3"}>
+              <div className="text-sm font-black text-slate-800">Kon method-e taka ashlo</div>
+              {d.methods.length === 0 && <div className="text-xs text-slate-400">No income</div>}
+              {(() => {
+                const tot = d.methods.reduce((s: number, m: any) => s + m.in, 0) || 1;
+                return d.methods.map((m: any) => (
+                  <button key={m.method} className="block w-full text-left" onClick={() => openDrill("income", m.method + " income", { method: m.method })}>
+                    <div className="flex justify-between text-sm"><span>{m.method}</span><b>{money(m.in)}</b></div>
+                    <div className="mt-1 h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-gradient-to-r from-blue-600 to-teal-500" style={{ width: (m.in / tot) * 100 + "%" }} /></div>
+                    {m.refund > 0 && <div className="text-[11px] text-rose-600">Refund {money(m.refund)}</div>}
+                  </button>
+                ));
+              })()}
             </div>
-          )}
 
-          <div className={ui.card + " space-y-2"}>
-            <div className="text-sm font-semibold">Khoroch kothay gelo</div>
-            {d.categories.length === 0 && <div className="text-xs text-slate-400">No expenses</div>}
-            {(() => {
-              const tot = d.categories.reduce((s: number, c: any) => s + c.amount, 0) || 1;
-              return d.categories.map((c: any) => (
-                <button key={c.category} className="block w-full text-left" onClick={() => c.category === "Commission payout" ? openDrill("commission", "Commission payout") : openDrill("expense", c.category, { category: c.category })}>
-                  <div className="flex items-center justify-between text-sm"><span>{c.category}</span><b>{money(c.amount)}</b></div>
-                  <div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-rose-400" style={{ width: (c.amount / tot) * 100 + "%" }} /></div>
-                  <div className="flex justify-between text-[11px] text-slate-400"><span>{((c.amount / tot) * 100).toFixed(1)}% of total khoroch</span><Delta cur={c.amount} prev={c.prev} bad /></div>
-                </button>
-              ));
-            })()}
+            {d.branches.length > 1 && (
+              <div className={CARD + " space-y-2"}>
+                <div className="text-sm font-black text-slate-800">Branch onujayi income (refund bad)</div>
+                {d.branches.map((b: any) => (
+                  <div key={b.id} className="flex justify-between text-sm"><span>{b.name}</span><b>{money(b.amount)}</b></div>
+                ))}
+              </div>
+            )}
+
+            <div className={CARD + " space-y-3 "}>
+              <div className="text-sm font-black text-slate-800">Khoroch kothay gelo</div>
+              {d.categories.length === 0 && <div className="text-xs text-slate-400">No expenses</div>}
+              {(() => {
+                const tot = d.categories.reduce((s: number, c: any) => s + c.amount, 0) || 1;
+                return d.categories.map((c: any) => (
+                  <button key={c.category} className="block w-full text-left" onClick={() => c.category === "Commission payout" ? openDrill("commission", "Commission payout") : openDrill("expense", c.category, { category: c.category })}>
+                    <div className="flex items-center justify-between text-sm"><span>{c.category}</span><b>{money(c.amount)}</b></div>
+                    <div className="mt-1 h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-rose-400" style={{ width: (c.amount / tot) * 100 + "%" }} /></div>
+                    <div className="flex justify-between text-[11px] text-slate-400"><span>{((c.amount / tot) * 100).toFixed(1)}% of total khoroch</span><Delta cur={c.amount} prev={c.prev} bad /></div>
+                  </button>
+                ));
+              })()}
+            </div>
           </div>
 
           {k.inventory > 0 && (
@@ -224,11 +221,11 @@ export default function FinancePage() {
       )}
 
       {drill && (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/40 print:hidden" onClick={() => setDrill(null)}>
-          <div className="max-h-[88vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 backdrop-blur-sm print:hidden md:items-center md:p-3" onClick={() => setDrill(null)}>
+          <div className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl md:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-1 flex items-center justify-between">
               <div className="text-lg font-black">{drill.title}</div>
-              <button className="text-sm text-slate-500" onClick={() => setDrill(null)}>Bondho</button>
+              <button className="rounded-full px-2 py-1 text-sm text-slate-500 hover:bg-slate-100" onClick={() => setDrill(null)}>Bondho</button>
             </div>
             {!rows && <div className="flex justify-center p-6"><Loader2 className="animate-spin" /></div>}
             {rows && <div className="mb-2 text-xs text-slate-500">{rows.count} ta entry · Total {money(rows.total)}{rows.count > rows.rows.length ? " (prothom " + rows.rows.length + " ta dekhano hocche)" : ""}</div>}

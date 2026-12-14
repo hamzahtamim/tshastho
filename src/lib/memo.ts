@@ -4,6 +4,7 @@ export async function memo<T>(key: string, ttlMs: number, fn: () => Promise<T>):
   const hit = store.get(key);
   if (hit && hit.exp > Date.now()) return hit.val as T;
   const val = await fn();
+  if (store.size > 500) store.clear();
   store.set(key, { exp: Date.now() + ttlMs, val });
   return val;
 }

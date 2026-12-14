@@ -64,21 +64,22 @@ function techSigName(t: any, prev: any, fallback: string) {
 }
 
 async function pickSigner(tx: any, diagnosticId: string, role: string, id?: string | null) {
+  const rf: any = role === "VERIFIER" ? { role: { not: "TECHNOLOGIST" } } : { role };
   const s = id
-    ? await tx.diagnosticSigner.findFirst({ where: { id, diagnosticId, role, isActive: true } })
-    : await tx.diagnosticSigner.findFirst({ where: { diagnosticId, role, isActive: true }, orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }] });
+    ? await tx.diagnosticSigner.findFirst({ where: { id, diagnosticId, ...rf, isActive: true } })
+    : await tx.diagnosticSigner.findFirst({ where: { diagnosticId, ...rf, isActive: true }, orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }] });
   if (!s) return null;
   return { id: s.id, name: s.name, degree: s.degree, designation: s.designation, regNo: s.regNo, signatureUrl: s.signatureUrl };
 }
 
 const ERR: Record<string, string> = {
-  NEED_INFORM: "CRITICAL value ache: doctor/patient-er nam (ke ke jaanano hoyeche) likhun, tarpor verify korun",
-  NEED_SIGNER: "Age Signatories page-e Pathologist add korun, tarpor verify korun",
-  NOT_FOUND: "Test item paoa jayni",
-  BAD_STATE: "Ei obosthay ei kaj kora jabe na",
-  HAS_BLANK: "Report-e [__] fill-in field baki ache. Age result edit kore puron korun, tarpor verify korun",
-  NEED_REASON: "Verify howar por result bodlate karon likhun",
-  EMPTY: "Kompokkhe ekta value din",
+  NEED_INFORM: "CRITICAL value: enter who was informed (doctor/patient), then verify",
+  NEED_SIGNER: "Add a reporting doctor on the Signatories page first, then verify",
+  NOT_FOUND: "Test item not found",
+  BAD_STATE: "This action is not allowed in the current state",
+  HAS_BLANK: "The report still has [__] fill-in fields. Complete the result, then verify",
+  NEED_REASON: "Enter a reason to change a result after verification",
+  EMPTY: "Enter at least one value",
 };
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -165,7 +166,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
           if (item.status !== "RESULT_ENTERED") throw new Error("BAD_STATE");
           const blankLeft = (Array.isArray(item.results) ? (item.results as any[]) : []).some((r: any) => /\[__\]/.test(String(r?.value ?? ""))) || /\[__\]/.test(String((item as any).interpretation ?? ""));
           if (blankLeft) throw new Error("HAS_BLANK");
-          const path = await pickSigner(tx, diagnosticId, "PATHOLOGIST", (d as any).pathologistId);
+          const path = await pickSigner(tx, diagnosticId, "VERIFIER", (d as any).pathologistId);
           if (!path) throw new Error("NEED_SIGNER");
         const critRows = (Array.isArray(item.results) ? (item.results as any[]) : []).filter((r: any) => isCritical(r));
         if (critRows.length) {

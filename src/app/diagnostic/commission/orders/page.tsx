@@ -3,7 +3,8 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
-import { ArrowLeft, Loader2, Download, Printer } from "lucide-react";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
+import { ArrowLeft, Loader2, Download, Printer, Percent } from "lucide-react";
 
 const todayD = () => new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 10);
 const add = (s: string, k: number) => {
@@ -28,9 +29,9 @@ const STAT: [string, string][] = [["all", "Shob"], ["due", "Commission baki"], [
 
 function Stat({ label, v, tone }: { label: string; v: number; tone?: string }) {
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white p-3 shadow-sm">
-      <div className="text-[11px] text-slate-500">{label}</div>
-      <div className={"text-lg font-black " + (tone || "")}>{money(v)}</div>
+    <div className="rounded-3xl border border-slate-100 bg-white p-4 shadow-[0_10px_40px_-12px_rgba(15,23,42,.10)]">
+      <div className="text-[11px] font-bold text-slate-500">{label}</div>
+      <div className={"mt-0.5 text-xl font-black " + (tone || "text-slate-900")}>{money(v)}</div>
     </div>
   );
 }
@@ -73,32 +74,26 @@ export default function CommissionBoard() {
     a.click();
   }
 
-  if (loading || !user) return <div className="p-10 flex justify-center"><Loader2 className="animate-spin" /></div>;
+  if (loading || !user) return <div className="flex justify-center p-10"><Loader2 className="animate-spin text-slate-400" /></div>;
   const t = d?.totals;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4">
-      <Link href="/diagnostic/commission" className="inline-flex items-center gap-1 text-sm text-slate-500 print:hidden"><ArrowLeft size={14} /> Commission</Link>
-      <div className="rounded-3xl bg-gradient-to-r from-blue-600 to-teal-500 p-5 text-white">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="text-lg font-semibold">Order-wise Commission</div>
-            <div className="text-sm opacity-90">Prottek order-e bill, commission ar amader hate koto thaklo</div>
-          </div>
-          <div className="flex gap-2 print:hidden">
-            <button className="rounded-2xl bg-white/20 p-2" onClick={csv} title="CSV"><Download size={16} /></button>
-            <button className="rounded-2xl bg-white/20 p-2" onClick={() => window.print()} title="Print"><Printer size={16} /></button>
-          </div>
+    <div className="space-y-5">
+      <Link href="/diagnostic/commission" className="inline-flex items-center gap-1 text-sm font-semibold text-slate-500 print:hidden"><ArrowLeft size={14} /> Commission</Link>
+      <PageHead title="Order-wise Commission" sub="Prottek order-e bill, commission ar amader hate koto thaklo" icon={Percent}>
+        <div className="flex gap-2 print:hidden">
+          <button className="rounded-full border border-white/40 bg-white/15 p-2.5 backdrop-blur" onClick={csv} title="CSV"><Download size={16} /></button>
+          <button className="rounded-full border border-white/40 bg-white/15 p-2.5 backdrop-blur" onClick={() => window.print()} title="Print"><Printer size={16} /></button>
         </div>
-      </div>
+      </PageHead>
 
       <div className="flex gap-2 overflow-x-auto pb-1 print:hidden">
-        {PRESETS.map(([k, l]) => <button key={k} onClick={() => pick(k)} className={(preset === k ? ui.btn : ui.btnGhost) + " whitespace-nowrap"}>{l}</button>)}
+        {PRESETS.map(([k, l]) => <button key={k} onClick={() => pick(k)} className={(preset === k ? ui.btn : ui.btnGhost) + " !rounded-full whitespace-nowrap"}>{l}</button>)}
       </div>
       {preset === "custom" && (
         <div className="flex items-center gap-2 print:hidden">
           <input type="date" className={ui.field} value={from} onChange={(e) => setFrom(e.target.value)} />
-          <span className="text-slate-400">–</span>
+          <span className="text-slate-400">-</span>
           <input type="date" className={ui.field} value={to} onChange={(e) => setTo(e.target.value)} />
         </div>
       )}
@@ -111,12 +106,12 @@ export default function CommissionBoard() {
           {STAT.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
       </div>
-      {msg && <div className={ui.card + " text-sm"}>{msg}</div>}
+      {msg && <div className="rounded-2xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{msg}</div>}
       {busy && !d && <div className="flex justify-center p-6"><Loader2 className="animate-spin" /></div>}
 
       {d && t && (
         <>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 min-[900px]:grid-cols-3">
             <Stat label={t.orders + " orders billed"} v={t.bill} />
             <Stat label="Discount" v={t.discount} />
             <Stat label="Commission (mot)" v={t.commission} />
@@ -129,39 +124,41 @@ export default function CommissionBoard() {
               <b>{money(t.heldDue)}</b> commission is pending on orders where the patient still has dues. Do not pay it until the patient pays in full.
             </div>
           )}
-          {d.rows.length === 0 && <div className={ui.card + " text-sm text-slate-500"}>No orders</div>}
-          {d.rows.map((r: any) => (
-            <div key={r.orderId} className={ui.card + " space-y-2"}>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="text-sm font-semibold">Memo {r.orderNo} <span className="text-xs font-normal text-slate-400">{String(r.date).slice(0, 10)}</span></div>
-                  <div className="text-xs text-slate-500">{r.patient}</div>
-                </div>
-                <div className="text-right">
-                  <div className="text-lg font-black">{money(r.total)}</div>
-                  {r.discount > 0 && <div className="text-[11px] text-slate-400">discount {money(r.discount)}</div>}
-                </div>
-              </div>
-              <div className="space-y-1">
-                {r.parties.map((p: any) => (
-                  <div key={p.id} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-1.5 text-xs">
-                    <span>{p.role === "AGENT" ? "Agent" : "Dr."} {p.name}</span>
-                    <span>
-                      <b>{money(p.amount)}</b>{" "}
-                      <span className={p.due <= 0 ? "text-emerald-700" : p.paid > 0 ? "text-amber-700" : "text-rose-600"}>
-                        {p.due <= 0 ? "Paid" : p.paid > 0 ? "Partial, baki " + money(p.due) : "Baki"}
-                      </span>
-                    </span>
+          {d.rows.length === 0 && <div className={CARD + " text-sm text-slate-500"}>No orders</div>}
+          <div className="grid gap-3 min-[900px]:grid-cols-2">
+            {d.rows.map((r: any) => (
+              <div key={r.orderId} className={CARD + " !p-4 space-y-2"}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold">Memo {r.orderNo} <span className="text-xs font-normal text-slate-400">{String(r.date).slice(0, 10)}</span></div>
+                    <div className="truncate text-xs text-slate-500">{r.patient}</div>
                   </div>
-                ))}
+                  <div className="shrink-0 text-right">
+                    <div className="text-lg font-black">{money(r.total)}</div>
+                    {r.discount > 0 && <div className="text-[11px] text-slate-400">discount {money(r.discount)}</div>}
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  {r.parties.map((p: any) => (
+                    <div key={p.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-1.5 text-xs">
+                      <span>{p.role === "AGENT" ? "Agent" : "Dr."} {p.name}</span>
+                      <span>
+                        <b>{money(p.amount)}</b>{" "}
+                        <span className={p.due <= 0 ? "text-emerald-700" : p.paid > 0 ? "text-amber-700" : "text-rose-600"}>
+                          {p.due <= 0 ? "Paid" : p.paid > 0 ? "Partial, baki " + money(p.due) : "Baki"}
+                        </span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs">
+                  <span className="text-slate-500">Commission {money(r.commission)} · deya {money(r.commissionPaid)}</span>
+                  <span className="font-semibold text-blue-700">Amader hate {money(r.retained)}</span>
+                </div>
+                {r.held && <div className="rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-800">Patient has {money(r.orderDue)} due; be careful before paying commission</div>}
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-xs">
-                <span className="text-slate-500">Commission {money(r.commission)} · deya {money(r.commissionPaid)}</span>
-                <span className="font-semibold text-blue-700">Amader hate {money(r.retained)}</span>
-              </div>
-              {r.held && <div className="rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-800">Patient has {money(r.orderDue)} due; be careful before paying commission</div>}
-            </div>
-          ))}
+            ))}
+          </div>
           {d.count > d.rows.length && <div className="text-xs text-slate-400">Prothom {d.rows.length} ta dekhano hocche (mot {d.count})</div>}
         </>
       )}

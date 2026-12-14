@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
 import { ArrowLeft, Loader2, Laptop, Plus } from "lucide-react";
 
 const J = { credentials: "include" as const, headers: { "Content-Type": "application/json" } };
@@ -60,20 +61,16 @@ export default function AssetsPage() {
   if (loading || !user) return <div className="p-10 flex justify-center"><Loader2 className="animate-spin" /></div>;
 
   return (
-    <div className="max-w-3xl mx-auto p-4 space-y-4">
-      <Link href="/diagnostic/hr" className="inline-flex items-center gap-1 text-sm text-slate-500"><ArrowLeft size={14} /> HR</Link>
-      <div className="rounded-3xl bg-gradient-to-r from-blue-600 to-teal-500 p-5 text-white flex items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2 text-lg font-semibold"><Laptop size={20} /> Assets</div>
-          <div className="text-sm opacity-90">Computer, phone, ID card, uniform: ke ki niyeche</div>
-        </div>
-        <button className="rounded-2xl bg-white/20 px-4 py-2 text-sm font-semibold" onClick={() => setAdd({ code: "", name: "", category: "COMPUTER", serial: "", note: "" })}>
-          <Plus size={14} className="inline mr-1" />New
+    <div className="mx-auto max-w-3xl space-y-4">
+      <PageHead title="Assets" sub="Computer, phone, ID card, uniform: ke ki niyeche" icon={Laptop}>
+        <Link href="/diagnostic/hr" className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg"><ArrowLeft size={15} /> HR</Link>
+        <button className="flex items-center gap-1 rounded-full bg-white/15 px-4 py-2 text-sm font-bold text-white ring-1 ring-white/30" onClick={() => setAdd({ code: "", name: "", category: "COMPUTER", serial: "", note: "" })}>
+          <Plus size={14} /> New
         </button>
-      </div>
+      </PageHead>
 
       {add && (
-        <div className={ui.card + " space-y-2"}>
+        <div className={CARD + " space-y-2"}>
           <div className="grid grid-cols-2 gap-2">
             <input className={ui.field} placeholder="Code (e.g. PC-01)" value={add.code} onChange={(e) => setAdd({ ...add, code: e.target.value })} />
             <select className={ui.field} value={add.category} onChange={(e) => setAdd({ ...add, category: e.target.value })}>
@@ -94,19 +91,19 @@ export default function AssetsPage() {
         {TABS.map((t) => <button key={t} onClick={() => setTab(t)} className={(tab === t ? ui.btn : ui.btnGhost) + " whitespace-nowrap"}>{t[0] + t.slice(1).toLowerCase()}</button>)}
       </div>
       <input className={ui.field} placeholder="Search name / code / serial" value={q} onChange={(e) => setQ(e.target.value)} />
-      {msg && <div className={ui.card + " text-sm text-rose-600"}>{msg}</div>}
+      {msg && <div className={CARD + " text-sm text-rose-600"}>{msg}</div>}
 
       <div className="space-y-2">
-        {rows.length === 0 && <div className={ui.card + " text-sm text-slate-500"}>No assets</div>}
+        {rows.length === 0 && <div className={CARD + " text-sm text-slate-500"}>No assets</div>}
         {rows.map((a) => (
-          <div key={a.id} className={ui.card + " space-y-2"}>
+          <div key={a.id} className={CARD + " space-y-2 !p-4"}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <div className="font-semibold">{a.name} <span className="text-xs text-slate-400">{a.code}</span></div>
+                <div className="font-black">{a.name} <span className="text-xs font-bold text-slate-400">{a.code}</span></div>
                 <div className="text-xs text-slate-500">{a.category}{a.serial ? " · SN " + a.serial : ""}{a.note ? " · " + a.note : ""}</div>
-                {a.holder && <div className="text-sm text-sky-700">{a.holder.name} has it (since {a.holder.since})</div>}
+                {a.holder && <div className="text-sm font-semibold text-sky-700">{a.holder.name} has it (since {a.holder.since})</div>}
               </div>
-              <span className={"shrink-0 text-[11px] px-2 py-0.5 rounded-full " + (STYLE[a.status] || "bg-slate-100")}>{a.status}</span>
+              <span className={"shrink-0 text-[11px] px-2.5 py-1 rounded-full font-bold " + (STYLE[a.status] || "bg-slate-100")}>{a.status}</span>
             </div>
             {a.status === "AVAILABLE" && (
               <div className="flex gap-2">

@@ -254,6 +254,7 @@ model Doctor {
   @@index([claimStatus, createdAt])
   @@index([specialty])
   @@index([district])
+  rxTestRequests RxTestRequest[]
 }
 
 model Pharmacy {
@@ -2166,6 +2167,7 @@ model LocalPrescription {
   @@index([doctorId, visitDate])
   @@index([localPatientId, visitDate])
   @@index([chamberId])
+  rxTestRequests RxTestRequest[]
 }
 
 model WalkInEarning {
@@ -4770,6 +4772,7 @@ model DiagnosticSigner {
   signatureUrl String?
   isDefault    Boolean  @default(false)
   isActive     Boolean  @default(true)
+  deptIds       String[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -7206,4 +7209,29 @@ model RiderLedger {
   createdAt DateTime @default(now())
 
   @@index([riderId, createdAt])
+}
+
+
+model RxTestRequest {
+  id                  String            @id @default(cuid())
+  doctorId            String
+  doctor              Doctor            @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  localPrescriptionId String
+  localPrescription   LocalPrescription @relation(fields: [localPrescriptionId], references: [id], onDelete: Cascade)
+  diagnosticId        String
+  diagnosticName      String
+  bookingId           String?           @unique
+  patientName         String
+  patientPhone        String
+  tests               Json
+  unmatched           Json?
+  consentAt           DateTime
+  consentNote         String?
+  status              String            @default("REQUESTED")
+  createdById         String?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  @@index([localPrescriptionId])
+  @@index([doctorId, createdAt])
 }

@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
 import { ArrowLeft, Loader2, ClipboardCheck, Check } from "lucide-react";
 
 const J = { credentials: "include" as const, headers: { "Content-Type": "application/json" } };
@@ -66,61 +67,59 @@ export default function OnboardingPage() {
   const doneN = items.filter((x) => x.done).length;
 
   return (
-    <div className="max-w-3xl mx-auto p-4 space-y-4">
-      <Link href="/diagnostic/hr" className="inline-flex items-center gap-1 text-sm text-slate-500"><ArrowLeft size={14} /> HR</Link>
-      <div className="rounded-3xl bg-gradient-to-r from-blue-600 to-teal-500 p-5 text-white">
-        <div className="flex items-center gap-2 text-lg font-semibold"><ClipboardCheck size={20} /> Onboarding</div>
-        <div className="text-sm opacity-90">Notun staff-er joining checklist</div>
-      </div>
-      {msg && <div className={ui.card + " text-sm text-rose-600"}>{msg}</div>}
+    <div className="mx-auto max-w-3xl space-y-4">
+      <PageHead title="Onboarding" sub="Notun staff-er joining checklist" icon={ClipboardCheck}>
+        <Link href="/diagnostic/hr" className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg"><ArrowLeft size={15} /> HR</Link>
+      </PageHead>
+      {msg && <div className={CARD + " text-sm text-rose-600"}>{msg}</div>}
 
       {isOwner && (
-        <div className={ui.card + " space-y-2"}>
-          <div className="font-semibold text-sm">Checklist template</div>
+        <div className={CARD + " space-y-2"}>
+          <div className="font-black">Checklist template</div>
           {tpls.map((x) => (
-            <div key={x.id} className="flex items-center justify-between text-sm">
+            <div key={x.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm">
               <span>{x.title} <span className="text-xs text-slate-400">{x.kind} · {x.dueDays} din</span></span>
-              <button className="text-xs text-rose-600 underline" onClick={() => confirm("Template muchben?") && post({ action: "DEL_TEMPLATE", id: x.id }, loadTpl)}>Delete</button>
+              <button className="text-xs font-bold text-rose-600 underline" onClick={() => confirm("Template muchben?") && post({ action: "DEL_TEMPLATE", id: x.id }, loadTpl)}>Delete</button>
             </div>
           ))}
           <div className="grid grid-cols-6 gap-2">
             <input className={ui.field + " col-span-6"} placeholder="Notun item (e.g. NID copy joma)" value={t.title} onChange={(e) => setT({ ...t, title: e.target.value })} />
             <select className={ui.field + " col-span-3"} value={t.kind} onChange={(e) => setT({ ...t, kind: e.target.value })}>{KINDS.map((k) => <option key={k}>{k}</option>)}</select>
-            <input className={ui.field + " col-span-2"} type="number" min={0} value={t.dueDays} onChange={(e) => setT({ ...t, dueDays: e.target.value })} />
-            <button disabled={busy || t.title.trim().length < 2} className={ui.btn + " col-span-1"} onClick={() => post({ action: "ADD_TEMPLATE", title: t.title, kind: t.kind, dueDays: Number(t.dueDays) || 0 }, () => { setT({ ...t, title: "" }); loadTpl(); })}>Add</button>
+            <input className={ui.field + " col-span-3 min-[500px]:col-span-2"} type="number" min={0} value={t.dueDays} onChange={(e) => setT({ ...t, dueDays: e.target.value })} />
+            <button disabled={busy || t.title.trim().length < 2} className={ui.btn + " col-span-6 min-[500px]:col-span-1"} onClick={() => post({ action: "ADD_TEMPLATE", title: t.title, kind: t.kind, dueDays: Number(t.dueDays) || 0 }, () => { setT({ ...t, title: "" }); loadTpl(); })}>Add</button>
           </div>
           <div className="text-xs text-slate-400">Number = joining-er koto din-er moddhe</div>
         </div>
       )}
 
-      <div className={ui.card + " space-y-2"}>
+      <div className={CARD + " space-y-3"}>
         <select className={ui.field} value={sid} onChange={(e) => setSid(e.target.value)}>
           <option value="">Select a staff member</option>
           {staff.map((s) => <option key={s.id} value={s.id}>{s.name || s.user?.name || s.id}</option>)}
         </select>
         {sid && (
           <>
-            <div className="flex gap-2 items-center">
+            <div className="flex items-center gap-2">
               <input className={ui.field} type="date" value={join} onChange={(e) => setJoin(e.target.value)} />
               <button disabled={busy} className={ui.btn + " whitespace-nowrap"} onClick={() => post({ action: "APPLY", staffId: sid, joinDate: join }, loadItems)}>Template theke</button>
             </div>
-            <div className="text-xs text-slate-500">{doneN}/{items.length} complete</div>
-            <div className="h-2 rounded-full bg-slate-100 overflow-hidden"><div className="h-full bg-gradient-to-r from-blue-600 to-teal-500" style={{ width: (items.length ? (doneN / items.length) * 100 : 0) + "%" }} /></div>
+            <div className="text-xs font-bold text-slate-500">{doneN}/{items.length} complete</div>
+            <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-gradient-to-r from-blue-600 to-teal-500" style={{ width: (items.length ? (doneN / items.length) * 100 : 0) + "%" }} /></div>
             {items.map((x) => (
               <div key={x.id} className="flex items-center gap-3 py-1">
-                <button onClick={() => toggle(x)} className={"h-6 w-6 rounded-full border flex items-center justify-center shrink-0 " + (x.done ? "bg-emerald-500 border-emerald-500 text-white" : "border-slate-300")}>{x.done && <Check size={14} />}</button>
+                <button onClick={() => toggle(x)} className={"flex h-6 w-6 shrink-0 items-center justify-center rounded-full border " + (x.done ? "border-emerald-500 bg-emerald-500 text-white" : "border-slate-300")}>{x.done && <Check size={14} />}</button>
                 <div className="min-w-0 flex-1">
-                  <div className={"text-sm " + (x.done ? "line-through text-slate-400" : "")}>{x.title}</div>
+                  <div className={"text-sm " + (x.done ? "text-slate-400 line-through" : "")}>{x.title}</div>
                   <div className="text-xs text-slate-400">{x.kind}{x.dueDate ? " · due " + x.dueDate : ""}{!x.done && x.dueDate && x.dueDate < today() ? " · OVERDUE" : ""}</div>
                 </div>
                 <button className="text-xs text-rose-600 underline" onClick={() => del(x)}>x</button>
               </div>
             ))}
-            <div className="grid grid-cols-6 gap-2 pt-2 border-t">
+            <div className="grid grid-cols-6 gap-2 border-t pt-2">
               <input className={ui.field + " col-span-6"} placeholder="Ekta alada item" value={it.title} onChange={(e) => setIt({ ...it, title: e.target.value })} />
               <select className={ui.field + " col-span-3"} value={it.kind} onChange={(e) => setIt({ ...it, kind: e.target.value })}>{KINDS.map((k) => <option key={k}>{k}</option>)}</select>
-              <input className={ui.field + " col-span-2"} type="date" value={it.dueDate} onChange={(e) => setIt({ ...it, dueDate: e.target.value })} />
-              <button disabled={busy || it.title.trim().length < 2} className={ui.btn + " col-span-1"} onClick={() => post({ action: "ADD_ITEM", staffId: sid, title: it.title, kind: it.kind, dueDate: it.dueDate || null }, () => { setIt({ ...it, title: "" }); loadItems(); })}>Add</button>
+              <input className={ui.field + " col-span-3 min-[500px]:col-span-2"} type="date" value={it.dueDate} onChange={(e) => setIt({ ...it, dueDate: e.target.value })} />
+              <button disabled={busy || it.title.trim().length < 2} className={ui.btn + " col-span-6 min-[500px]:col-span-1"} onClick={() => post({ action: "ADD_ITEM", staffId: sid, title: it.title, kind: it.kind, dueDate: it.dueDate || null }, () => { setIt({ ...it, title: "" }); loadItems(); })}>Add</button>
             </div>
           </>
         )}

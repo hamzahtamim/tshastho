@@ -4,7 +4,8 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
-import { ArrowLeft, Download } from "lucide-react";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
+import { ArrowLeft, Download, CalendarDays } from "lucide-react";
 
 const CODE: Record<string, [string, string]> = {
   P: ["bg-emerald-500 text-white", "Present"], L: ["bg-amber-400 text-white", "Late"], H: ["bg-orange-400 text-white", "Half"],
@@ -38,12 +39,11 @@ export default function MonthlyPage() {
   const csv = `/api/diagnostic/hr/attendance/monthly?month=${month}${branch ? `&branchId=${branch}` : ""}&format=csv`;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 p-4">
-      <Link href="/diagnostic/hr" className="flex items-center gap-1 text-sm font-semibold text-blue-600"><ArrowLeft size={14} /> Staff HR</Link>
-      <div className="flex items-start justify-between gap-2">
-        <div><h1 className={ui.h1}>Monthly Attendance</h1><p className={ui.sub}>Payroll-er hishab ei sheet theke ashe</p></div>
-        <a href={csv} className={ui.btn + " flex items-center gap-1 whitespace-nowrap"}><Download size={14} /> Excel</a>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-4">
+      <PageHead title="Monthly Attendance" sub="Payroll-er hishab ei sheet theke ashe" icon={CalendarDays}>
+        <Link href="/diagnostic/hr" className="flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-sm font-bold text-white backdrop-blur hover:bg-white/25"><ArrowLeft size={15} /> Staff HR</Link>
+        <a href={csv} className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg"><Download size={14} /> Excel</a>
+      </PageHead>
       <div className="flex gap-2">
         <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={ui.field} />
         {branches.length > 0 && (
@@ -53,15 +53,15 @@ export default function MonthlyPage() {
           </select>
         )}
       </div>
-      <div className="grid grid-cols-4 gap-2 text-center">
+      <div className="grid grid-cols-2 gap-2 text-center min-[900px]:grid-cols-4">
         {[["Present", n1(tot.p), "text-emerald-600"], ["Absent", n1(tot.a), "text-red-600"], ["Leave", n1(tot.l), "text-sky-600"], ["OT ghonta", (tot.ot / 60).toFixed(1), "text-blue-600"]].map(([l, v, c]) => (
-          <div key={l} className={ui.card + " !p-3"}><div className="text-[11px] text-slate-500">{l}</div><div className={"text-xl font-black " + c}>{v}</div></div>
+          <div key={l} className={CARD + " !p-3"}><div className="text-[11px] text-slate-500">{l}</div><div className={"text-xl font-black " + c}>{v}</div></div>
         ))}
       </div>
       <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
         {Object.entries(CODE).map(([k, [c, l]]) => <span key={k} className={"rounded px-1.5 py-0.5 " + c}>{k} {l}</span>)}
       </div>
-      <div className={ui.card + " overflow-x-auto !p-0"}>
+      <div className={CARD + " overflow-x-auto !p-0"}>
         <table className="min-w-full text-xs">
           <thead><tr className="bg-slate-50 text-left">
             {["Staff", "P", "Late", "A", "Leave", "Off", "OT h"].map((h, i) => <th key={h} className={"p-2 font-bold " + (i ? "text-center" : "")}>{h}</th>)}

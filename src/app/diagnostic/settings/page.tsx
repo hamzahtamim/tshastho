@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
 import HistoryPanel from "@/components/diagnostic/HistoryPanel";
-import { Upload, Trash2 } from "lucide-react";
+import { Upload, Trash2, Building2, ScrollText } from "lucide-react";
+import { CARD, PageHead } from "@/components/diagnostic/dashboard/PageKit";
 
 export default function Branding() {
   const { user, loading } = useRequireAuth(["DIAGNOSTIC_OWNER", "SUPER_ADMIN"]);
@@ -59,16 +60,13 @@ export default function Branding() {
   if (loading || !user || !c) return <p className="p-6 text-slate-500">Loading...</p>;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
-      <div>
-        <h1 className={ui.h1}>Center <span className="bg-gradient-to-r from-blue-600 to-teal-500 bg-clip-text text-transparent">Branding</span></h1>
-        <p className={ui.sub}>Your center logo is printed at the top of reports and letterheads.</p>
-      </div>
+    <div className="mx-auto max-w-2xl space-y-4">
+      <PageHead title="Center" icon={Building2} sub="Your center logo is printed at the top of reports and letterheads." />
 
-      {msg && <p className="rounded-xl bg-slate-900 p-2.5 text-center text-xs font-bold text-white">{msg}</p>}
+      {msg && <p className="rounded-2xl bg-slate-900 p-3 text-center text-xs font-bold text-white">{msg}</p>}
 
-      <div className={ui.card}>
-        <p className="mb-3 text-xs font-black uppercase tracking-wide text-slate-400">Letterhead preview</p>
+      <div className={CARD}>
+        <p className="mb-3 text-[11px] font-black uppercase tracking-[.15em] text-slate-400">Letterhead preview</p>
         <div className="flex items-center justify-center gap-4 rounded-2xl border border-slate-100 bg-white p-5">
           {c.logo ? (
             <img src={c.logo} alt="logo" className="h-20 w-20 object-contain" />
@@ -77,7 +75,7 @@ export default function Branding() {
               {(c.name || "D").charAt(0).toUpperCase()}
             </div>
           )}
-          <div className="text-center">
+          <div className="min-w-0 text-center">
             <p className="text-xl font-black text-blue-900">{c.name}</p>
             <p className="text-xs text-slate-600">{[c.address, c.city].filter(Boolean).join(", ")}</p>
             {c.phone && <p className="text-xs text-slate-600">Phone: {c.phone}</p>}
@@ -96,12 +94,13 @@ export default function Branding() {
         <p className="mt-2 text-[11px] text-slate-500">Choturbhuj (square) PNG, shada ba transparent background-e bhalo dekhay. Max 5MB.</p>
       </div>
 
-      <div className={ui.card}>
-        <p className="mb-4 text-xs font-black uppercase tracking-wide text-slate-400">Change History</p>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-        <div>
-          <h2 className="text-base font-bold text-slate-800">Memo policy / terms</h2>
-          <p className="text-xs text-slate-500">Each line is printed as one point in the memo's Terms box. Leave empty to use the default policy (hard copy within 7 days; no liability for delays due to accidents or power outages).</p>
+      <div className={CARD + " space-y-3"}>
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white shadow-lg"><ScrollText size={18} /></span>
+          <div>
+            <h2 className="text-base font-black text-slate-800">Memo policy / terms</h2>
+            <p className="text-xs text-slate-500">Each line is printed as one point in the memo&apos;s Terms box. Leave empty to use the default policy (hard copy within 7 days; no liability for delays due to accidents or power outages).</p>
+          </div>
         </div>
         <textarea
           value={pol}
@@ -112,12 +111,15 @@ export default function Branding() {
           className="w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-teal-500"
         />
         <div className="flex flex-wrap items-center gap-2">
-          <button disabled={busy} onClick={() => savePolicy(pol)} className="rounded-xl bg-gradient-to-r from-blue-600 to-teal-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Save policy</button>
-          <button disabled={busy} onClick={() => { setPol(""); savePolicy(""); }} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 disabled:opacity-60">Reset to default</button>
+          <button disabled={busy} onClick={() => savePolicy(pol)} className="rounded-full bg-gradient-to-r from-[#0d3fa8] to-[#1383c9] px-5 py-2 text-sm font-bold text-white shadow disabled:opacity-60">Save policy</button>
+          <button disabled={busy} onClick={() => { setPol(""); savePolicy(""); }} className="rounded-full border border-slate-200 px-5 py-2 text-sm font-semibold text-slate-600 disabled:opacity-60">Reset to default</button>
           <span className="text-xs text-slate-400">{pol.length}/1200</span>
         </div>
       </div>
-      <HistoryPanel entity="CENTER" entityId={c.id} refreshKey={hk} />
+
+      <div className={CARD}>
+        <p className="mb-4 text-[11px] font-black uppercase tracking-[.15em] text-slate-400">Change History</p>
+        <HistoryPanel entity="CENTER" entityId={c.id} refreshKey={hk} />
       </div>
     </div>
   );

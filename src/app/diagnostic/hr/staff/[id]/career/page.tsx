@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
-import { ArrowLeft, ArrowRightLeft, ClipboardCheck, Loader2, CheckCircle2 } from "lucide-react";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
+import { ArrowLeft, ArrowRightLeft, ClipboardCheck, Loader2, CheckCircle2, Briefcase } from "lucide-react";
 
 const money = (v: any) => "৳" + Number(v || 0).toLocaleString("en-BD");
 const today = () => new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10);
@@ -49,23 +50,20 @@ export default function CareerPage() {
   const branchName = (bid: string) => d.branches.find((b: any) => b.id === bid)?.name || "—";
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 p-4">
-      <Link href={`/diagnostic/hr/staff/${id}`} className="flex items-center gap-1 text-sm font-semibold text-blue-600"><ArrowLeft size={14} /> Staff profile</Link>
-      <Link href={`/diagnostic/hr/staff/${id}/letters`} className={ui.btnGhost + " inline-block"}>Letters: appointment / experience / certificate</Link>
-      <div className="rounded-3xl bg-gradient-to-br from-blue-600 to-teal-500 p-5 text-white shadow-lg">
-        <div className="text-xl font-black">{s.name}</div>
-        <div className="text-sm opacity-90">{branchName(s.branchId)} · {s.role} {s.designation ? `· ${s.designation}` : ""}</div>
-        <div className="mt-1 text-xs opacity-80">Status: {s.employmentStatus}{s.exitDate ? ` (exit ${s.exitDate})` : ""}{s.isActive ? "" : " · Access off"}</div>
-      </div>
-      {msg && <div className="rounded-xl bg-blue-50 p-3 text-sm font-semibold text-blue-700">{msg}</div>}
+    <div className="mx-auto max-w-2xl space-y-4">
+      <PageHead title={s.name} sub={<>{branchName(s.branchId)} · {s.role} {s.designation ? ` · ${s.designation}` : ""}<br />Status: {s.employmentStatus}{s.exitDate ? ` (exit ${s.exitDate})` : ""}{s.isActive ? "" : " · Access off"}</>} icon={Briefcase}>
+        <Link href={`/diagnostic/hr/staff/${id}`} className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg"><ArrowLeft size={15} /> Staff profile</Link>
+        <Link href={`/diagnostic/hr/staff/${id}/letters`} className="rounded-full bg-white/15 px-4 py-2 text-sm font-bold text-white ring-1 ring-white/30">Letters: appointment / experience / certificate</Link>
+      </PageHead>
+      {msg && <div className="rounded-2xl bg-blue-50 p-3 text-sm font-semibold text-blue-700">{msg}</div>}
 
-      <div className={ui.card + " space-y-3"}>
-        <div className="flex items-center gap-2 font-bold"><ArrowRightLeft size={16} /> Transfer / role / designation</div>
+      <div className={CARD + " space-y-3"}>
+        <div className="flex items-center gap-2 font-black"><ArrowRightLeft size={16} /> Transfer / role / designation</div>
         <div className="grid grid-cols-2 gap-2">
-          <div><label className={ui.label}>Branch</label><select className={ui.field} value={tr.toBranchId} onChange={(e) => setTr({ ...tr, toBranchId: e.target.value })}>{d.branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
-          <div><label className={ui.label}>Role</label><select className={ui.field} value={tr.toRole} onChange={(e) => setTr({ ...tr, toRole: e.target.value })}>{d.roles.map((r: string) => <option key={r} value={r}>{r}</option>)}</select></div>
-          <div><label className={ui.label}>Designation</label><input className={ui.field} value={tr.toDesignation} onChange={(e) => setTr({ ...tr, toDesignation: e.target.value })} /></div>
-          <div><label className={ui.label}>Kon tarikh theke</label><input type="date" className={ui.field} value={tr.effectiveDate} max={today()} onChange={(e) => setTr({ ...tr, effectiveDate: e.target.value })} /></div>
+          <div className="min-w-0"><label className={ui.label}>Branch</label><select className={ui.field} value={tr.toBranchId} onChange={(e) => setTr({ ...tr, toBranchId: e.target.value })}>{d.branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
+          <div className="min-w-0"><label className={ui.label}>Role</label><select className={ui.field} value={tr.toRole} onChange={(e) => setTr({ ...tr, toRole: e.target.value })}>{d.roles.map((r: string) => <option key={r} value={r}>{r}</option>)}</select></div>
+          <div className="min-w-0"><label className={ui.label}>Designation</label><input className={ui.field} value={tr.toDesignation} onChange={(e) => setTr({ ...tr, toDesignation: e.target.value })} /></div>
+          <div className="min-w-0"><label className={ui.label}>Kon tarikh theke</label><input type="date" className={ui.field} value={tr.effectiveDate} max={today()} onChange={(e) => setTr({ ...tr, effectiveDate: e.target.value })} /></div>
         </div>
         <div><label className={ui.label}>Reason (required)</label><input className={ui.field} value={tr.reason} onChange={(e) => setTr({ ...tr, reason: e.target.value })} placeholder="jemon: Mirpur branch-e promote" /></div>
         <button onClick={doTransfer} disabled={busy || tr.reason.trim().length < 3} className={ui.btn + " flex w-full items-center justify-center gap-2"}>{busy && <Loader2 className="animate-spin" size={16} />} Save</button>
@@ -83,12 +81,12 @@ export default function CareerPage() {
         </div>
       </div>
 
-      <div className={ui.card + " space-y-3"}>
-        <div className="flex items-center gap-2 font-bold"><ClipboardCheck size={16} /> Resign / exit clearance {cl.status === "DONE" && <span className="flex items-center gap-1 text-xs text-emerald-600"><CheckCircle2 size={14} /> Complete</span>}</div>
+      <div className={CARD + " space-y-3"}>
+        <div className="flex items-center gap-2 font-black"><ClipboardCheck size={16} /> Resign / exit clearance {cl.status === "DONE" && <span className="flex items-center gap-1 text-xs text-emerald-600"><CheckCircle2 size={14} /> Complete</span>}</div>
         <ClearanceExtras staffId={id} />
         <div className="grid grid-cols-2 gap-2 text-sm">
-          <div className="rounded-xl bg-amber-50 p-3"><div className="text-xs text-slate-500">Advance/loan baki</div><div className="font-black">{money(d.dues.advance)}</div></div>
-          <div className="rounded-xl bg-amber-50 p-3"><div className="text-xs text-slate-500">Salary baki (locked payroll)</div><div className="font-black">{money(d.dues.salary)}</div></div>
+          <div className="rounded-2xl bg-amber-50 p-3"><div className="text-xs text-slate-500">Advance/loan baki</div><div className="font-black">{money(d.dues.advance)}</div></div>
+          <div className="rounded-2xl bg-rose-50 p-3"><div className="text-xs text-slate-500">Salary baki (locked payroll)</div><div className="font-black">{money(d.dues.salary)}</div></div>
         </div>
         <div><label className={ui.label}>Last working day</label><input type="date" className={ui.field} value={cl.lastWorkingDate || ""} onChange={(e) => setCl({ ...cl, lastWorkingDate: e.target.value })} /></div>
         <div className="space-y-2">

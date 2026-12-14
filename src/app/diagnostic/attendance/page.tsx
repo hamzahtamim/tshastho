@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { readQ, enqueue, toDataUrl, syncQueue } from "@/lib/diagnostic/offlineQueue";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
+import { CARD } from "@/components/diagnostic/dashboard/PageKit";
 import { Camera, CheckCircle2, Loader2, LogIn, LogOut, MapPin, QrCode, Clock } from "lucide-react";
 
 type Rec = { checkIn: string | null; checkOut: string | null; status: string; lateMin: number; workedMin: number; overtimeMin: number } | null;
@@ -77,7 +78,7 @@ export default function AttendancePage() {
   const d = pos && info?.geo ? dist(pos.lat, pos.lng, info.geo.lat, info.geo.lng) : null;
   const inside = d != null && info?.geo ? d <= info.geo.radiusM : null;
   const rec = info?.record;
-  const action: "IN" | "OUT" | null = !rec?.checkIn ? "IN" : !rec.checkOut ? "OUT" : null;
+  const action: "IN" | "OUT" | null = !rec?.checkIn ? "IN" : !rec?.checkOut ? "OUT" : null;
 
   async function pickSelfie(f?: File | null) {
     if (!f) return;
@@ -107,7 +108,7 @@ export default function AttendancePage() {
     return () => window.removeEventListener("online", f);
   }, []);
 
-async function punch() {
+  async function punch() {
     if (!action || !info) return;
     setBusy(true); setMsg(""); setErr("");
     let body: any = null;
@@ -141,26 +142,29 @@ async function punch() {
 
   return (
     <div className="mx-auto max-w-md space-y-4 p-4">
-      <div className="rounded-3xl bg-gradient-to-br from-blue-600 to-teal-500 p-5 text-white shadow-lg">
-        <div className="flex items-center gap-2 text-sm font-semibold opacity-90"><Clock size={16} /> Attendance</div>
-        <div className="mt-1 text-2xl font-black">{info?.date || "..."}</div>
-        <div className="mt-1 text-sm opacity-90">
-          {info?.isOff ? "Today is your day off" : info?.shift ? `${info.shift.name} · ${info.shift.startTime} - ${info.shift.endTime}` : "No shift set"}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0a2a78] via-[#0d3fa8] to-[#1383c9] p-5 text-white shadow-[0_20px_50px_-15px_rgba(10,42,120,.6)]">
+        <Clock size={140} strokeWidth={0.8} className="pointer-events-none absolute -bottom-6 -right-4 text-white/10" />
+        <div className="relative">
+          <div className="flex items-center gap-2 text-sm font-semibold opacity-90"><Clock size={16} /> Attendance</div>
+          <div className="mt-1 text-2xl font-black">{info?.date || "..."}</div>
+          <div className="mt-1 text-sm opacity-90">
+            {info?.isOff ? "Today is your day off" : info?.shift ? `${info.shift.name} · ${info.shift.startTime} - ${info.shift.endTime}` : "No shift set"}
+          </div>
+          <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-2xl bg-white/15 p-2"><div className="text-[11px] opacity-80">In</div><div className="font-bold">{tm(rec?.checkIn ?? null)}</div></div>
+            <div className="rounded-2xl bg-white/15 p-2"><div className="text-[11px] opacity-80">Out</div><div className="font-bold">{tm(rec?.checkOut ?? null)}</div></div>
+            <div className="rounded-2xl bg-white/15 p-2"><div className="text-[11px] opacity-80">Kaj</div><div className="font-bold">{rec?.workedMin ? hm(rec.workedMin) : "--"}</div></div>
+          </div>
+          {rec?.status && rec.status !== "PRESENT" && <div className="mt-3 text-sm font-semibold">Status: {rec.status}{rec.lateMin ? ` (${rec.lateMin} min late)` : ""}</div>}
         </div>
-        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-2xl bg-white/15 p-2"><div className="text-[11px] opacity-80">In</div><div className="font-bold">{tm(rec?.checkIn ?? null)}</div></div>
-          <div className="rounded-2xl bg-white/15 p-2"><div className="text-[11px] opacity-80">Out</div><div className="font-bold">{tm(rec?.checkOut ?? null)}</div></div>
-          <div className="rounded-2xl bg-white/15 p-2"><div className="text-[11px] opacity-80">Kaj</div><div className="font-bold">{rec?.workedMin ? hm(rec.workedMin) : "--"}</div></div>
-        </div>
-        {rec?.status && rec.status !== "PRESENT" && <div className="mt-3 text-sm font-semibold">Status: {rec.status}{rec.lateMin ? ` (${rec.lateMin} min late)` : ""}</div>}
       </div>
 
-      {queued > 0 && <div className={ui.card + " text-sm text-amber-700"}>{queued} punch(es) saved offline; will auto sync when online. <button onClick={syncNow} className="underline ml-1">Ekhoni sync</button></div>}
+      {queued > 0 && <div className={CARD + " !p-4 text-sm text-amber-700"}>{queued} punch(es) saved offline; will auto sync when online. <button onClick={syncNow} className="ml-1 underline">Ekhoni sync</button></div>}
 
-        {err && !info && <div className={ui.card + " text-sm text-red-600"}>{err}</div>}
+      {err && !info && <div className={CARD + " !p-4 text-sm text-red-600"}>{err}</div>}
 
       {info && method === "SELFIE_GPS" && (
-        <div className={ui.card + " space-y-3"}>
+        <div className={CARD + " !p-4 space-y-3"}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm font-bold"><MapPin size={16} /> Location</div>
             <button onClick={getPos} className="text-xs font-semibold text-blue-600">Refresh</button>
@@ -189,7 +193,7 @@ async function punch() {
       )}
 
       {info && method === "QR" && action && (
-        <div className={ui.card + " space-y-2"}>
+        <div className={CARD + " !p-4 space-y-2"}>
           <div className="flex items-center gap-2 text-sm font-bold"><QrCode size={16} /> Branch QR</div>
           <input value={qr} onChange={(e) => setQr(e.target.value)} placeholder="QR token (scan korle auto ashe)" className={ui.field} />
         </div>
