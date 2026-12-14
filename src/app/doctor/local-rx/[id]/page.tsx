@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { ArrowLeft, Printer } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import RxReportsCard from "@/components/doctor/RxReportsCard";
+import RxTestSendCard from "@/components/doctor/RxTestSendCard";
 
 export default function LocalRxViewPage() {
   const { t: tr } = useLanguage();
@@ -197,7 +198,10 @@ export default function LocalRxViewPage() {
         </div>
       </div>
 
-      <RxReportsCard rxId={rx.id} investigations={rx.investigations || ""} />
+      <div className="print:hidden space-y-3">
+<RxReportsCard rxId={rx.id} investigations={rx.investigations || ""} />
+<RxTestSendCard rxId={rx.id} rxNo={(rx as any).prescriptionNo} patientName={(rx as any).localPatient?.name} patientPhone={(rx as any).localPatient?.phone} investigations={rx.investigations || ""} />
+</div>
 
       <style jsx global>{`
         @media print {
