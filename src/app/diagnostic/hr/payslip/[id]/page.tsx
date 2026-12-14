@@ -62,15 +62,15 @@ export default function PayslipPage() {
 
   return (
     <div className="bg-slate-100 p-3 print:bg-white print:p-0">
-      <div className="mx-auto mb-3 flex max-w-[800px] items-center justify-between print:hidden">
-        <Link href={user.role === "DIAGNOSTIC_OWNER" ? "/diagnostic/hr/payroll" : "/diagnostic/payslips"} className="flex items-center gap-1 text-sm font-semibold text-blue-600"><ArrowLeft size={14} /> Back</Link>
+      <div className="mx-auto mb-3 flex max-w-[800px] flex-wrap items-center justify-between gap-2 rounded-3xl border border-slate-100 bg-white p-3 shadow-[0_10px_40px_-12px_rgba(15,23,42,.10)] print:hidden">
+        <Link href={user.role === "DIAGNOSTIC_OWNER" ? "/diagnostic/hr/payroll" : "/diagnostic/payslips"} className="flex items-center gap-1 rounded-full bg-gradient-to-r from-[#0d3fa8] to-[#1383c9] px-4 py-2 text-sm font-bold text-white shadow"><ArrowLeft size={14} /> Back</Link>
         <div className="flex gap-2">
-          <button onClick={() => setLang(lang === "bn" ? "en" : "bn")} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold">{lang === "bn" ? "English" : "বাংলা"}</button>
-          <button onClick={() => window.print()} className="flex items-center gap-1 rounded-xl bg-gradient-to-r from-blue-600 to-teal-500 px-4 py-2 text-sm font-bold text-white"><Printer size={14} /> Print / PDF</button>
+          <button onClick={() => setLang(lang === "bn" ? "en" : "bn")} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold">{lang === "bn" ? "English" : "বাংলা"}</button>
+          <button onClick={() => window.print()} className="flex items-center gap-1 rounded-full bg-gradient-to-r from-[#0d3fa8] to-[#1383c9] px-4 py-2 text-sm font-bold text-white shadow"><Printer size={14} /> Print / PDF</button>
         {user?.role === "DIAGNOSTIC_OWNER" && (
           <div className="flex gap-2">
-            <button onClick={() => sendPay("WHATSAPP")} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white">WhatsApp</button>
-            <button onClick={() => sendPay("SMS")} className="rounded-xl bg-slate-700 px-4 py-2 text-sm font-bold text-white">SMS</button>
+            <button onClick={() => sendPay("WHATSAPP")} className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-bold text-white">WhatsApp</button>
+            <button onClick={() => sendPay("SMS")} className="rounded-full bg-slate-700 px-4 py-2 text-sm font-bold text-white">SMS</button>
           </div>
         )}
         </div>

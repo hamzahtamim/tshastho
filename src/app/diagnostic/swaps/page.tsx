@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
 import { ArrowRightLeft, Loader2 } from "lucide-react";
 
 const ST: Record<string, [string, string]> = {
@@ -45,12 +46,9 @@ export default function SwapsPage() {
   if (loading || !user || !d) return <div className="p-8 text-center text-slate-500">Loading...</div>;
 
   return (
-    <div className="mx-auto max-w-xl space-y-4 p-4">
-      <div className="rounded-3xl bg-gradient-to-br from-blue-600 to-teal-500 p-5 text-white shadow-lg">
-        <div className="flex items-center gap-2 text-sm font-semibold opacity-90"><ArrowRightLeft size={16} /> Shift swap / cover</div>
-        <div className="mt-1 text-sm opacity-90">Swap shifts with a colleague, or ask someone to take your shift. After the colleague accepts, the manager approves.</div>
-      </div>
-      <div className={ui.card + " space-y-3"}>
+    <div className="mx-auto max-w-2xl space-y-4">
+      <PageHead title="Shift swap / cover" sub="Swap shifts with a colleague, or ask someone to take your shift. After the colleague accepts, the manager approves." icon={ArrowRightLeft} />
+      <div className={CARD + " space-y-3"}>
         <div className="grid grid-cols-2 gap-2">
           <div><label className={ui.label}>Dhoron</label>
             <select className={ui.field} value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
@@ -71,7 +69,7 @@ export default function SwapsPage() {
         const incoming = r.targetId === d.me && r.status === "PENDING_TARGET";
         const mine = r.requesterId === d.me && ["PENDING_TARGET", "PENDING_MANAGER"].includes(r.status);
         return (
-          <div key={r.id} className={ui.card + " space-y-2"}>
+          <div key={r.id} className={CARD + " !p-4 space-y-2"}>
             <div className="flex items-center justify-between">
               <div className="font-bold">{r.type === "SWAP" ? "Swap" : "Cover"} · {r.date}</div>
               <span className={ui.pill + " " + cls}>{label}</span>
@@ -88,7 +86,7 @@ export default function SwapsPage() {
           </div>
         );
       })}
-      {d.rows.length === 0 && <div className={ui.card + " text-center text-slate-400"}>No requests</div>}
+      {d.rows.length === 0 && <div className={CARD + " text-center text-slate-400"}>No requests</div>}
     </div>
   );
 }

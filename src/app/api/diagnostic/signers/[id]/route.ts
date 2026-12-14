@@ -3,9 +3,11 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { diagCtx } from "@/lib/diagnostic/api";
 import { diffFields, writeAudit } from "@/lib/diagnostic/audit";
+import { ROLE_KEYS } from "@/lib/diagnostic/signer-roles";
 
 const schema = z.object({
-  role: z.enum(["PATHOLOGIST", "TECHNOLOGIST"]).optional(),
+  role: z.enum(ROLE_KEYS as [string, ...string[]]).optional(),
+  deptIds: z.array(z.string().max(60)).max(60).optional(),
   name: z.string().trim().min(2).optional(),
   degree: z.string().trim().max(200).nullable().optional(),
   designation: z.string().trim().max(200).nullable().optional(),
@@ -35,14 +37,20 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       where: { id },
       data: {
         role: d.role, name: d.name, degree: nul(d.degree), designation: nul(d.designation), regNo: nul(d.regNo),
-        signatureUrl: nul(d.signatureUrl), isDefault: d.isDefault, isActive: d.isActive,
+        signatureUrl: nul(d.signatureUrl), isDefault: d.isDefault, isActive: d.isActive, deptIds: d.deptIds,
       },
     });
     const changes = diffFields(existing, u, {
       role: "Role", name: "Name", degree: "Degree", designation: "Designation", regNo: "Reg No",
       signatureUrl: "Signature image", isDefault: "Default", isActive: "Active",
     });
-    if (changes.length) {
+    if (d.deptIds) {
+        const dm: Record<string, string> = Object.fromEntries((await tx.diagnosticDepartment.findMany({ where: { diagnosticId }, select: { id: true, name: true } })).map((x: any) => [x.id, x.name]));
+        const nm = (a: string[]) => (a.length ? a.map((i) => dm[i] || i).join(", ") : "All departments");
+        const before = ((existing as any).deptIds || []) as string[];
+        if (JSON.stringify([...before].sort()) !== JSON.stringify([...d.deptIds].sort())) (changes as any[]).push({ field: "Departments", from: nm(before), to: nm(d.deptIds) });
+      }
+      if (changes.length) {
       await writeAudit(tx, {
         diagnosticId, entity: "SIGNER", entityId: id, entityLabel: `${u.role}: ${u.name}`,
         action: "UPDATE", changes, reason: reason || null, user: c.user,

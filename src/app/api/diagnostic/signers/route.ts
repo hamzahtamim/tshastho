@@ -3,10 +3,12 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { diagCtx } from "@/lib/diagnostic/api";
 import { writeAudit } from "@/lib/diagnostic/audit";
+import { ROLE_KEYS } from "@/lib/diagnostic/signer-roles";
 
 const schema = z.object({
-  role: z.enum(["PATHOLOGIST", "TECHNOLOGIST"]),
-  name: z.string().trim().min(2, "Naam din"),
+  role: z.enum(ROLE_KEYS as [string, ...string[]]),
+  deptIds: z.array(z.string().max(60)).max(60).optional(),
+  name: z.string().trim().min(2, "Enter the name"),
   degree: z.string().trim().max(200).nullable().optional(),
   designation: z.string().trim().max(200).nullable().optional(),
   regNo: z.string().trim().max(100).nullable().optional(),
@@ -37,7 +39,7 @@ export async function POST(req: Request) {
     const s = await tx.diagnosticSigner.create({
       data: {
         diagnosticId, role: d.role, name: d.name, degree: d.degree || null, designation: d.designation || null,
-        regNo: d.regNo || null, signatureUrl: d.signatureUrl || null, isDefault: !!d.isDefault,
+        regNo: d.regNo || null, signatureUrl: d.signatureUrl || null, isDefault: !!d.isDefault, deptIds: d.deptIds || [],
       },
     });
     await writeAudit(tx, { diagnosticId, entity: "SIGNER", entityId: s.id, entityLabel: `${d.role}: ${d.name}`, action: "CREATE", user: c.user });

@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import { LanguageProvider } from "@/i18n/LanguageProvider";
 import type { Metadata, Viewport } from "next";
 import { Inter, Hind_Siliguri, Noto_Sans_Arabic } from "next/font/google";
@@ -8,6 +7,7 @@ import { GoogleOAuthProvider } from "@react-oauth/google";
 import "./globals.css";
 import { BranchProvider } from "@/context/BranchContext";
 import PWAInstallPrompt from "@/components/pwa/InstallPrompt";
+import TeeWidget from "@/components/TeeWidget";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -31,15 +31,17 @@ const notoArabic = Noto_Sans_Arabic({
 // Tshastho PWA metadata
 export const metadata: Metadata = {
   title: {
-    default: "Tshastho - Health & Pharmacy Platform",
+    default: "Tshastho (Shastho) - Doctors, Pharmacy & Hospitals in Bangladesh",
     template: "%s - Tshastho",
   },
-  description: "Book verified doctors, order medicines and find hospitals, diagnostics and ambulances across Bangladesh.",
+  description: "Tshastho (Shastho, স্বাস্থ্য): book verified doctors, order medicines, find hospitals, diagnostics, blood banks and ambulances across Bangladesh.",
   applicationName: "Tshastho",
   metadataBase: new URL("https://tshastho.com"),
+  alternates: { canonical: "./" },
+  keywords: ["Tshastho", "Shastho", "স্বাস্থ্য", "online doctor Bangladesh", "doctor appointment Dhaka", "অনলাইন ডাক্তার", "ওষুধ অর্ডার", "online pharmacy Bangladesh", "telemedicine Bangladesh", "hospital Bangladesh", "blood bank Bangladesh", "diagnostic center Bangladesh"],
   openGraph: {
     title: "Tshastho - Connected Healthcare. Trusted Care.",
-    description: "Book verified doctors, order medicines and find hospitals, diagnostics and ambulances across Bangladesh.",
+    description: "Tshastho (Shastho, স্বাস্থ্য): book verified doctors, order medicines, find hospitals, diagnostics, blood banks and ambulances across Bangladesh.",
     siteName: "Tshastho",
     type: "website",
     images: [{ url: "/og-image.png", width: 1200, height: 630 }],
@@ -72,21 +74,20 @@ export const viewport: Viewport = {
   userScalable: true,
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const initialLocale = (await cookies()).get("tshastho_lang")?.value;
   return (
-    <html lang={initialLocale || "en"} dir={initialLocale === "ar" || initialLocale === "ur" ? "rtl" : "ltr"} className={`${inter.variable} ${hindSiliguri.variable} ${notoArabic.variable} h-full`}>
+    <html lang="en" dir="ltr" className={`${inter.variable} ${hindSiliguri.variable} ${notoArabic.variable} h-full`}>
       <head>
         <link rel="manifest" href="/manifest.json" />
-        <Script src="https://accounts.google.com/gsi/client" strategy="beforeInteractive" />
+        <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
       </head>
       <body className="font-sans antialiased h-full bg-slate-50 text-slate-900">
         <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || ""}>
-          <BranchProvider><LanguageProvider initialLocale={initialLocale}>{children}<MobileBottomNav />
+          <BranchProvider><LanguageProvider>{children}<MobileBottomNav />
           <PWAInstallPrompt /></LanguageProvider></BranchProvider>
         </GoogleOAuthProvider>
         <script
@@ -97,6 +98,7 @@ export default async function RootLayout({
                 "@context": "https://schema.org",
                 "@type": "Organization",
                 name: "Tshastho",
+        alternateName: ["Shastho", "Tshastho Healthcare", "স্বাস্থ্য"],
                 url: "https://tshastho.com",
                 logo: "https://tshastho.com/logo.png",
                 description: "Connected healthcare platform for Bangladesh: doctors, medicines, hospitals and diagnostics.",
@@ -106,6 +108,7 @@ export default async function RootLayout({
                 "@context": "https://schema.org",
                 "@type": "WebSite",
                 name: "Tshastho",
+        alternateName: ["Shastho", "Tshastho Healthcare", "স্বাস্থ্য"],
                 url: "https://tshastho.com",
                 potentialAction: {
                   "@type": "SearchAction",
@@ -117,6 +120,7 @@ export default async function RootLayout({
           }}
         />
         
+              <TeeWidget />
       </body>
     </html>
   );

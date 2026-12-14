@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
+import { FileText, FlaskConical, Save, Loader2 } from "lucide-react";
 
 const FIELDS: { k: string; label: string; ph: string }[] = [
   { k: "tagline", label: "Tagline", ph: "Accurate • Reliable • Timely" },
@@ -56,29 +58,32 @@ export default function LetterheadPage() {
     setMsg2(d.success ? t.code + " saved" : d.message || "Failed (owner chhara parbe na)");
   };
 
-  if (loading || !user) return <p className="p-6 text-slate-500">Loading...</p>;
+  if (loading || !user) return <div className="flex justify-center p-10"><Loader2 className="animate-spin text-slate-400" /></div>;
+  const ok = (m: string) => m.startsWith("Saved") || m.endsWith(" saved");
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div>
-        <h1 className={ui.h1}>Letterhead info</h1>
-        <p className={ui.sub}>Report-er upor-er kone ar niche-r footer-e ei tothyo gulo print hoy.</p>
-        <form onSubmit={save} className={ui.card + " mt-4 space-y-4"}>
+    <div className="mx-auto max-w-3xl space-y-5">
+      <PageHead title="Letterhead info" sub="Report-er upor-e kone ar niche-r footer-e ei tothyo gulo print hoy." icon={FileText} />
+
+      <form onSubmit={save} className={CARD + " space-y-4"}>
+        <div className="grid gap-4 min-[900px]:grid-cols-2">
           {FIELDS.map((x) => (
-            <div key={x.k}>
+            <div key={x.k} className={x.k === "footerAddress" ? "min-[900px]:col-span-2" : ""}>
               <label className={ui.label}>{x.label}</label>
               <input className={ui.field} placeholder={x.ph} value={f[x.k] || ""} onChange={(e) => setF({ ...f, [x.k]: e.target.value })} />
             </div>
           ))}
-          {msg && <p className="text-sm font-semibold text-blue-700">{msg}</p>}
-          <button disabled={busy} className={ui.btn}>{busy ? "Saving..." : "Save"}</button>
-        </form>
-      </div>
+        </div>
+        {msg && <p className={"rounded-2xl p-3 text-sm font-semibold " + (ok(msg) ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700")}>{msg}</p>}
+        <button disabled={busy} className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#0d3fa8] to-[#1383c9] px-7 py-3 text-sm font-black text-white shadow-lg shadow-blue-500/25 disabled:opacity-60"><Save size={15} /> {busy ? "Saving..." : "Save"}</button>
+      </form>
 
-      <div>
-        <h2 className="text-lg font-black text-slate-800">Test method / analyzer line</h2>
-        <p className={ui.sub}>Prottek test-er report-e "Method: ..." hishebe dekhabe. Jemon: Automated Haematology Analyzer (Spinreact Spinecell 3) &amp; verified manually.</p>
-        <div className={ui.card + " mt-3 space-y-4"}>
+      <div className="space-y-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-black text-slate-800"><FlaskConical size={18} className="text-blue-600" /> Test method / analyzer line</h2>
+          <p className={ui.sub}>Prottek test-er report-e &quot;Method: ...&quot; hishebe dekhabe. Jemon: Automated Haematology Analyzer (Spinreact Spinecell 3) &amp; verified manually.</p>
+        </div>
+        <div className={CARD + " space-y-4"}>
           {tests.length === 0 && <p className="text-sm text-slate-500">No test has a result template.</p>}
           {tests.map((t) => (
             <div key={t.id}>
@@ -90,7 +95,7 @@ export default function LetterheadPage() {
               </div>
             </div>
           ))}
-          {msg2 && <p className="text-sm font-semibold text-blue-700">{msg2}</p>}
+          {msg2 && <p className={"rounded-2xl p-3 text-sm font-semibold " + (ok(msg2) ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700")}>{msg2}</p>}
         </div>
       </div>
     </div>

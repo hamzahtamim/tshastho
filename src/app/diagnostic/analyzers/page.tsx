@@ -1,22 +1,15 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { ui } from "@/lib/diagnostic/ui";
+import { PageHead, Tiles, CARD, Sheet as Modal } from "@/components/diagnostic/dashboard/PageKit";
+import { Cpu, Plus, Inbox, Download, Cable, CheckCircle2, Link2 } from "lucide-react";
 
-const inp = "w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400";
+const inp = ui.field;
 const CATS = ["HEMATOLOGY", "BIOCHEMISTRY", "IMMUNOASSAY", "URINE", "COAGULATION", "BLOOD_GAS", "ELECTROLYTE", "OTHER"];
 const CBC = [["WBC", "WBC"], ["RBC", "RBC"], ["HGB", "Hemoglobin"], ["HCT", "HCT"], ["MCV", "MCV"], ["MCH", "MCH"], ["MCHC", "MCHC"], ["PLT", "Platelet"], ["RDW-CV", "RDW-CV"]];
 const post = (url: string, method: string, body: any) => fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-
-function Modal({ title, children, onClose, wide }: any) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 md:items-center" onClick={onClose}>
-      <div className={`max-h-[90vh] w-full overflow-auto rounded-2xl bg-white p-4 ${wide ? "max-w-3xl" : "max-w-md"}`} onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex justify-between"><h3 className="font-semibold">{title}</h3><button onClick={onClose}>✕</button></div>
-        <div className="space-y-2">{children}</div>
-      </div>
-    </div>
-  );
-}
+const btn2 = "rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-200";
 
 export default function AnalyzersPage() {
   const { user, loading } = useRequireAuth(["DIAGNOSTIC_OWNER"]);
@@ -52,7 +45,8 @@ export default function AnalyzersPage() {
     if (r.ok) { setAdd(null); setKeyShown(j.key); load(); } else flash(j.message || "Could not save");
   };
   const openMap = async (a: any) => {
-    const j = await fetch(`/api/diagnostic/analyzers/${a.id}/map`).then((r) => r.json()).catch(() => ({}));
+    const r = await fetch(`/api/diagnostic/analyzers/${a.id}/map`);
+    const j = await r.json().catch(() => ({}));
     setMap({ a, rows: j.rows || [] });
   };
   const saveMap = async () => {
@@ -68,70 +62,80 @@ export default function AnalyzersPage() {
     if (r.ok) { setPaste(null); load(); flash(`Inbox-e gelo: ${j.stored}ta (duplicate ${j.duplicate})`); } else flash(j.message || "Hoyni");
   };
 
-  return (
-    <div className="mx-auto max-w-5xl space-y-4 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-blue-600 to-teal-500 p-5 text-white shadow">
-        <div><h1 className="text-xl font-bold">Lab Analyzers</h1><p className="text-sm opacity-90">Any company/model: select it and connect.</p></div>
-        <div className="flex gap-2">
-          <a href="/diagnostic/analyzers/inbox" className="rounded-xl bg-white/20 px-3 py-2 text-sm font-semibold">Result Inbox</a>
-          <button onClick={() => setSetup({ ids: rows.filter((x) => x.bridgeConfig && x.isActive).map((x) => x.id) })} className="rounded-xl bg-white/20 px-3 py-2 text-sm font-semibold">⬇ Lab PC Setup</button>
-          <button onClick={() => setAdd({ company: companies[1] || "", model: "", modelText: "", companyText: "", name: "", category: "OTHER", protocol: "ASTM", connection: "BRIDGE", notes: "" })} className="rounded-xl bg-white px-3 py-2 text-sm font-semibold text-blue-700">+ Machine</button>
-        </div>
-      </div>
-      {msg && <div className="rounded-xl bg-teal-50 p-3 text-sm text-teal-800">{msg}</div>}
+  const pendingSum = rows.reduce((n, r) => n + Number(r.pending || 0), 0);
 
-      <div className="grid gap-3 md:grid-cols-2">
+  return (
+    <div className="space-y-5">
+      <PageHead title="Lab Analyzers" sub="Any company/model: select it and connect." icon={Cpu}>
+        <a href="/diagnostic/analyzers/inbox" className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-4 py-2.5 text-[13px] font-bold text-white backdrop-blur hover:bg-white/30"><Inbox size={15} /> Result Inbox</a>
+        <button onClick={() => setSetup({ ids: rows.filter((x) => x.bridgeConfig && x.isActive).map((x) => x.id) })} className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-4 py-2.5 text-[13px] font-bold text-white backdrop-blur hover:bg-white/30"><Download size={15} /> Lab PC Setup</button>
+        <button onClick={() => setAdd({ company: companies[1] || "", model: "", modelText: "", companyText: "", name: "", category: "OTHER", protocol: "ASTM", connection: "BRIDGE", notes: "" })} className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-[13px] font-black text-blue-800 shadow-lg hover:bg-blue-50"><Plus size={15} /> Machine</button>
+      </PageHead>
+
+      <Tiles items={[
+        { l: "Machines", v: rows.length, ic: Cpu, tone: "blue" },
+        { l: "Active", v: rows.filter((r) => r.isActive).length, ic: CheckCircle2, tone: "green" },
+        { l: "Connection set", v: rows.filter((r) => r.bridgeConfig).length, ic: Link2, tone: "violet" },
+        { l: "Inbox pending", v: pendingSum, ic: Inbox, tone: "amber" },
+      ]} />
+
+      {msg && <div className="rounded-2xl bg-teal-50 p-3 text-sm font-semibold text-teal-800">{msg}</div>}
+
+      <div className="grid gap-4 min-[900px]:grid-cols-2">
         {rows.map((r) => (
-          <div key={r.id} className={`rounded-2xl border bg-white p-4 shadow-sm ${r.isActive ? "" : "opacity-60"}`}>
-            <div className="flex items-start justify-between">
-              <div><div className="font-semibold">{r.name}</div><div className="text-xs text-slate-500">{r.company} {r.model} · {r.category}</div></div>
-              <span className="rounded-full bg-blue-50 px-2 py-1 text-xs text-blue-700">{r.protocol}</span>
+          <div key={r.id} className={CARD + " !p-4 " + (r.isActive ? "" : "opacity-60")}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white shadow-lg shadow-blue-500/25"><Cpu size={19} /></span>
+                <div className="min-w-0"><div className="font-black text-slate-900">{r.name}</div><div className="text-xs text-slate-500">{r.company} {r.model} · {r.category}</div></div>
+              </div>
+              <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">{r.protocol}</span>
             </div>
             <div className="mt-2 text-xs text-slate-500">Key: azk_…{r.keyHint} · Last seen: {r.lastSeenAt ? new Date(r.lastSeenAt).toLocaleString("en-GB") : "kokhono na"}</div>
             <div className="mt-1 text-xs">Mapped codes: <b>{r.mapCount}</b> · Inbox pending: <b className={r.pending ? "text-amber-600" : ""}>{r.pending}</b></div>
-            <div className="mt-3 flex flex-wrap gap-2 text-xs">
-              <button onClick={() => openMap(r)} className="rounded-lg bg-slate-100 px-3 py-1.5 font-medium">Mapping</button>
-              <button onClick={() => setConn({ a: r, c: r.bridgeConfig || { type: "tcp-server", port: 5001, baudRate: 9600, parity: "none" } })} className="rounded-lg bg-slate-100 px-3 py-1.5 font-medium">Connection{r.bridgeConfig ? " ✓" : ""}</button>
-              <button onClick={() => setPaste({ a: r, raw: "" })} className="rounded-lg bg-slate-100 px-3 py-1.5 font-medium">Test paste</button>
-              <button onClick={async () => { if (!confirm("Notun key nile purano key kaj korbe na. Nishchit?")) return; const j = await (await post(`/api/diagnostic/analyzers?id=${r.id}`, "PATCH", { regenerateKey: true })).json(); if (j.key) setKeyShown(j.key); load(); }} className="rounded-lg bg-slate-100 px-3 py-1.5 font-medium">New key</button>
-              <button onClick={async () => { await post(`/api/diagnostic/analyzers?id=${r.id}`, "PATCH", { isActive: !r.isActive }); load(); }} className="rounded-lg bg-slate-100 px-3 py-1.5 font-medium">{r.isActive ? "Deactivate" : "Activate"}</button>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button onClick={() => openMap(r)} className={btn2}>Mapping</button>
+              <button onClick={() => setConn({ a: r, c: r.bridgeConfig || { type: "tcp-server", port: 5001, baudRate: 9600, parity: "none" } })} className={btn2}>Connection{r.bridgeConfig ? " ✓" : ""}</button>
+              <button onClick={() => setPaste({ a: r, raw: "" })} className={btn2}>Test paste</button>
+              <button onClick={async () => { if (!confirm("Notun key nile purano key kaj korbe na. Nishchit?")) return; const j = await (await post(`/api/diagnostic/analyzers?id=${r.id}`, "PATCH", { regenerateKey: true })).json(); if (j.key) setKeyShown(j.key); load(); }} className={btn2}>New key</button>
+              <button onClick={async () => { await post(`/api/diagnostic/analyzers?id=${r.id}`, "PATCH", { isActive: !r.isActive }); load(); }} className={btn2}>{r.isActive ? "Deactivate" : "Activate"}</button>
             </div>
           </div>
         ))}
-        {rows.length === 0 && <div className="col-span-full rounded-2xl border border-dashed p-8 text-center text-sm text-slate-500">Ekhono kono machine jora hoyni</div>}
+        {rows.length === 0 && <div className="col-span-full rounded-3xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Ekhono kono machine jora hoyni</div>}
       </div>
 
       {add && (
         <Modal title="Notun machine" onClose={() => setAdd(null)}>
-          <label className="text-xs">Company</label>
+          <label className="text-xs font-bold text-slate-700">Company</label>
           <select className={inp} value={add.company} onChange={(e) => setAdd({ ...add, company: e.target.value, model: "" })}>
-            {companies.map((c: any) => <option key={c}>{c}</option>)}<option value="__other">Other (nijer lekho)</option>
+            {companies.map((c: any) => <option key={c} value={c}>{c}</option>)}<option value="__other">Other (nijer lekho)</option>
           </select>
           {add.company === "__other" ? (
             <><input className={inp} placeholder="Company name" value={add.companyText} onChange={(e) => setAdd({ ...add, companyText: e.target.value })} />
               <input className={inp} placeholder="Model" value={add.modelText} onChange={(e) => setAdd({ ...add, modelText: e.target.value })} /></>
           ) : (
-            <><label className="text-xs">Model</label>
+            <><label className="text-xs font-bold text-slate-700">Model</label>
               <select className={inp} value={add.model} onChange={(e) => pickModel(e.target.value)}>
                 <option value="">Select</option>{options.filter((o: any) => o.company === add.company).map((o: any) => <option key={o.model}>{o.model}</option>)}<option value="__other">Other model (nijer lekho)</option>
               </select>
               {add.model === "__other" && <input className={inp} placeholder="Model name" value={add.modelText} onChange={(e) => setAdd({ ...add, modelText: e.target.value })} />}</>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <div><label className="text-xs">Category</label><select className={inp} value={add.category} onChange={(e) => setAdd({ ...add, category: e.target.value })}>{CATS.map((c) => <option key={c}>{c}</option>)}</select></div>
-            <div><label className="text-xs">Protocol</label><select className={inp} value={add.protocol} onChange={(e) => setAdd({ ...add, protocol: e.target.value })}><option>ASTM</option><option>HL7</option><option>CSV</option></select></div>
+            <div><label className="text-xs font-bold text-slate-700">Category</label><select className={inp} value={add.category} onChange={(e) => setAdd({ ...add, category: e.target.value })}>{CATS.map((c) => <option key={c}>{c}</option>)}</select></div>
+            <div><label className="text-xs font-bold text-slate-700">Protocol</label><select className={inp} value={add.protocol} onChange={(e) => setAdd({ ...add, protocol: e.target.value })}><option>ASTM</option><option>HL7</option><option>CSV</option></select></div>
           </div>
           <input className={inp} placeholder="Display name (optional, e.g. Lab-1 CBC)" value={add.name} onChange={(e) => setAdd({ ...add, name: e.target.value })} />
           <div className="text-[11px] text-slate-500">Protocol is only a suggestion. Check the machine manual (ASTM/HL7) and set it correctly.</div>
-          <button onClick={create} className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-teal-500 py-2 font-semibold text-white">Add machine</button>
+          <button onClick={create} className={ui.btn + " w-full"}>Add machine</button>
         </Modal>
       )}
 
       {keyShown && (
         <Modal title="Machine key (ekbar-i dekhabe)" onClose={() => setKeyShown(null)}>
           <div className="break-all rounded-xl bg-slate-100 p-3 font-mono text-xs">{keyShown}</div>
-          <button onClick={() => navigator.clipboard?.writeText(keyShown)} className="w-full rounded-xl bg-blue-600 py-2 text-sm font-semibold text-white">Copy</button>
-          <div className="text-[11px] text-slate-500">This key must be set in the lab PC bridge. If lost, generate a "New key".</div>
+          <button onClick={() => navigator.clipboard?.writeText(keyShown)} className={ui.btn + " w-full"}>Copy</button>
+          <div className="text-[11px] text-slate-500">This key must be set in the lab PC bridge. If lost, generate a &quot;New key&quot;.</div>
           <pre className="overflow-auto rounded-xl bg-slate-900 p-3 text-[11px] text-teal-200">{`{ "server": "${typeof window !== "undefined" ? window.location.origin : ""}",\n  "channels": [ { "name": "machine", "type": "tcp-server", "port": 5001, "key": "${keyShown}" } ] }`}</pre>
         </Modal>
       )}
@@ -150,7 +154,7 @@ export default function AnalyzersPage() {
             <button onClick={() => setMap({ ...map, rows: [...map.rows, { instrumentCode: "", rowName: "", factor: 1 }] })} className="rounded-xl bg-slate-100 px-3 py-2 text-sm">+ Row</button>
             <button onClick={() => setMap({ ...map, rows: [...map.rows, ...CBC.filter(([c]) => !map.rows.some((y) => y.instrumentCode.toUpperCase() === c)).map(([c, n]) => ({ instrumentCode: c, rowName: n, factor: 1 }))] })} className="rounded-xl bg-slate-100 px-3 py-2 text-sm">CBC starter</button>
           </div>
-          <button onClick={saveMap} className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-teal-500 py-2 font-semibold text-white">Save mapping</button>
+          <button onClick={saveMap} className={ui.btn + " w-full"}>Save mapping</button>
         </Modal>
       )}
 
@@ -185,7 +189,7 @@ export default function AnalyzersPage() {
             const r = await post(`/api/diagnostic/analyzers?id=${conn.a.id}`, "PATCH", { bridgeConfig: body });
             const j = await r.json().catch(() => ({}));
             if (r.ok) { setConn(null); load(); flash("Connection saved"); } else flash(j.message || "Could not save");
-          }} className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-teal-500 py-2 font-semibold text-white">Save</button>
+          }} className={ui.btn + " w-full"}>Save</button>
         </Modal>
       )}
 
@@ -209,15 +213,15 @@ export default function AnalyzersPage() {
             a.click();
             setSetup(null); load();
             flash("Downloaded. Double-click the file on the lab PC (if Windows shows a warning, choose More info, Run anyway)");
-          }} className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-teal-500 py-2 font-semibold text-white disabled:opacity-40">⬇ Setup file download</button>
+          }} className={ui.btn + " inline-flex w-full items-center justify-center gap-1.5 disabled:opacity-40"}><Download size={15} /> Setup file download</button>
         </Modal>
       )}
 
       {paste && (
         <Modal title={`Test paste — ${paste.a.name} (${paste.a.protocol})`} onClose={() => setPaste(null)} wide>
           <div className="text-[11px] text-slate-500">Raw machine {paste.a.protocol} text or CSV (sampleId,code,value,unit) paste here. It goes to the Inbox.</div>
-          <textarea rows={10} className={`${inp} font-mono text-xs`} value={paste.raw} onChange={(e) => setPaste({ ...paste, raw: e.target.value })} />
-          <button onClick={doPaste} className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-teal-500 py-2 font-semibold text-white">Inbox-e pathao</button>
+          <textarea rows={10} className={`${ui.area} font-mono text-xs`} value={paste.raw} onChange={(e) => setPaste({ ...paste, raw: e.target.value })} />
+          <button onClick={doPaste} className={ui.btn + " w-full"}>Inbox-e pathao</button>
         </Modal>
       )}
     </div>

@@ -3,10 +3,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
+import { FileText, Printer, ArrowLeft, Ban } from "lucide-react";
 
 const taka = (n: any) => `৳${Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const dt = (s: any) => (s ? new Date(s).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "short", year: "numeric" }) : "-");
-const inp = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-teal-500";
+const dt = (s: any) => (s ? new Date(s).toLocaleDateString("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "short", year: "numeric" }) : "—");
+const inp = "rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-teal-500";
 const M = ["BANK", "CASH", "BKASH", "NAGAD", "CARD", "OTHER"];
 
 export default function CorpInvoice() {
@@ -49,26 +51,27 @@ export default function CorpInvoice() {
   return (
     <div>
       <style>{`@media print { @page { size: A4; margin: 12mm } body { background: #fff !important } }`}</style>
-      <div className="mb-4 space-y-2 rounded-2xl bg-white p-4 shadow print:hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Link href="/diagnostic/corporate" className="text-xs font-bold text-blue-600">← Corporate</Link>
-          <div className="flex gap-2">
-            {v.status !== "VOID" && Number(v.paid) === 0 && <button onClick={voidIt} className="rounded-full border border-rose-400 px-3 py-1 text-xs text-rose-600">Void</button>}
-            <button onClick={() => window.print()} className="rounded-full bg-slate-900 px-4 py-1 text-xs font-bold text-white">Print</button>
-          </div>
-        </div>
+      <div className="mb-4 space-y-3 print:hidden">
+        <PageHead title={`${title} ${v.invoiceNo}`} sub={v.corporate?.name} icon={FileText}>
+          <Link href="/diagnostic/corporate" className="flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-sm font-bold text-white backdrop-blur hover:bg-white/25"><ArrowLeft size={15} /> Corporate</Link>
+          {v.status !== "VOID" && Number(v.paid) === 0 && <button onClick={voidIt} className="flex items-center gap-1.5 rounded-full bg-rose-500 px-4 py-2 text-sm font-bold text-white shadow hover:bg-rose-600"><Ban size={15} /> Void</button>}
+          <button onClick={() => window.print()} className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg hover:bg-blue-50"><Printer size={15} /> Print</button>
+        </PageHead>
         {v.status !== "VOID" && bal > 0 && (
-          <div className="flex flex-wrap gap-2">
-            <input className={inp + " w-32"} inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} />
-            <select className={inp} value={method} onChange={(e) => setMethod(e.target.value)}>{M.map((m) => <option key={m}>{m}</option>)}</select>
-            <input className={inp + " min-w-[140px] flex-1"} placeholder="Cheque / Txn ref" value={ref} onChange={(e) => setRef(e.target.value)} />
-            <button onClick={pay} disabled={!Number(amt)} className="rounded-2xl bg-gradient-to-r from-blue-600 to-teal-500 px-5 font-semibold text-white disabled:opacity-40">Payment nao</button>
+          <div className={CARD + " !p-4"}>
+            <p className="mb-2 text-[11px] font-black uppercase tracking-widest text-slate-500">Payment nao · baki {taka(bal)}</p>
+            <div className="flex flex-wrap gap-2">
+              <input className={inp + " w-32"} inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} />
+              <select className={inp} value={method} onChange={(e) => setMethod(e.target.value)}>{M.map((m) => <option key={m}>{m}</option>)}</select>
+              <input className={inp + " min-w-[140px] flex-1"} placeholder="Cheque / Txn ref" value={ref} onChange={(e) => setRef(e.target.value)} />
+              <button onClick={pay} disabled={!Number(amt)} className="rounded-2xl bg-gradient-to-r from-blue-600 to-teal-500 px-5 py-2.5 font-semibold text-white shadow-lg disabled:opacity-40">Payment nao</button>
+            </div>
           </div>
         )}
-        {msg && <div className="text-sm">{msg}</div>}
+        {msg && <div className="text-sm font-semibold">{msg}</div>}
       </div>
 
-      <div className="mx-auto max-w-3xl bg-white p-6 text-sm text-slate-900 shadow print:shadow-none">
+      <div className="mx-auto max-w-3xl rounded-3xl bg-white p-6 text-sm text-slate-900 shadow-[0_10px_40px_-12px_rgba(15,23,42,.12)] print:rounded-none print:shadow-none">
         <div className="flex justify-between border-b pb-3">
           <div><div className="text-lg font-black">{c.name || "Diagnostic Center"}</div><div className="text-xs">{c.address}</div><div className="text-xs">{c.phone}</div>{v.sellerBin && <div className="text-xs font-semibold">BIN: {v.sellerBin}</div>}</div>
           <div className="text-right"><div className="text-xl font-black tracking-wide">{title}</div><div className="text-xs">No: <b>{v.invoiceNo}</b></div><div className="text-xs">Date: {dt(v.createdAt)}</div><div className="text-xs">Due: {dt(v.dueDate)}</div></div>

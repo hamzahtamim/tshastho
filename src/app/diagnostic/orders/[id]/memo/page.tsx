@@ -62,19 +62,19 @@ export default function Memo() {
   const portalId = center.id || o.diagnosticId;
   const refName = o.referrer ? doctorLabel(o.referrer, { degree: false }) + (o.referrer.degree ? " (" + o.referrer.degree + ")" : "") : "Self";
   const ageSex = (o.patient.age ? `${o.patient.age}${o.patient.ageUnit}` : "-") + " / " + (o.patient.gender || "-");
-  const btn = (on: boolean) => `rounded-lg px-3 py-1.5 text-sm font-semibold ${on ? "bg-orange-600 text-white" : "bg-white border border-slate-300 text-slate-700"}`;
+  const btn = (on: boolean) => `rounded-full px-4 py-1.5 text-sm font-semibold ${on ? "bg-gradient-to-r from-[#0d3fa8] to-[#1383c9] text-white shadow" : "bg-white border border-slate-300 text-slate-700"}`;
 
   return (
     <div>
       <style>{`@media print { @page { size: ${f.page}; margin: ${f.margin}; } body { background: #fff !important; } .memo-sheet { width: 100% !important; box-shadow: none !important; border: 0 !important; padding: 0 !important; } }`}</style>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-3xl border border-slate-100 bg-white p-3 shadow-[0_10px_40px_-12px_rgba(15,23,42,.10)] print:hidden">
         {FMTS.map((x) => (
           <button key={x.key} onClick={() => pick(x.key)} className={btn(fmt === x.key)}>{x.label}</button>
         ))}
-        <button onClick={() => window.print()} className="rounded-lg bg-slate-900 px-4 py-1.5 text-sm font-bold text-white">Print</button>
-        <a href="/diagnostic/reception" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700">New Order</a>
-        <a href="/diagnostic/orders" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700">Orders</a>
+        <button onClick={() => window.print()} className="rounded-full bg-gradient-to-r from-[#0d3fa8] to-[#1383c9] px-5 py-1.5 text-sm font-bold text-white shadow">Print</button>
+        <a href="/diagnostic/reception" className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-700">New Order</a>
+        <a href="/diagnostic/orders" className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-semibold text-slate-700">Orders</a>
       </div>
 
       <div className="memo-sheet mx-auto bg-white text-black shadow-md" style={{ width: f.width, maxWidth: "100%", fontSize: f.fs, padding: small ? 8 : 24, lineHeight: 1.35 }}>

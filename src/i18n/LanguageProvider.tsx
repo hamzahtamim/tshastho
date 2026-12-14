@@ -12,7 +12,7 @@ export function LanguageProvider({ initialLocale, children }: { initialLocale?: 
   useEffect(() => {
     if (ok(initialLocale)) return;
     try {
-      const s = localStorage.getItem("tshastho_lang");
+      const s = localStorage.getItem("tshastho_lang") || document.cookie.match(/(?:^|; )tshastho_lang=([^;]+)/)?.[1] || null;
       const n = (navigator.language || "en").slice(0, 2).toLowerCase();
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const p = ok(s) ? s! : tz === "Asia/Dhaka" ? "bn" : ok(n) ? n : DEFAULT_LOCALE;

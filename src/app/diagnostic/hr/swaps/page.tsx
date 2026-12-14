@@ -4,7 +4,8 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
-import { ArrowLeft } from "lucide-react";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
+import { ArrowLeft, ArrowRightLeft } from "lucide-react";
 
 const ST: Record<string, [string, string]> = {
   PENDING_TARGET: ["Sathir uttor baki", "bg-amber-100 text-amber-700"],
@@ -42,7 +43,7 @@ export default function SwapApprovals() {
   const Card = ({ r }: { r: any }) => {
     const [label, cls] = ST[r.status] || [r.status, "bg-slate-100"];
     return (
-      <div className={ui.card + " space-y-2"}>
+      <div className={CARD + " !p-4 space-y-2"}>
         <div className="flex items-center justify-between"><div className="font-bold">{r.type === "SWAP" ? "Swap" : "Cover"} · {r.date}</div><span className={ui.pill + " " + cls}>{label}</span></div>
         <div className="text-sm text-slate-600">{r.requesterName} → {r.targetName}{r.reason ? ` · ${r.reason}` : ""}</div>
         {r.status === "PENDING_MANAGER" && (
@@ -55,12 +56,13 @@ export default function SwapApprovals() {
     );
   };
   return (
-    <div className="mx-auto max-w-2xl space-y-3 p-4">
-      <Link href="/diagnostic/hr" className="flex items-center gap-1 text-sm font-semibold text-blue-600"><ArrowLeft size={14} /> Staff HR</Link>
-      <div className="text-xl font-black">Shift swap approval</div>
-      {msg && <div className="rounded-xl bg-blue-50 p-3 text-sm font-semibold text-blue-700">{msg}</div>}
+    <div className="mx-auto max-w-2xl space-y-3">
+      <PageHead title="Shift swap approval" sub={`${pending.length} ta approval-er opekkhay`} icon={ArrowRightLeft}>
+        <Link href="/diagnostic/hr" className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg"><ArrowLeft size={15} /> Staff HR</Link>
+      </PageHead>
+      {msg && <div className="rounded-2xl bg-blue-50 p-3 text-sm font-semibold text-blue-700">{msg}</div>}
       {pending.map((r) => <Card key={r.id} r={r} />)}
-      {pending.length === 0 && <div className={ui.card + " text-center text-slate-400"}>No pending approvals</div>}
+      {pending.length === 0 && <div className={CARD + " text-center text-slate-400"}>No pending approvals</div>}
       {rest.length > 0 && <div className="pt-2 text-sm font-bold text-slate-500">Ager request</div>}
       {rest.map((r) => <Card key={r.id} r={r} />)}
     </div>

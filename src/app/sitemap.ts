@@ -6,7 +6,7 @@ export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
-  const paths = ["", "/doctors", "/medicines", "/blood-bank", "/about", "/contact", "/privacy", "/terms"];
+  const paths = ["", "/doctors", "/medicines", "/hospitals", "/diagnostics", "/blood-bank", "/about", "/faq", "/help", "/contact", "/privacy", "/terms"];
   const items: MetadataRoute.Sitemap = paths.map((p) => ({
     url: `${BASE}${p}`,
     lastModified: now,
@@ -15,12 +15,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
   try {
     const docs = await prisma.doctor.findMany({
-      where: { verificationStatus: "VERIFIED" },
-      select: { id: true },
-      take: 1000,
+      where: { OR: [{ claimStatus: "UNCLAIMED" }, { claimStatus: "PENDING" }, { user: { isActive: true } }] },
+      select: { id: true, updatedAt: true },
+      orderBy: { updatedAt: "desc" },
+      take: 5000,
     });
     for (const d of docs) {
-      items.push({ url: `${BASE}/doctors/${d.id}`, lastModified: now, changeFrequency: "weekly", priority: 0.6 });
+      items.push({ url: `${BASE}/doctors/${d.id}`, lastModified: d.updatedAt, changeFrequency: "weekly", priority: 0.6 });
     }
   } catch {}
   return items;

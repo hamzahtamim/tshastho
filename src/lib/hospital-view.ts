@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { memo } from '@/lib/memo';
 import { prisma } from '@/lib/prisma';
 
 // Data for the public Hospitals pages. Everything returned here is plain (no Decimal / Date),
@@ -55,7 +56,7 @@ function pickBadge(x: { custom: unknown; rating: number; reviews: number; emerge
   return null;
 }
 
-export async function searchHospitalsView(p: HospitalSearchView) {
+async function _searchHospitalsView(p: HospitalSearchView) {
   const page = Math.max(1, Math.floor(p.page ?? 1));
 
   const branchFilter: Prisma.HospitalBranchWhereInput = { isActive: true, deletedAt: null };
@@ -170,7 +171,7 @@ export async function searchHospitalsView(p: HospitalSearchView) {
 }
 
 /** Cities and hospital types that actually exist, for the filter lists. */
-export async function getHospitalFilterOptions() {
+async function _getHospitalFilterOptions() {
   const [cities, types, depts, areas] = await Promise.all([
     prisma.hospitalBranch.findMany({
       where: { isActive: true, deletedAt: null, city: { not: null }, hospital: { status: 'APPROVED', deletedAt: null } },
@@ -252,4 +253,13 @@ export async function getHospitalExtras(id: string): Promise<HospitalExtras> {
       avatar: byId.get(r.patientId)?.avatarUrl || null,
     })),
   };
+}
+
+
+export function getHospitalFilterOptions() {
+  return memo("hospital-filter-options", 300_000, () => _getHospitalFilterOptions());
+}
+
+export function searchHospitalsView(p: Parameters<typeof _searchHospitalsView>[0]) {
+  return memo("hosp:" + JSON.stringify(p), 30_000, () => _searchHospitalsView(p));
 }

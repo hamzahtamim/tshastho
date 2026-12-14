@@ -104,6 +104,23 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/api/:path*',
+    '/admin/:path*',
+    '/blood-bank/dashboard/:path*',
+    '/blood-bank/memo/:path*',
+    '/blood-bank/prices/:path*',
+    '/blood-bank/profile/:path*',
+    '/blood-bank/reports/:path*',
+    '/blood-bank/requests/:path*',
+    '/dashboard/:path*',
+    '/diagnostic/:path*',
+    '/doctor/:path*',
+    '/doctors/book/:path*',
+    '/hospital/:path*',
+    '/international/:path*',
+    '/pharmacy/:path*',
+    '/profile/:path*',
+    '/staff/:path*',
+    '/wallet/:path*',
   ],
 };

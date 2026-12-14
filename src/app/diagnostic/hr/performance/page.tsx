@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
 import { ArrowLeft, Trophy, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
 
 const thisMonth = () => new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 7);
@@ -41,9 +42,10 @@ export default function PerformancePage() {
   const Stat = ({ k, v }: { k: string; v: any }) => <div className="rounded-xl bg-slate-50 p-2"><div className="text-[11px] text-slate-500">{k}</div><div className="text-sm font-black">{v}</div></div>;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4">
-      <Link href="/diagnostic/hr" className="flex items-center gap-1 text-sm font-semibold text-blue-600"><ArrowLeft size={14} /> Staff HR</Link>
-      <div><h1 className={ui.h1}>Performance</h1><p className={ui.sub}>Shob hishab apnar order, lab ar verify data theke auto</p></div>
+    <div className="mx-auto max-w-3xl space-y-4">
+      <PageHead title="Performance" sub="Shob hishab apnar order, lab ar verify data theke auto" icon={Trophy}>
+        <Link href="/diagnostic/hr" className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg"><ArrowLeft size={15} /> Staff HR</Link>
+      </PageHead>
       <div className="flex gap-2">
         <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={ui.field} />
         {branches.length > 0 && (
@@ -56,7 +58,7 @@ export default function PerformancePage() {
       {busy && <div className="flex justify-center p-4"><Loader2 className="animate-spin text-blue-600" /></div>}
 
       {scored.length > 0 && (
-        <div className="rounded-3xl bg-gradient-to-br from-blue-600 to-teal-500 p-4 text-white shadow-lg">
+        <div className="rounded-3xl bg-gradient-to-br from-[#0a2a78] via-[#0d3fa8] to-[#1383c9] p-4 text-white shadow-[0_20px_50px_-15px_rgba(10,42,120,.6)]">
           <div className="mb-3 flex items-center gap-2 text-sm font-bold"><Trophy size={16} /> Leaderboard</div>
           <div className="grid grid-cols-3 gap-2">
             {scored.slice(0, 3).map((r, i) => (
@@ -72,9 +74,9 @@ export default function PerformancePage() {
 
       <div className="space-y-2">
         {rows.map((r) => (
-          <div key={r.staffId} className={ui.card + " !p-3"}>
+          <div key={r.staffId} className={CARD + " !p-3"}>
             <button className="flex w-full items-center gap-3 text-left" onClick={() => setOpen(open === r.staffId ? "" : r.staffId)}>
-              <div className={"flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-4 text-sm font-black " + (r.score === null ? "border-slate-200 text-slate-400" : tone(r.score)[0] + " border-current")}>{r.score ?? "–"}</div>
+              <div className={"flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-4 text-sm font-black " + (r.score === null ? "border-slate-200 text-slate-400" : tone(r.score)[0] + " border-current")}>{r.score ?? "-"}</div>
               <div className="min-w-0 flex-1">
                 <div className="truncate font-bold">{r.name}</div>
                 <div className="truncate text-xs text-slate-500">
@@ -103,7 +105,7 @@ export default function PerformancePage() {
             )}
           </div>
         ))}
-        {!busy && rows.length === 0 && <div className={ui.card + " text-center text-slate-500"}>No staff</div>}
+        {!busy && rows.length === 0 && <div className={CARD + " text-center text-slate-500"}>No staff</div>}
       </div>
       {d && <p className="text-xs text-slate-400">Target: {d.targets.targetOrders} order/mash, TAT bhalo {hm(d.targets.goodTatEntryMin)} (entry) / {hm(d.targets.goodTatVerifyMin)} (verify). Policy page theke change kora jay.</p>}
     </div>

@@ -35,12 +35,14 @@ export default function EditDoctorButton({ doctorId, label = 'Edit' }: { doctorI
     setBusy(true); setMsg('');
     const body: any = {};
     for (const [k] of F) body[k] = f[k] ?? '';
+    body.positions = f.experiences || [];
     const r = await fetch(`/api/admin/doctors/${doctorId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) { setMsg(j.error || 'Save failed'); return; }
     setOpen(false); router.refresh();
   }
+  const setPos = (i: number, k: string, v: any) => setF((p: any) => ({ ...p, experiences: (p.experiences || []).map((x: any, j: number) => (j === i ? { ...x, [k]: v } : x)) }));
   async function uploadPhoto(file?: File) {
     if (!file) return;
     setMsg('Uploading photo...');
@@ -85,6 +87,21 @@ export default function EditDoctorButton({ doctorId, label = 'Edit' }: { doctorI
                   : <input type={t === 'number' ? 'number' : 'text'} className={cls} value={f[k] ?? ''} onChange={e => set(k, e.target.value)} />}
                 </label>
               ))}
+            </div>
+            <div className="mt-4">
+              <div className="text-xs font-semibold text-slate-600 mb-1">Positions (hospital + designation)</div>
+              {(f.experiences || []).map((x: any, i: number) => (
+                <div key={i} className="border border-slate-200 rounded-lg p-2 mb-2 grid gap-2">
+                  <input className={cls} placeholder="Hospital / institution" value={x.hospitalName || ''} onChange={e => setPos(i, 'hospitalName', e.target.value)} />
+                  <input className={cls} placeholder="Designation (e.g. Professor, Consultant)" value={x.designation || ''} onChange={e => setPos(i, 'designation', e.target.value)} />
+                  <div className="flex gap-2 items-center">
+                    <input type="number" className={cls} placeholder="Start year" value={x.startYear || ''} onChange={e => setPos(i, 'startYear', e.target.value)} />
+                    <label className="text-xs flex items-center gap-1 whitespace-nowrap"><input type="checkbox" checked={!!x.isCurrent} onChange={e => setPos(i, 'isCurrent', e.target.checked)} /> Current</label>
+                    <button type="button" onClick={() => setF((p: any) => ({ ...p, experiences: (p.experiences || []).filter((_: any, j: number) => j !== i) }))} className="px-2 text-red-600 text-lg">×</button>
+                  </div>
+                </div>
+              ))}
+              <button type="button" onClick={() => setF((p: any) => ({ ...p, experiences: [...(p.experiences || []), { hospitalName: '', designation: '', isCurrent: true }] }))} className="text-sm text-blue-600 font-semibold">+ Add position</button>
             </div>
             {msg && <p className="text-sm text-red-600 mt-3">{msg}</p>}
             <div className="flex gap-2 mt-4">

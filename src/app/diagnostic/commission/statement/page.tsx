@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { ui } from "@/lib/diagnostic/ui";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
+import { FileText, Printer } from "lucide-react";
 
 const money = (x: number) => "৳" + (Math.round(x * 100) / 100).toLocaleString("en-IN");
-const inp = "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm";
 const dt = (x: any) => new Date(x).toLocaleDateString("en-GB");
 
 export default function CommissionStatement() {
@@ -37,32 +39,35 @@ export default function CommissionStatement() {
   const t = data?.totals || {};
   const payouts: any[] = (pay?.payouts || []).filter((p: any) => !p.voidedAt && p.paidAt.slice(0, 10) >= from && p.paidAt.slice(0, 10) <= to);
 
+  if (loading || !user) return null;
   return (
-    <div className="mx-auto max-w-4xl space-y-4 p-4">
-      <div className="space-y-2 rounded-2xl bg-white p-4 shadow print:hidden">
-        <div className="flex flex-wrap gap-2">
-          <select className={inp} value={rid} onChange={(e) => setRid(e.target.value)}>
-            <option value="">— Referrer —</option>
-            {refs.map((r: any) => <option key={r.id} value={r.id}>{r.name} ({r.type})</option>)}
-          </select>
-          <input type="date" className={inp} value={from} onChange={(e) => setFrom(e.target.value)} />
-          <input type="date" className={inp} value={to} onChange={(e) => setTo(e.target.value)} />
-          <button onClick={() => window.print()} className="rounded-xl bg-gradient-to-r from-blue-600 to-teal-500 px-4 py-2 text-sm font-semibold text-white">Print</button>
-        </div>
+    <div className="mx-auto max-w-4xl space-y-5">
+      <div className="print:hidden">
+        <PageHead title="Commission Statement" sub="Referrer-er statement, print korte parben" icon={FileText}>
+          <button onClick={() => window.print()} className="inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-sm font-black text-[#0a2a78] shadow-lg"><Printer size={15} /> Print</button>
+        </PageHead>
+      </div>
+      <div className={CARD + " flex flex-wrap gap-2 print:hidden"}>
+        <select className={ui.field + " min-[900px]:!w-auto min-[900px]:flex-1"} value={rid} onChange={(e) => setRid(e.target.value)}>
+          <option value="">— Referrer —</option>
+          {refs.map((r: any) => <option key={r.id} value={r.id}>{r.name} ({r.type})</option>)}
+        </select>
+        <input type="date" className={ui.field + " !w-auto flex-1"} value={from} onChange={(e) => setFrom(e.target.value)} />
+        <input type="date" className={ui.field + " !w-auto flex-1"} value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
 
-      <div className="rounded-2xl bg-white p-5 shadow">
-        <div className="mb-3 border-b pb-3">
-          <h1 className="text-lg font-bold">Commission Statement</h1>
+      <div className="rounded-3xl border border-slate-100 bg-white p-5 shadow-[0_10px_40px_-12px_rgba(15,23,42,.10)] print:rounded-none print:border-0 print:p-0 print:shadow-none">
+        <div className="mb-4 border-b border-slate-200 pb-3">
+          <h1 className="text-lg font-black text-slate-900">Commission Statement</h1>
           <p className="text-sm text-slate-600">
             {pay?.referrer ? `${pay.referrer.name} (${pay.referrer.type})${pay.referrer.phone ? " · " + pay.referrer.phone : ""}` : "Sob referrer"} · {dt(from)} — {dt(to)}
           </p>
         </div>
-        <div className="mb-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-          <div><div className="text-slate-500">Order</div><b>{t.orders ?? 0}</b></div>
-          <div><div className="text-slate-500">Commission</div><b>{money(t.commission || 0)}</b></div>
-          <div><div className="text-slate-500">Paid</div><b className="text-emerald-700">{money(t.paid || 0)}</b></div>
-          <div><div className="text-slate-500">Due</div><b className="text-rose-600">{money(t.due || 0)}</b></div>
+        <div className="mb-4 grid grid-cols-2 gap-2 text-sm min-[900px]:grid-cols-4">
+          <div className="rounded-2xl bg-slate-50 p-3"><div className="text-xs text-slate-500">Order</div><b>{t.orders ?? 0}</b></div>
+          <div className="rounded-2xl bg-slate-50 p-3"><div className="text-xs text-slate-500">Commission</div><b>{money(t.commission || 0)}</b></div>
+          <div className="rounded-2xl bg-emerald-50 p-3"><div className="text-xs text-slate-500">Paid</div><b className="text-emerald-700">{money(t.paid || 0)}</b></div>
+          <div className="rounded-2xl bg-rose-50 p-3"><div className="text-xs text-slate-500">Due</div><b className="text-rose-600">{money(t.due || 0)}</b></div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
@@ -72,7 +77,7 @@ export default function CommissionStatement() {
             <tbody>
               {rows.map((r: any) => (
                 <tr key={r.orderId} className="border-b">
-                  <td className="py-1">#{r.orderNo}</td><td>{dt(r.date)}</td><td>{r.patient || "-"}</td>
+                  <td className="py-1.5">#{r.orderNo}</td><td>{r.date}</td><td>{r.patient || "-"}</td>
                   <td className="text-right">{money(r.total)}</td><td className="text-right">{money(r.commission)}</td>
                   <td className="text-right text-emerald-700">{money(r.commissionPaid)}</td>
                   <td className="text-right text-rose-600">{money(r.commissionDue)}</td>
@@ -82,7 +87,7 @@ export default function CommissionStatement() {
           </table>
         </div>
         {rid && payouts.length > 0 && (
-          <div className="mt-4">
+          <div className="mt-5">
             <h2 className="mb-1 text-sm font-semibold">Payment-er history</h2>
             <table className="w-full text-xs">
               <tbody>

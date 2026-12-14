@@ -3,12 +3,16 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import Barcode from "react-barcode";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
+import { Tag, Printer } from "lucide-react";
 
 const SIZES: Record<string, { w: number; h: number; label: string }> = {
   "50x30": { w: 50, h: 30, label: "50 x 30 mm" },
   "38x25": { w: 38, h: 25, label: "38 x 25 mm" },
   "70x40": { w: 70, h: 40, label: "70 x 40 mm" },
 };
+
+const sel = "rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-blue-500";
 
 export default function Labels() {
   const { user, loading } = useRequireAuth(["DIAGNOSTIC_OWNER", "DIAGNOSTIC_STAFF", "SUPER_ADMIN"]);
@@ -50,28 +54,32 @@ export default function Labels() {
   return (
     <div>
       <style>{`@media print { @page { size: ${sz.w}mm ${sz.h}mm; margin: 0 } body { background: #fff !important } .lb { page-break-after: always; border: none !important } }`}</style>
-      <div className="mb-4 space-y-2 rounded-2xl bg-white p-4 shadow print:hidden">
-        <div className="text-lg font-bold text-slate-800">Sample labels · {o.orderNo}</div>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <select value={size} onChange={(e) => setSize(e.target.value)} className="rounded-xl border px-2 py-1.5">
-            {Object.entries(SIZES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-          </select>
-          <select value={mode} onChange={(e) => setMode(e.target.value as any)} className="rounded-xl border px-2 py-1.5">
-            <option value="item">Prottek test-e 1ta</option>
-            <option value="order">Order-e 1ta (sob test)</option>
-          </select>
-          <label className="flex items-center gap-1">Copy <input type="number" min={1} max={10} value={copies} onChange={(e) => setCopies(+e.target.value || 1)} className="w-14 rounded-xl border px-2 py-1" /></label>
-          <button onClick={() => window.print()} className="rounded-full bg-gradient-to-r from-blue-600 to-teal-500 px-5 py-1.5 font-semibold text-white">Print</button>
-        </div>
-        {mode === "item" && (
-          <div className="flex flex-wrap gap-1">
-            {(o.items || []).map((i: any) => (
-              <button key={i.id} onClick={() => setOff({ ...off, [i.id]: !off[i.id] })} className={"rounded-full px-2.5 py-0.5 text-xs " + (off[i.id] ? "bg-slate-100 text-slate-400 line-through" : "bg-teal-600 text-white")}>{i.testCode}</button>
-            ))}
+      <div className="mb-4 space-y-4 print:hidden">
+        <PageHead title="Sample labels" sub={<>Memo {o.orderNo}</>} icon={Tag}>
+          <button onClick={() => window.print()} className="inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-sm font-black text-[#0a2a78] shadow-lg"><Printer size={15} /> Print</button>
+        </PageHead>
+        <div className={CARD + " space-y-3"}>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <select value={size} onChange={(e) => setSize(e.target.value)} className={sel}>
+              {Object.entries(SIZES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            </select>
+            <select value={mode} onChange={(e) => setMode(e.target.value as any)} className={sel}>
+              <option value="item">Prottek test-e 1ta</option>
+              <option value="order">Order-e 1ta (sob test)</option>
+            </select>
+            <label className="flex items-center gap-2 font-semibold text-slate-600">Copy <input type="number" min={1} max={10} value={copies} onChange={(e) => setCopies(+e.target.value || 1)} className="w-16 rounded-full border border-slate-200 px-3 py-1.5 text-center" /></label>
           </div>
-        )}
-        <div className="text-xs text-slate-500">Sticker printer-e (Zebra/TSC/Xprinter) label size set kore Print dao. Barcode = Order No ({o.orderNo}).</div>
+          {mode === "item" && (
+            <div className="flex flex-wrap gap-1.5">
+              {(o.items || []).map((i: any) => (
+                <button key={i.id} onClick={() => setOff({ ...off, [i.id]: !off[i.id] })} className={"rounded-full px-3 py-1 text-xs font-bold " + (off[i.id] ? "bg-slate-100 text-slate-400 line-through" : "bg-teal-600 text-white")}>{i.testCode}</button>
+              ))}
+            </div>
+          )}
+          <div className="text-xs text-slate-500">Sticker printer-e (Zebra/TSC/Xprinter) label size set kore Print dao. Barcode = Order No ({o.orderNo}).</div>
+        </div>
       </div>
+
       <div className="flex flex-wrap gap-2 print:block">
         {labels.map((l: any) => (
           <div key={l.key} className="lb overflow-hidden rounded border border-slate-300 bg-white p-1 text-black" style={{ width: `${sz.w}mm`, height: `${sz.h}mm`, fontSize: 9, lineHeight: 1.15 }}>

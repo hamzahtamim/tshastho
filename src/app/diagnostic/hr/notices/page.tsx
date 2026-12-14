@@ -4,7 +4,8 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
-import { ArrowLeft, Loader2, Pin, AlertTriangle, Archive } from "lucide-react";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
+import { ArrowLeft, Loader2, Pin, AlertTriangle, Archive, Megaphone } from "lucide-react";
 
 const ROLES = ["MANAGER", "RECEPTIONIST", "TECHNICIAN", "PATHOLOGIST", "RADIOLOGIST", "ACCOUNTANT", "SAMPLE_COLLECTOR"];
 const J = { credentials: "include" as const, headers: { "Content-Type": "application/json" } };
@@ -47,10 +48,12 @@ export default function NoticeManage() {
   }
   if (loading || !user) return <div className="p-8 text-center text-slate-500">Loading...</div>;
   return (
-    <div className="mx-auto max-w-2xl space-y-4 p-4">
-      <Link href="/diagnostic/hr" className="flex items-center gap-1 text-sm font-semibold text-blue-600"><ArrowLeft size={14} /> Staff HR</Link>
-      <div className={ui.card + " space-y-3"}>
-        <div className="font-bold">Notun notice</div>
+    <div className="mx-auto max-w-2xl space-y-4">
+      <PageHead title="Notice" sub="Staff-der jonno notice post ar read status" icon={Megaphone}>
+        <Link href="/diagnostic/hr" className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg"><ArrowLeft size={15} /> Staff HR</Link>
+      </PageHead>
+      <div className={CARD + " space-y-3"}>
+        <div className="font-black">Notun notice</div>
         <input className={ui.field} placeholder="Title" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
         <textarea className={ui.area} rows={4} placeholder="Notice subject" value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} />
         <div className="grid grid-cols-2 gap-2">
@@ -75,7 +78,7 @@ export default function NoticeManage() {
       </div>
 
       {list.map((n) => (
-        <div key={n.id} className={ui.card + " space-y-2 " + (n.isActive ? "" : "opacity-50")}>
+        <div key={n.id} className={CARD + " !p-4 space-y-2 " + (n.isActive ? "" : "opacity-50")}>
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1 font-bold">{n.pinned && <Pin size={14} className="text-amber-500" />}{n.important && <AlertTriangle size={14} className="text-red-500" />}{n.title}</div>
@@ -84,12 +87,12 @@ export default function NoticeManage() {
             {n.isActive && <button onClick={() => patch(n.id, { isActive: false })} className={ui.btnGhost + " flex items-center gap-1"}><Archive size={14} /> Archive</button>}
           </div>
           <button onClick={() => setOpen(open === n.id ? null : n.id)} className="text-xs font-semibold text-blue-600">
-            Pore: {n.readCount}/{n.targetCount} {n.unreadNames.length > 0 ? "· have not read it" : ""}
+            Pore: {n.readCount}/{n.targetCount} {n.unreadNames.length > 0 ? " · have not read it" : ""}
           </button>
           {open === n.id && <div className="rounded-xl bg-slate-50 p-2 text-xs text-slate-600">{n.unreadNames.length ? "Pore ni: " + n.unreadNames.join(", ") : "Shobai porechhe"}</div>}
         </div>
       ))}
-      {list.length === 0 && <div className={ui.card + " text-center text-slate-400"}>No notices</div>}
+      {list.length === 0 && <div className={CARD + " text-center text-slate-400"}>No notices</div>}
     </div>
   );
 }

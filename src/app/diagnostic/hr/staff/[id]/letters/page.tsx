@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
 import { LETTER_TYPES, templateFor, fillLetter, fmtDate, salaryText, Lang } from "@/lib/diagnostic/letterTemplates";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
 import { ArrowLeft, Loader2, Printer, FileText } from "lucide-react";
 
 const today = () => new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10);
@@ -57,23 +58,20 @@ export default function LettersPage() {
   if (loading || !user || !d) return <div className="p-8 text-center text-slate-500">Loading...</div>;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 p-4">
-      <Link href={`/diagnostic/hr/staff/${id}/career`} className="flex items-center gap-1 text-sm font-semibold text-blue-600"><ArrowLeft size={14} /> Career</Link>
-      <div className="rounded-3xl bg-gradient-to-br from-blue-600 to-teal-500 p-5 text-white shadow-lg">
-        <div className="flex items-center gap-2 text-sm font-semibold opacity-90"><FileText size={16} /> Letters</div>
-        <div className="text-xl font-black">{d.vars.name}</div>
-        <div className="text-xs opacity-80">{d.vars.designation || "Designation not set"}</div>
-      </div>
-      <div className={ui.card + " space-y-3"}>
+    <div className="mx-auto max-w-2xl space-y-4">
+      <PageHead title={d.vars.name} sub={d.vars.designation || "Designation not set"} icon={FileText}>
+        <Link href={`/diagnostic/hr/staff/${id}/career`} className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg"><ArrowLeft size={15} /> Career</Link>
+      </PageHead>
+      <div className={CARD + " space-y-3"}>
         <div className="grid grid-cols-3 gap-2">
-          <div className="col-span-2"><label className={ui.label}>Letter type</label>
+          <div className="col-span-2 min-w-0"><label className={ui.label}>Letter type</label>
             <select className={ui.field} value={type} onChange={(e) => setType(e.target.value)}>{LETTER_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</select></div>
-          <div><label className={ui.label}>Bhasha</label>
+          <div className="min-w-0"><label className={ui.label}>Bhasha</label>
             <select className={ui.field} value={lang} onChange={(e) => setLang(e.target.value as Lang)}><option value="EN">English</option><option value="BN">বাংলা</option></select></div>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <div><label className={ui.label}>Tarikh</label><input type="date" className={ui.field} value={date} onChange={(e) => setDate(e.target.value)} /></div>
-          <div className="flex items-end"><button onClick={fill} className={ui.btnGhost + " w-full"}>Template abar boshan</button></div>
+          <div className="min-w-0"><label className={ui.label}>Tarikh</label><input type="date" className={ui.field} value={date} onChange={(e) => setDate(e.target.value)} /></div>
+          <div className="flex min-w-0 items-end"><button onClick={fill} className={ui.btnGhost + " w-full"}>Template abar boshan</button></div>
         </div>
         <div><label className={ui.label}>Title</label><input className={ui.field} value={title} onChange={(e) => setTitle(e.target.value)} /></div>
         <div><label className={ui.label}>Body (editable)</label><textarea className={ui.area} rows={14} value={body} onChange={(e) => setBody(e.target.value)} /></div>
@@ -81,9 +79,9 @@ export default function LettersPage() {
         <button onClick={issue} disabled={busy || title.trim().length < 2 || body.trim().length < 10} className={ui.btn + " flex w-full items-center justify-center gap-2"}>{busy && <Loader2 className="animate-spin" size={16} />} Issue</button>
       </div>
       <div className="space-y-2">
-        <div className="text-sm font-bold text-slate-500">Issue kora letter</div>
+        <div className="px-1 text-sm font-black text-slate-700">Issue kora letter</div>
         {d.letters.map((l: any) => (
-          <div key={l.id} className={ui.card + " flex items-center justify-between gap-2 " + (l.voidedAt ? "opacity-50" : "")}>
+          <div key={l.id} className={CARD + " flex items-center justify-between gap-2 !p-3 " + (l.voidedAt ? "opacity-50" : "")}>
             <div className="min-w-0">
               <div className="truncate font-bold">{l.title} {l.voidedAt && <span className="text-xs text-red-600">(VOID)</span>}</div>
               <div className="text-xs text-slate-500">{l.refNo} · {fmtDate(l.issuedDate)}</div>
@@ -94,7 +92,7 @@ export default function LettersPage() {
             </div>
           </div>
         ))}
-        {d.letters.length === 0 && <div className={ui.card + " text-center text-slate-400"}>Kono letter issue kora hoyni</div>}
+        {d.letters.length === 0 && <div className={CARD + " text-center text-slate-400"}>Kono letter issue kora hoyni</div>}
       </div>
     </div>
   );

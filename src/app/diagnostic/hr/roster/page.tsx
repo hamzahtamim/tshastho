@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { PageHead, CARD } from "@/components/diagnostic/dashboard/PageKit";
+import { ArrowLeft, Loader2, CalendarRange } from "lucide-react";
 
 const today = () => new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);
 const addDay = (d: string, i: number) => new Date(Date.parse(d) + i * 86400000).toISOString().slice(0, 10);
@@ -67,11 +68,12 @@ export default function RosterPage() {
 
   if (loading || !user) return <div className="p-8 text-center text-slate-500">Loading...</div>;
   return (
-    <div className="mx-auto max-w-4xl space-y-4 p-4">
-      <Link href="/diagnostic/hr" className="flex items-center gap-1 text-sm font-semibold text-blue-600"><ArrowLeft size={14} /> Staff HR</Link>
-      <div><h1 className={ui.h1}>Duty Roster</h1><p className={ui.sub}>Assign shifts or days off to many staff across many days at once</p></div>
+    <div className="mx-auto max-w-4xl space-y-4">
+      <PageHead title="Duty Roster" sub="Assign shifts or days off to many staff across many days at once" icon={CalendarRange}>
+        <Link href="/diagnostic/hr" className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#0a2a78] shadow-lg"><ArrowLeft size={15} /> Staff HR</Link>
+      </PageHead>
 
-      <div className={ui.card + " space-y-3"}>
+      <div className={CARD + " space-y-3"}>
         <div className="grid grid-cols-2 gap-2">
           <div><label className={ui.label}>Shuru</label><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={ui.field} /></div>
           <div><label className={ui.label}>Koydin</label>
@@ -107,7 +109,7 @@ export default function RosterPage() {
         <button onClick={apply} disabled={busy} className={ui.btn + " flex w-full items-center justify-center gap-2"}>{busy && <Loader2 className="animate-spin" size={16} />} Roster save</button>
       </div>
 
-      <div className={ui.card + " overflow-x-auto !p-0"}>
+      <div className={CARD + " overflow-x-auto !p-0"}>
         <table className="min-w-full text-xs">
           <thead><tr className="bg-slate-50">
             <th className="sticky left-0 bg-slate-50 p-2 text-left">Staff</th>

@@ -35,7 +35,7 @@ export async function GET(req: Request) {
           },
         },
         test: {
-          select: { sampleType: true, fastingRequired: true, resultTemplate: true, department: { select: { name: true } } },
+          select: { sampleType: true, fastingRequired: true, resultTemplate: true, departmentId: true, department: { select: { name: true } } },
         },
       },
     }),
