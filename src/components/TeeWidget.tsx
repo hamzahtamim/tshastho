@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @typescript-eslint/no-namespace */
 // Tee — Tshastho AI healthcare companion widget (Phase 1)
 // Install: copy public/tee/* to your public/tee/, this file to src/components/,
 // then add <TeeWidget /> in src/app/layout.tsx (install-tee.py does it for you).
@@ -139,7 +140,6 @@ export default function TeeWidget() {
     const onWelcome = () => welcome("ধন্যবাদ! 🎉 আপনার account তৈরি হয়ে গেছে। আমি Tee, প্রতিটা page-এ আপনার পাশে আছি!");
     window.addEventListener("tee:welcome", onWelcome);
     return () => window.removeEventListener("tee:welcome", onWelcome);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const poseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flashMode = (m: TeeMode, ms = 3200) => {

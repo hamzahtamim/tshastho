@@ -74,14 +74,12 @@ export default function TeeAlive({ mode, facing = 1 }: { mode: TeeMode; facing?:
     const back = 1 - front;
     if (clips[back] !== next) setClips((c) => c.map((x, i) => (i === back ? next : x)));
     else if ((refs[back].current?.readyState ?? 0) >= 3) show(back);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, front]);
 
   useEffect(() => {
     refs[front].current?.play().catch(() => {});
     const t = setTimeout(() => refs[1 - front].current?.pause(), 250);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [front, mounted]);
 
   const look: React.CSSProperties = {
