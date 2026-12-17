@@ -1,0 +1,6 @@
+unzip -o Tshastho_Pharmacy_Dues_Logout_Patch.zip -d pharm-dues-logout
+cp pharm-dues-logout/src/app/pharmacy/dues/page.tsx src/app/pharmacy/dues/page.tsx
+mkdir -p src/app/api/pharmacy/dues
+cp pharm-dues-logout/src/app/api/pharmacy/dues/route.ts src/app/api/pharmacy/dues/route.ts
+cp pharm-dues-logout/src/components/pharmacy/PharmacyNav.tsx src/components/pharmacy/PharmacyNav.tsx
+npm run dev

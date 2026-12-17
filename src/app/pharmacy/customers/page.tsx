@@ -1,4 +1,5 @@
 "use client";
+import PharmacyNav from "@/components/pharmacy/PharmacyNav";
 import PermissionGuard from "@/components/staff/PermissionGuard";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -27,7 +28,7 @@ function CustomersPageInner() {
 
   useEffect(() => {
     const email = user?.email;
-    if (!email) { setLoading(false); return; }
+    if (!email) return; // wait for auth; do not flash empty 0
 
     fetch("/api/pharmacy/customers/list", {
       method: "POST",
@@ -41,7 +42,7 @@ function CustomersPageInner() {
       setLoading(false);
     })
     .catch(() => setLoading(false));
-  }, []);
+  }, [user?.email]);
 
   const filtered = customers.filter(c => {
     if (tagFilter !== "ALL" && c.tag !== tagFilter) return false;
@@ -80,7 +81,7 @@ function CustomersPageInner() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-10">
+    <div className="min-h-screen bg-slate-50 pb-10"><PharmacyNav pendingOrders={0} />
       <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 sticky top-0 z-50">
         <button onClick={() => router.back()} className="flex items-center gap-2 text-slate-600">
           <ArrowLeft size={20} />{" "}{tr("px.b52b36b7", "Back")}
@@ -119,12 +120,12 @@ function CustomersPageInner() {
           <div className="bg-gradient-to-br from-green-500 to-emerald-600 text-white rounded-2xl p-4">
             <TrendingUp size={18} className="mb-2 opacity-80" />
             <p className="text-xs text-green-100">{tr("px.f3a8370f", "Total Revenue")}</p>
-            <p className="text-xl font-bold">৳{summary.totalRevenue.toFixed(0)}</p>
+            <p className="text-xl font-bold">৳{summary.totalRevenue.toFixed(2)}</p>
           </div>
           <div className="bg-gradient-to-br from-red-500 to-pink-600 text-white rounded-2xl p-4">
             <ShoppingBag size={18} className="mb-2 opacity-80" />
             <p className="text-xs text-red-100">{tr("px.92f3f77f", "Total Due")}</p>
-            <p className="text-xl font-bold">৳{summary.totalDue.toFixed(0)}</p>
+            <p className="text-xl font-bold">৳{summary.totalDue.toFixed(2)}</p>
           </div>
         </div>
 
@@ -211,15 +212,15 @@ function CustomersPageInner() {
                     </div>
                     <div className="bg-green-50 p-2 rounded-lg text-center">
                       <p className="text-green-700 text-[10px]">{tr("px.c0d3c936", "Spent")}</p>
-                      <p className="font-bold text-green-700">৳{c.totalSpent.toFixed(0)}</p>
+                      <p className="font-bold text-green-700">৳{c.totalSpent.toFixed(2)}</p>
                     </div>
                     <div className="bg-blue-50 p-2 rounded-lg text-center">
                       <p className="text-blue-700 text-[10px]">{tr("px.8544a477", "Profit")}</p>
-                      <p className="font-bold text-blue-700">৳{c.totalProfit.toFixed(0)}</p>
+                      <p className="font-bold text-blue-700">৳{c.totalProfit.toFixed(2)}</p>
                     </div>
                     <div className={c.totalDue > 0 ? "bg-red-50 p-2 rounded-lg text-center" : "bg-slate-50 p-2 rounded-lg text-center"}>
                       <p className={c.totalDue > 0 ? "text-red-700 text-[10px]" : "text-slate-500 text-[10px]"}>{tr("px.145caf29", "Due")}</p>
-                      <p className={"font-bold " + (c.totalDue > 0 ? "text-red-600" : "text-slate-500")}>৳{c.totalDue.toFixed(0)}</p>
+                      <p className={"font-bold " + (c.totalDue > 0 ? "text-red-600" : "text-slate-500")}>৳{c.totalDue.toFixed(2)}</p>
                     </div>
                   </div>
                 </Link>

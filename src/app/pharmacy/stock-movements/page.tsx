@@ -1,8 +1,9 @@
 "use client";
+import PharmacyNav from "@/components/pharmacy/PharmacyNav";
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { ArrowDown, ArrowUp, History, Filter } from "lucide-react";
+import { ArrowDown, ArrowUp, History } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 
 export default function StockMovementsPage() {
@@ -39,7 +40,7 @@ export default function StockMovementsPage() {
     }
   };
 
-  const isInward = (t: string) => ["PURCHASE", "RETURN_IN", "OPENING", "TRANSFER_IN"].includes(t);
+  const isInward = (m: any) => Number(m.quantity || 0) > 0;
 
   const filters = [
     { k: "", label: "All" },
@@ -51,7 +52,7 @@ export default function StockMovementsPage() {
   ];
 
   return (
-    <div className="p-4 max-w-5xl mx-auto pb-24">
+    <div className="p-4 max-w-5xl mx-auto pb-24"><PharmacyNav pendingOrders={0} />
       <div className="flex items-center gap-2 mb-4">
         <History className="text-blue-600" size={24} />
         <h1 className="text-xl font-bold text-slate-800">{tr("px.4a28921b", "Stock Movements")}</h1>
@@ -78,7 +79,7 @@ export default function StockMovementsPage() {
         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
           <div className="divide-y divide-slate-100">
             {movements.map((m) => {
-              const inward = isInward(m.type);
+              const inward = isInward(m);
               return (
                 <div key={m.id} className="p-4">
                   <div className="flex justify-between items-start mb-2">
@@ -87,9 +88,9 @@ export default function StockMovementsPage() {
                         inward ? "bg-green-100" : "bg-red-100"
                       }`}>
                         {inward ? (
-                          <ArrowDown size={16} className="text-green-600" />
+                          <ArrowUp size={16} className="text-green-600" />
                         ) : (
-                          <ArrowUp size={16} className="text-red-600" />
+                          <ArrowDown size={16} className="text-red-600" />
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
@@ -101,9 +102,9 @@ export default function StockMovementsPage() {
                     </div>
                     <div className="text-right">
                       <div className={`font-bold text-sm ${inward ? "text-green-600" : "text-red-600"}`}>
-                        {inward ? "+" : ""}{m.quantity}
+                        {Number(m.quantity) > 0 ? "+" : ""}{m.quantity}
                       </div>
-                      <div className="text-xs text-slate-500">{m.previousStock} → {m.newStock}</div>
+                      <div className="text-xs text-slate-500">{m.previousStock ?? "—"} → {m.newStock ?? "—"}</div>
                     </div>
                   </div>
 

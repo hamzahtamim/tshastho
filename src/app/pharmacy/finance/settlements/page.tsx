@@ -1,4 +1,5 @@
 "use client";
+import PharmacyNav from "@/components/pharmacy/PharmacyNav";
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -9,6 +10,7 @@ export default function SettlementsPage() {
   const { t: tr } = useLanguage();
   const { user } = useAuth();
   const [settlements, setSettlements] = useState<any[]>([]);
+  const [available, setAvailable] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -21,11 +23,11 @@ export default function SettlementsPage() {
     setLoading(true);
     const res = await fetch("/api/pharmacy/finance/settlements", { credentials: "include" });
     const data = await res.json();
-    setSettlements(data.settlements || []);
+    setSettlements(data.settlements || []); setAvailable(data.available || null);
     setLoading(false);
   };
 
-  useEffect(() => { if (user) load(); }, [user]);
+  useEffect(() => { load(); }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,7 +61,7 @@ export default function SettlementsPage() {
 // CONTINUES
 
   return (
-    <div className="p-4 max-w-5xl mx-auto pb-24">
+    <div className="p-4 max-w-5xl mx-auto pb-24"><PharmacyNav pendingOrders={0} />
       <div className="flex justify-between items-center mb-4">
         <div className="flex items-center gap-2">
           <PiggyBank className="text-purple-600" size={22} />
@@ -71,6 +73,11 @@ export default function SettlementsPage() {
         </button>
       </div>
 
+      {available && (<div className="bg-purple-50 border border-purple-100 rounded-2xl p-4 mb-4">
+        <p className="text-xs text-purple-700">{available.label}</p>
+        <p className="text-2xl font-bold text-purple-800">৳ {Number(available.availableForSettlement || 0).toFixed(2)}</p>
+        <p className="text-xs text-purple-600 mt-1">Gross collected ৳{Number(available.grossSales || 0).toFixed(2)} − commission ৳{Number(available.commissionAmount || 0).toFixed(2)} − already requested/paid ৳{Number(available.alreadyRequested || 0).toFixed(2)}</p>
+      </div>)}
       {loading ? (
         <div className="text-center text-slate-500 p-8">{tr("px.b04ba49f", "Loading...")}</div>
       ) : settlements.length === 0 ? (
@@ -96,15 +103,15 @@ export default function SettlementsPage() {
               <div className="grid grid-cols-3 gap-2 mt-3 text-xs">
                 <div className="bg-slate-50 p-2 rounded-lg">
                   <div className="text-slate-500">{tr("px.0fd15979", "Gross Sales")}</div>
-                  <div className="font-bold text-slate-800">৳ {Number(s.grossSales).toFixed(0)}</div>
+                  <div className="font-bold text-slate-800">৳ {Number(s.grossSales).toFixed(2)}</div>
                 </div>
                 <div className="bg-slate-50 p-2 rounded-lg">
                   <div className="text-slate-500">{tr("px.4bfc46bc", "Commission")}</div>
-                  <div className="font-bold text-red-600">-৳ {Number(s.commissionAmount).toFixed(0)}</div>
+                  <div className="font-bold text-red-600">-৳ {Number(s.commissionAmount).toFixed(2)}</div>
                 </div>
                 <div className="bg-green-50 p-2 rounded-lg">
                   <div className="text-green-700">{tr("px.83d95b63", "Net Payable")}</div>
-                  <div className="font-bold text-green-700">৳ {Number(s.netPayable).toFixed(0)}</div>
+                  <div className="font-bold text-green-700">৳ {Number(s.netPayable).toFixed(2)}</div>
                 </div>
               </div>
 

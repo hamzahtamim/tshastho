@@ -143,7 +143,11 @@ export default function LabPage() {
   }, [user]);
 
   const defSigner = (role: string) => (signers.find((s: any) => s.role === role && s.isDefault) || signers.find((s: any) => s.role === role))?.id || "";
-  const openVerify = (it: any) => { setInformedTo(""); setPathId(it.signers?.pathologist?.id || defSigner("PATHOLOGIST")); setVItem(it); };
+  const isImg = (it: any) => /(^|[^A-Za-z])(USG|ULTRASOUND|ULTRASONO\w*|SONO\w*|ECHO\w*|X-?RAY|CT|MRI|MAMMO\w*|DOPPLER|DEXA)([^A-Za-z]|$)/i.test(String(it?.testName || "")) || /^(USG|ECHO|XR|XRAY|CT|MR|MAM|DEXA)/i.test(String(it?.testCode || ""));
+  const vImg = !!vItem && isImg(vItem);
+  const vRoles = vImg ? ["RADIOLOGIST", "SONOLOGIST", "CARDIOLOGIST", "PATHOLOGIST", "MEDICAL_OFFICER"] : ["PATHOLOGIST"];
+  const defVer = (it: any) => isImg(it) ? (["RADIOLOGIST", "SONOLOGIST", "CARDIOLOGIST"].map((r) => defSigner(r)).find(Boolean) || "") : defSigner("PATHOLOGIST");
+  const openVerify = (it: any) => { setInformedTo(""); setPathId(it.signers?.pathologist?.id || defVer(it)); setVItem(it); };
   const confirmVerify = async () => {
     const { ok, d } = await call(vItem.id, { action: "verify", pathologistId: pathId || null, informedTo: informedTo.trim() || undefined });
     setToast(ok ? "Verified" : d.message || "Failed");
@@ -330,12 +334,12 @@ export default function LabPage() {
               </div>
             )}
             <p className="text-xs text-slate-500">{vItem.order.patient.name} • {vItem.order.orderNo}</p>
-            <div><label className={ui.label}>Verified by (Pathologist)</label>
+            <div><label className={ui.label}>{vImg ? "Reporting doctor" : "Verified by (Pathologist)"}</label>
               <select className={ui.field} value={pathId} onChange={(e) => setPathId(e.target.value)}>
                 <option value="">-- select --</option>
-                {signers.filter((s: any) => s.role === "PATHOLOGIST").map((s: any) => <option key={s.id} value={s.id}>{s.name}{s.degree ? " (" + s.degree + ")" : ""}</option>)}
+                {signers.filter((s: any) => vRoles.includes(s.role)).map((s: any) => <option key={s.id} value={s.id}>{s.name}{s.degree ? " (" + s.degree + ")" : ""}</option>)}
               </select></div>
-            {signers.filter((s: any) => s.role === "PATHOLOGIST").length === 0 && (
+            {signers.filter((s: any) => vRoles.includes(s.role)).length === 0 && (
               <p className="rounded-xl bg-amber-50 p-2 text-xs font-semibold text-amber-700">Add a Pathologist on the Signatories page first.</p>
             )}
             <div className="flex gap-2">
@@ -404,14 +408,14 @@ export default function LabPage() {
             <button type="button" onClick={() => setRows([...rows, { name: "", unit: "", value: "", low: "", high: "" }])}
               className="flex items-center gap-1.5 text-sm font-bold text-blue-600"><Plus size={15} /> Add parameter</button>
 
-            <div><label className={ui.label}>Prepared by (Technologist)</label>
+            <div><label className={ui.label}>Prepared by (Technologist / Operator)</label>
               <select className={ui.field} value={techId} onChange={(e) => setTechId(e.target.value)}>
                 <option value="">-- select --</option>
-                {signers.filter((s: any) => s.role === "TECHNOLOGIST").map((s: any) => <option key={s.id} value={s.id}>{s.name}{s.designation ? " — " + s.designation : ""}</option>)}
+                {signers.filter((s: any) => s.role === "TECHNOLOGIST" || s.role === "OPERATOR").map((s: any) => <option key={s.id} value={s.id}>{s.name}{s.designation ? " — " + s.designation : ""}</option>)}
               </select></div>
             {rows.some((r) => r.text) && (<button type="button" onClick={() => setRows((rs) => rs.map((r) => (r.text && !r.value.trim() ? { ...r, value: r.tx || "" } : r)))} className={ui.btnGhost + " flex w-full items-center justify-center gap-1.5"}><FileCheck size={15} className="text-emerald-600" /> Fill all normal (khali section-e)</button>)}
             <div><label className={ui.label}>{rows.some((r) => r.text) ? "Impression" : "Interpretation / Comment"}</label>
-              <textarea rows={2} className={ui.area} value={interp} onChange={(e) => setInterp(e.target.value)} /></div>
+              <SnippetArea rows={3} className={ui.area} placeholder="Impression..." value={interp} onChange={(v: string) => setInterp(v)} sex={open?.order?.patient?.gender} ageLabel={ageText(open?.order?.patient)} /></div>
             {suggest(rows).length > 0 && (
               <div className="space-y-1.5">
                 <p className="text-[11px] font-bold text-slate-500">Suggested comment (pathologist edit korte parben):</p>

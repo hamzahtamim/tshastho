@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": true, "incremental": false, "skipLibCheck": true },
+  "include": [
+    "next-env.d.ts",
+    "src/app/doctors/**/*",
+    "src/app/admin/doctors/**/*",
+    "src/app/api/admin/doctors/**/*",
+    "src/app/api/doctors/**/*",
+    "src/app/sitemap.ts",
+    "src/components/doctors/**/*",
+    "src/components/admin/**/*"
+  ]
+}

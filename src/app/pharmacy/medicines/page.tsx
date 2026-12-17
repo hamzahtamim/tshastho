@@ -1,4 +1,5 @@
 "use client";
+import PharmacyNav from "@/components/pharmacy/PharmacyNav";
 import { AlertCircle, AlertTriangle, ArrowLeft, Barcode, Calendar, Camera, CheckCircle, CheckCircle2, Clock, Download, Edit, Image as ImageIcon, Info, Layers, Library, Loader2, Package, Pill, Plus, Printer, Save, Search, ShoppingCart, Sliders, Tag, Trash2, TrendingDown, TrendingUp, Upload, X } from 'lucide-react';
 
 import PermissionGuard from "@/components/staff/PermissionGuard";
@@ -557,7 +558,7 @@ function PharmacyMedicinesPageInner() {
   }, [medicines, activeFilter]);
 
   return (
-<div className="min-h-screen bg-[#F8FAFC] pb-24">
+<div className="min-h-screen bg-[#F8FAFC] pb-24"><PharmacyNav pendingOrders={0} />
       <style jsx global>{`
         @media print {
           @page { margin: 0; }
@@ -755,7 +756,7 @@ function PharmacyMedicinesPageInner() {
                   <div className="flex items-end justify-between bg-slate-50 p-2 rounded-lg mt-auto">
                     <div>
                       <p className="text-[9px] font-semibold text-slate-400 uppercase">{tr("px.3e8248e3", "Price")}</p>
-                      <p className="font-bold text-slate-800 text-base">৳{med.sellingPrice || '0.00'}</p>
+                      <p className="font-bold text-slate-800 text-base">৳{Number(med.sellingPrice || 0).toFixed(2)}</p>
                     </div>
                     <div className="text-right">
                       <p className="text-[9px] font-semibold text-slate-400 uppercase">{tr("px.bcecf456", "Stock")}</p>

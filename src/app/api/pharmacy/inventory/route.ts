@@ -17,7 +17,7 @@ export async function POST(req: Request) {
 
     const body = await req.json().catch(() => ({}));
     const page = body.page || 1;
-    const limit = body.limit || 20;
+    const limit = Math.min(Number(body.limit) || 20, 200);
     const search = body.search || '';
 
     const whereClause: any = {
@@ -35,32 +35,28 @@ export async function POST(req: Request) {
       prisma.medicine.count({ where: whereClause })
     ]);
 
-    const allMedicinesForStats = await prisma.medicine.findMany({
-      where: { pharmacyId: pharmacy.id },
-      select: { stock: true, sellingPrice: true, expiryDate: true, lowStockAlert: true }
-    });
-
-    let lowStock = 0, outOfStock = 0, totalStockValue = 0, expired = 0, expiringSoon = 0, expiringWarning = 0, safe = 0;
-    const now = new Date();
-
-    for (const med of allMedicinesForStats) {
-      if (med.stock === 0) outOfStock++;
-      else if (med.stock <= (med.lowStockAlert || 10)) lowStock++;
-      totalStockValue += med.stock * Number(med.sellingPrice);
-      if (med.expiryDate) {
-        const exp = new Date(med.expiryDate);
-        const daysLeft = Math.ceil((exp.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-        if (daysLeft < 0) expired++;
-        else if (daysLeft <= 30) expiringSoon++;
-        else if (daysLeft <= 90) expiringWarning++;
-        else safe++;
-      } else safe++;
-    }
+    const agg = await prisma.$queryRawUnsafe<any[]>(`
+      SELECT COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE stock = 0)::int AS out_of_stock,
+        COUNT(*) FILTER (WHERE stock > 0 AND stock <= COALESCE("lowStockAlert",10))::int AS low_stock,
+        COALESCE(SUM(stock * "sellingPrice"),0) AS stock_value,
+        COALESCE(SUM(stock * "purchasePrice"),0) AS stock_cost,
+        COUNT(*) FILTER (WHERE stock > 0 AND "expiryDate" < NOW())::int AS expired,
+        COUNT(*) FILTER (WHERE stock > 0 AND "expiryDate" >= NOW() AND "expiryDate" < NOW() + INTERVAL '30 days')::int AS expiring_soon,
+        COUNT(*) FILTER (WHERE stock > 0 AND "expiryDate" >= NOW() + INTERVAL '30 days' AND "expiryDate" < NOW() + INTERVAL '90 days')::int AS expiring_warning
+      FROM "Medicine" WHERE "pharmacyId" = $1`, pharmacy.id).catch(() => [{}]);
+    const g = agg[0] || {};
+    const r2 = (v: any) => Math.round(Number(v || 0) * 100) / 100;
+    const stats = { totalItems: Number(g.total || 0), lowStock: Number(g.low_stock || 0), outOfStock: Number(g.out_of_stock || 0),
+      totalStockValue: r2(g.stock_value), totalStockCost: r2(g.stock_cost), expired: Number(g.expired || 0),
+      expiringSoon: Number(g.expiring_soon || 0), expiringWarning: Number(g.expiring_warning || 0),
+      safe: Math.max(0, Number(g.total || 0) - Number(g.out_of_stock || 0) - Number(g.low_stock || 0) - Number(g.expired || 0)) };
+    const rounded = medicines.map((m: any) => ({ ...m, sellingPrice: r2(m.sellingPrice), purchasePrice: r2(m.purchasePrice) }));
 
     return NextResponse.json({
       success: true,
-      medicines,
-      stats: { totalItems: allMedicinesForStats.length, lowStock, outOfStock, totalStockValue, expired, expiringSoon, expiringWarning, safe },
+      medicines: rounded,
+      stats,
       pagination: { page, limit, totalItems, totalPages: Math.ceil(totalItems / limit) }
     });
 

@@ -1,11 +1,12 @@
 "use client";
+import PharmacyNav from "@/components/pharmacy/PharmacyNav";
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import Link from "next/link";
 import { 
   Package, AlertTriangle, Clock, Search, ArrowLeft, 
-  Calendar, CheckCircle2, Truck, Box
+  Calendar, Truck, Box
 } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 
@@ -28,7 +29,7 @@ export default function BatchesPage() {
       let list = data.batches || [];
 
       if (tab === "expired") {
-        list = list.filter((b: any) => new Date(b.expiryDate) < new Date());
+        list = list.filter((b: any) => b.expiryDate && new Date(b.expiryDate) < new Date());
       }
 
       setBatches(list);
@@ -41,9 +42,11 @@ export default function BatchesPage() {
 
   useEffect(() => { if (user) load(); }, [user, tab]);
 
-  const daysUntilExpiry = (date: string) => {
-    const diff = new Date(date).getTime() - Date.now();
-    return Math.ceil(diff / (1000 * 60 * 60 * 24));
+  const daysUntilExpiry = (date: string | null): number | null => {
+    if (!date) return null;
+    const t = new Date(date).getTime();
+    if (!Number.isFinite(t) || t <= 0) return null;
+    return Math.ceil((t - Date.now()) / (1000 * 60 * 60 * 24));
   };
 
   const getExpiryColor = (days: number) => {
@@ -55,10 +58,11 @@ export default function BatchesPage() {
 
   const expiringCount = batches.filter((b) => {
     const days = daysUntilExpiry(b.expiryDate);
-    return days >= 0 && days <= 90;
+    return days !== null && days >= 0 && days <= 90;
   }).length;
 
-  const expiredCount = batches.filter((b) => daysUntilExpiry(b.expiryDate) < 0).length;
+  const expiredCount = batches.filter((b) => { const d = daysUntilExpiry(b.expiryDate); return d !== null && d < 0; }).length;
+  const noExpiryCount = batches.filter((b) => daysUntilExpiry(b.expiryDate) === null).length;
 
   const filteredBatches = batches.filter(b => 
     !search || 
@@ -67,7 +71,7 @@ export default function BatchesPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] pb-24">
+    <div className="min-h-screen bg-[#F8FAFC] pb-24"><PharmacyNav pendingOrders={0} />
       {/* Header */}
       <header className="bg-white/80 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30 px-4 py-3 shadow-sm">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
@@ -99,6 +103,11 @@ export default function BatchesPage() {
             <p className="text-xl font-black text-red-700">{expiredCount}</p>
           </div>
         </div>
+        {noExpiryCount > 0 && (
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-sm text-amber-800">
+            {noExpiryCount} stock item{noExpiryCount !== 1 ? "s have" : " has"} no batch/expiry recorded — expiry is unknown (not expired). Add a batch to track expiry.
+          </div>
+        )}
 
         {/* Search & Filters */}
         <div className="space-y-4">
@@ -158,8 +167,8 @@ export default function BatchesPage() {
                       <h3 className="font-bold text-slate-800 text-base leading-tight">{b.medicine?.name}</h3>
                       <p className="text-xs text-slate-500 mt-0.5">{b.medicine?.brand || tr("px.4b46a784", "No brand")}</p>
                     </div>
-                    <span className={`px-2.5 py-1 rounded-lg border text-[10px] font-bold uppercase tracking-wider ${getExpiryColor(days)}`}>
-                      {days < 0 ? `Expired ${Math.abs(days)}d ago` : `${days}d left`}
+                    <span className={`px-2.5 py-1 rounded-lg border text-[10px] font-bold uppercase tracking-wider ${days === null ? "bg-amber-50 text-amber-700 border-amber-200" : getExpiryColor(days)}`}>
+                      {days === null ? "No expiry recorded" : days < 0 ? `Expired ${Math.abs(days)}d ago` : `${days}d left`}
                     </span>
                   </div>
 
@@ -179,7 +188,7 @@ export default function BatchesPage() {
                   <div className="flex flex-col gap-1.5 mt-auto pt-3 border-t border-slate-100 text-xs text-slate-500">
                     <div className="flex items-center gap-2">
                       <Calendar size={14} className="text-indigo-400" />
-                      {tr("px.d1694635", "Expiry:")}{" "}<span className="font-medium text-slate-700">{new Date(b.expiryDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+                      {tr("px.d1694635", "Expiry:")}{" "}<span className="font-medium text-slate-700">{b.expiryDate ? new Date(b.expiryDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : "Not recorded"}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <Truck size={14} className="text-emerald-400" />

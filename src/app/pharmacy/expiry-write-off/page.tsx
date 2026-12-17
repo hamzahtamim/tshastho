@@ -1,4 +1,5 @@
 "use client";
+import PharmacyNav from "@/components/pharmacy/PharmacyNav";
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -13,6 +14,9 @@ export default function ExpiryWriteOffPage() {
   const { t: tr } = useLanguage();
   const { user } = useAuth();
   const [requests, setRequests] = useState<any[]>([]);
+  const [candidates, setCandidates] = useState<any[]>([]);
+  const [summary, setSummary] = useState<any>(null);
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -22,7 +26,8 @@ export default function ExpiryWriteOffPage() {
     try {
       const res = await fetch("/api/pharmacy/expiry-write-off", { credentials: "include" });
       const data = await res.json();
-      setRequests(data.requests || []);
+      setRequests(data.requests || []); setCandidates(data.candidates || []); setSummary(data.summary || null);
+      if (!res.ok) setError(data.message || 'Failed to load write-offs');
     } catch (e) {
       console.error(e);
     } finally {
@@ -30,7 +35,7 @@ export default function ExpiryWriteOffPage() {
     }
   };
 
-  useEffect(() => { if (user) load(); }, [user]);
+  useEffect(() => { load(); }, []);
 
   const handleAction = async (id: string, action: string) => {
     if (action === "COMPLETE" && !confirm(tr("px.b2f716b6", "This will permanently write off the stock. Continue?"))) return;
@@ -68,7 +73,7 @@ export default function ExpiryWriteOffPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] pb-24">
+    <div className="min-h-screen bg-[#F8FAFC] pb-24"><PharmacyNav pendingOrders={0} />
       {/* Header */}
       <header className="bg-white/80 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30 px-4 py-3 shadow-sm">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
@@ -95,6 +100,22 @@ export default function ExpiryWriteOffPage() {
           />
         </div>
 
+        {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-4 text-sm">{error}</div>}
+        {summary && (<div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {[['Pending', summary.pending], ['Approved', summary.approved], ['Completed', summary.completed], ['Expired batches', summary.expiredCandidates]].map(([label, value]: any) => (
+            <div key={label} className="bg-white border border-slate-100 rounded-2xl p-4"><p className="text-xs text-slate-500">{label}</p><p className="text-xl font-bold text-slate-800">{value}</p></div>))}
+        </div>)}
+        {candidates.length > 0 && (<div className="bg-white border border-red-100 rounded-2xl p-4 space-y-3">
+          <h2 className="font-bold text-slate-800">Expired batches needing write-off</h2>
+          {candidates.map((c) => (<div key={c.batchId} className="flex items-center justify-between gap-3 text-sm">
+            <span>{c.medicine?.name} — Batch {c.batchNumber}, {c.quantity} pcs, expired {new Date(c.expiryDate).toLocaleDateString()}</span>
+            <button disabled={processing === c.batchId} onClick={async () => { setProcessing(c.batchId);
+              await fetch('/api/pharmacy/expiry-write-off', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+                body: JSON.stringify({ action: 'CREATE', batchId: c.batchId, reason: 'Expired batch' }) });
+              setProcessing(null); load(); }}
+              className="bg-red-600 text-white px-3 py-2 rounded-xl text-xs font-bold disabled:opacity-50">Request write-off</button>
+          </div>))}
+        </div>)}
         {/* Alert Banner */}
         {pendingCount > 0 && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center gap-3 shadow-sm">

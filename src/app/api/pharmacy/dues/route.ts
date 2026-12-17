@@ -24,11 +24,23 @@ export async function POST(req: Request) {
       orderBy: { createdAt: "desc" },
     });
 
-    const totalUnpaid = dues
-      .filter(d => d.status !== "PAID")
+    const dueTotal = dues.filter(d => d.status !== "PAID")
       .reduce((sum, d) => sum + parseFloat(d.amount.toString()) - parseFloat(d.paidAmount.toString()), 0);
-
-    return NextResponse.json({ dues, totalUnpaid }, { status: 200 });
+    const purchases = await prisma.purchaseOrder.findMany({
+      where: { pharmacyId: pharmacy.id },
+      select: { id: true, purchaseNumber: true, totalAmount: true, dueAmount: true, paidAmount: true, status: true, createdAt: true, supplier: { select: { name: true } } },
+      orderBy: { createdAt: "desc" },
+    }).catch(() => []);
+    const dueOf=(p:any)=>Math.round((Number(p.dueAmount||0)>0?Number(p.dueAmount):Math.max(0,Number(p.totalAmount||0)-Number(p.paidAmount||0)))*100)/100;
+    // A DRAFT PO was never ordered: not a payable. Show it labelled, excluded from totals.
+    const payable = (purchases as any[]).filter((p) => ['ORDERED','PARTIAL','RECEIVED'].includes(p.status));
+    const drafts = (purchases as any[]).filter((p) => p.status === 'DRAFT');
+    const purchaseDue = Math.round(payable.reduce((s, p) => s + dueOf(p), 0) * 100) / 100;
+    const draftAmount = Math.round(drafts.reduce((s, p) => s + dueOf(p), 0) * 100) / 100;
+    const mapPo = (p:any, draft=false) => ({ id: p.id, type: "PURCHASE", reference: p.purchaseNumber, supplierName: p.supplier?.name || "Unknown supplier", amount: Number(p.totalAmount || 0), paidAmount: Math.round((Number(p.totalAmount || 0) - dueOf(p))*100)/100, dueAmount: dueOf(p), status: p.status, isDraft: draft, label: draft ? 'Draft PO — not ordered yet, not payable' : 'Supplier purchase due', createdAt: p.createdAt });
+    const purchaseDues = payable.filter((p) => dueOf(p) > 0).map((p) => mapPo(p));
+    const draftDues = drafts.filter((p) => dueOf(p) > 0).map((p) => mapPo(p, true));
+    return NextResponse.json({ dues: [...dues, ...purchaseDues], purchaseDues, draftDues, draftAmount, totalUnpaid: Math.round((dueTotal + purchaseDue)*100)/100, customerDue: dueTotal, purchaseDue }, { status: 200 });
   } catch (error) {
     return NextResponse.json({ message: "Error", error: String(error) }, { status: 500 });
   }

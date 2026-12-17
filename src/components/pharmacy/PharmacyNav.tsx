@@ -34,6 +34,8 @@ const NAV = [
   { href: "/pharmacy/expiry-write-off", icon: Trash2, label: "Write-off" },
   { href: "/pharmacy/credit-ledger", icon: BookOpen, label: "Credit" },
   { href: "/pharmacy/payroll", icon: Wallet, label: "Payroll" },
+  { href: "/pharmacy/attendance", icon: ClipboardList, label: "Attendance" },
+  { href: "/pharmacy/hr", icon: UserCog, label: "HR" },
   { href: "/pharmacy/stock-movements", icon: History, label: "Stock" },
   { href: "/pharmacy/suppliers", icon: Truck, label: "Suppliers" },
   { href: "/pharmacy/purchases", icon: ShoppingCart, label: "Purchases" },
@@ -61,15 +63,17 @@ export default function PharmacyNav({ pendingOrders = 0 }: { pendingOrders?: num
   const { branches, activeBranch, setActiveBranch, loading, error } = useBranch();
   const [isOpen, setIsOpen] = useState(false);
   const [isBranchOpen, setIsBranchOpen] = useState(false);
+  const [showLogout, setShowLogout] = useState(false);
 
   const handleLogout = () => {
-    document.cookie = "userRole=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    
+    ["userRole","token","auth-token","session"].forEach((c)=>{document.cookie=`${c}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;}); try{localStorage.removeItem("email");}catch{}
     router.push("/login");
   };
 
   return (
     <>
-      <div className="bg-white border-b border-slate-200 sticky top-0 z-40 px-4 py-3 flex items-center justify-between shadow-sm">
+      <div className="bg-white border-b border-slate-200 sticky top-0 z-[9000] px-4 py-3 flex items-center justify-between shadow-sm">
         <Link href="/pharmacy" className="flex items-center gap-2">
           <Image src="/logo.png" alt={tr("px.0050a65c", "Tshastho")} width={120} height={30} className="object-contain" priority />
           <span className="hidden sm:inline-block text-[10px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full font-bold uppercase tracking-widest border border-indigo-100">{tr("px.2f6c536b", "Pharmacy")}</span>
@@ -94,7 +98,7 @@ export default function PharmacyNav({ pendingOrders = 0 }: { pendingOrders?: num
               <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg">
                 <Building2 size={16} className="text-indigo-600" />
                 <span className="text-sm font-semibold text-slate-700 truncate max-w-[120px]">
-                  {(activeBranch?.isGlobal ? tr("pd.allBr", "All Branches (Global)") : activeBranch?.name) || (loading ? tr("px.b04ba49f", "Loading...") : tr("px.890d7b34", "Select Branch"))}
+                  {(activeBranch?.isGlobal ? tr("pd.allBr", "All Branches (Global)") : activeBranch?.name) || tr("pd.allBr", "All Branches (Global)")}
                 </span>
               </div>
             )}
@@ -137,7 +141,7 @@ export default function PharmacyNav({ pendingOrders = 0 }: { pendingOrders?: num
             )}
           </Link>
           
-          <button onClick={handleLogout} className="hidden sm:flex w-8 h-8 items-center justify-center text-slate-400 hover:text-red-500 bg-slate-50 hover:bg-red-50 border border-slate-200 rounded-full transition-colors">
+          <button onClick={() => setShowLogout(true)} title="Logout" aria-label="Logout" className="hidden sm:flex w-8 h-8 items-center justify-center text-slate-400 hover:text-red-500 bg-slate-50 hover:bg-red-50 border border-slate-200 rounded-full transition-colors">
             <LogOut size={14} />
           </button>
           
@@ -147,9 +151,10 @@ export default function PharmacyNav({ pendingOrders = 0 }: { pendingOrders?: num
         </div>
       </div>
 
+      {showLogout && (<div className="fixed inset-0 bg-black/50 z-[21000] flex items-center justify-center p-4"><div className="bg-white rounded-2xl w-full max-w-sm p-6 text-center shadow-2xl"><h2 className="font-bold text-lg text-slate-800 mb-2">Logout korben?</h2><p className="text-sm text-slate-500 mb-5">Apni ki sotti logout korte chan?</p><div className="flex gap-3"><button onClick={() => setShowLogout(false)} className="flex-1 py-2.5 rounded-xl border border-slate-200 font-semibold text-slate-700">Cancel</button><button onClick={() => { setShowLogout(false); handleLogout(); }} className="flex-1 py-2.5 rounded-xl bg-red-600 text-white font-semibold">Logout</button></div></div></div>)}
       {/* Slide-out Drawer */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end">
+        <div className="fixed inset-0 z-[20000] flex justify-end">
           <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity" onClick={() => setIsOpen(false)}></div>
           
           <div className="relative w-72 max-w-[80vw] h-full bg-white shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
@@ -178,6 +183,9 @@ export default function PharmacyNav({ pendingOrders = 0 }: { pendingOrders?: num
                     <div className="flex items-center gap-3">
                       <Icon size={18} className={active ? "text-white" : "text-slate-400"} />
                       {item.label}
+                      {item.href === "/pharmacy/orders" && pendingOrders > 0 && (
+                        <span className="ml-2 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">{pendingOrders}</span>
+                      )}
                     </div>
                     {active && <ChevronRight size={16} className="text-white/70" />}
                   </Link>

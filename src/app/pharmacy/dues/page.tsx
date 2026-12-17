@@ -1,4 +1,5 @@
 "use client";
+import PharmacyNav from "@/components/pharmacy/PharmacyNav";
 import PermissionGuard from "@/components/staff/PermissionGuard";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -14,6 +15,10 @@ function PharmacyDuesPageInner() {
   const { user } = useAuth();
   const [dues, setDues] = useState<any[]>([]);
   const [totalUnpaid, setTotalUnpaid] = useState(0);
+  const [customerDue, setCustomerDue] = useState(0);
+  const [purchaseDue, setPurchaseDue] = useState(0);
+  const [draftDues, setDraftDues] = useState<any[]>([]);
+  const [draftAmount, setDraftAmount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("UNPAID");
   const [showPayModal, setShowPayModal] = useState<any>(null);
@@ -32,12 +37,15 @@ function PharmacyDuesPageInner() {
     .then(data => {
       if (data.dues) setDues(data.dues);
       if (data.totalUnpaid !== undefined) setTotalUnpaid(data.totalUnpaid);
+      if (data.customerDue !== undefined) setCustomerDue(data.customerDue);
+      if (data.purchaseDue !== undefined) setPurchaseDue(data.purchaseDue);
+      setDraftDues(data.draftDues || []); setDraftAmount(data.draftAmount || 0);
       setLoading(false);
     })
     .catch(() => setLoading(false));
   };
 
-  useEffect(() => { loadDues(); }, []);
+  useEffect(() => { if (user?.email) loadDues(); }, [user?.email]);
 
   const handlePay = async () => {
     if (!payAmount || parseFloat(payAmount) <= 0) return;
@@ -64,7 +72,7 @@ function PharmacyDuesPageInner() {
   if (loading) return <div className="p-6 text-center text-slate-500">{tr("px.b04ba49f", "Loading...")}</div>;
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-10">
+    <div className="min-h-screen bg-slate-50 pb-10"><PharmacyNav pendingOrders={0} />
       <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 sticky top-0 z-50">
         <button onClick={() => router.back()} className="flex items-center gap-2 text-slate-600">
           <ArrowLeft size={20} />{" "}{tr("px.b52b36b7", "Back")}
@@ -76,11 +84,16 @@ function PharmacyDuesPageInner() {
       <div className="max-w-4xl mx-auto p-6">
         {/* Summary Card */}
         <div className="bg-gradient-to-br from-red-500 to-pink-500 text-white rounded-2xl p-5 mb-6">
-          <p className="text-sm text-red-100 mb-1">{tr("px.c5e9ae5e", "Total Outstanding Due")}</p>
-          <p className="text-3xl font-bold">৳{totalUnpaid.toFixed(2)}</p>
-          <p className="text-xs text-red-100 mt-2">{dues.filter(d => d.status !== "PAID").length}{" "}{tr("px.b39f008e", "customer")}{dues.filter(d => d.status !== "PAID").length !== 1 ? "s" : ""}{" "}{tr("px.08be30b2", "owe you")}</p>
+          <p className="text-sm text-red-100 mb-1">Customer Due</p>
+          <p className="text-3xl font-bold">৳{customerDue.toFixed(2)}</p><p className="text-sm text-red-100 mt-2">Supplier Purchase Due (payable): ৳{purchaseDue.toFixed(2)}</p>{draftAmount > 0 && <p className="text-xs text-red-100 mt-1">Draft PO (not ordered, not payable): ৳{draftAmount.toFixed(2)}</p>}
+          <p className="text-xs text-red-100 mt-2">{dues.filter(d => d.type !== "PURCHASE" && d.status !== "PAID").length} customers owe you</p>
         </div>
 
+        {draftDues.length > 0 && (<div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-4">
+          <h2 className="font-bold text-amber-800 text-sm mb-2">Draft Purchase Orders — not ordered yet, not payable</h2>
+          {draftDues.map((d) => (<div key={d.id} className="flex justify-between text-sm text-amber-900 py-1">
+            <span>Supplier: {d.supplierName} — {d.reference} ({d.status})</span><strong>৳{Number(d.dueAmount).toFixed(2)}</strong></div>))}
+        </div>)}
         {/* Filter Tabs */}
         <div className="flex gap-2 mb-4">
           {[
@@ -106,9 +119,10 @@ function PharmacyDuesPageInner() {
           </div>
         ) : (
           <div className="space-y-3">
-            {filtered.map(due => {
+            {[...filtered].sort((a,b)=>(a.type==="PURCHASE"?1:0)-(b.type==="PURCHASE"?1:0)).map((due, idx, arr) => { const showHead = idx===0 || (arr[idx-1].type==="PURCHASE") !== (due.type==="PURCHASE");
               const remaining = parseFloat(due.amount.toString()) - parseFloat(due.paidAmount.toString());
-              return (
+              return (<>
+                {showHead && <h2 className="font-bold text-slate-800 pt-2">{due.type === "PURCHASE" ? "Supplier Purchase Due" : "Customer Due"}</h2>}
                 <div key={due.id} className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <div className="flex items-center gap-3 min-w-0">
@@ -116,10 +130,14 @@ function PharmacyDuesPageInner() {
                         {due.status === "PAID" ? <CheckCircle size={20} /> : <AlertCircle size={20} />}
                       </div>
                       <div className="min-w-0">
-                        <p className="font-semibold text-slate-800 text-sm truncate">{due.patientName}</p>
-                        <a href={`tel:${due.patientPhone}`} className="text-xs text-slate-500 flex items-center gap-1">
-                          <Phone size={10} /> {due.patientPhone}
-                        </a>
+                        <p className="font-semibold text-slate-800 text-sm truncate">{due.type === "PURCHASE" ? `Supplier: ${due.supplierName}` : due.patientName}</p>
+                        {due.patientPhone ? (
+                          <a href={`tel:${due.patientPhone}`} className="text-xs text-slate-500 flex items-center gap-1">
+                            <Phone size={10} /> {due.patientPhone}
+                          </a>
+                        ) : (
+                          <span className="text-xs text-slate-500">Purchase due{due.reference ? ` - ${due.reference}` : ""}</span>
+                        )}
                         <p className="text-[10px] text-slate-400 mt-0.5">{formatDate(due.createdAt)}</p>
                       </div>
                     </div>
@@ -142,13 +160,13 @@ function PharmacyDuesPageInner() {
                     <p className="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg mb-3">{due.note}</p>
                   )}
 
-                  {due.status !== "PAID" && (
+                  {due.type !== "PURCHASE" && due.status !== "PAID" && (
                     <Button onClick={() => { setShowPayModal(due); setPayAmount(remaining.toString()); }} className="w-full" size="sm">
                       <Plus size={14} className="mr-1" />{" "}{tr("px.6577ced3", "Record Payment")}
                     </Button>
                   )}
                 </div>
-              );
+              </>);
             })}
           </div>
         )}

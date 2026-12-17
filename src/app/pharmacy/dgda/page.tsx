@@ -1,8 +1,9 @@
 "use client";
+import PharmacyNav from "@/components/pharmacy/PharmacyNav";
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { Shield, Plus, FileText, X, Download } from "lucide-react";
+import { Shield, Plus, FileText, X } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 
 const SCHEDULES = ["OTC", "PRESCRIPTION", "NARCOTIC", "CONTROLLED", "ANTIBIOTIC"];
@@ -107,7 +108,7 @@ export default function DGDAPage() {
   };
 
   return (
-    <div className="p-4 max-w-5xl mx-auto pb-24">
+    <div className="p-4 max-w-5xl mx-auto pb-24"><PharmacyNav pendingOrders={0} />
       <div className="flex justify-between items-center mb-4">
         <div className="flex items-center gap-2">
           <Shield className="text-blue-600" size={22} />
@@ -195,7 +196,7 @@ export default function DGDAPage() {
                     <div className="text-sm font-medium text-slate-800 mt-1">{r.reportType}</div>
                   </div>
                   <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-medium">
-                    {new Date(r.periodStart).toLocaleDateString()} - {new Date(r.periodEnd).toLocaleDateString()}
+                    {r.periodStart && Number.isFinite(new Date(r.periodStart).getTime()) ? new Date(r.periodStart).toLocaleDateString() : "—"} - {r.periodEnd && Number.isFinite(new Date(r.periodEnd).getTime()) ? new Date(r.periodEnd).toLocaleDateString() : "—"}
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-xs">

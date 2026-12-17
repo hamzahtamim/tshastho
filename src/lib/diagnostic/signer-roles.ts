@@ -11,9 +11,10 @@ export const SIGNER_ROLES: SignerRoleMeta[] = [
   { key: "CARDIOLOGIST", label: "Cardiologist", group: "IMAGING", grad: "from-red-600 to-rose-500", pill: "bg-red-50 text-red-700" },
   { key: "MEDICAL_OFFICER", label: "Medical Officer", group: "OTHER", grad: "from-slate-600 to-slate-500", pill: "bg-slate-100 text-slate-700" },
   { key: "TECHNOLOGIST", label: "Technologist", group: "TECH", grad: "from-teal-600 to-emerald-500", pill: "bg-teal-50 text-teal-700" },
+  { key: "OPERATOR", label: "Operator / Printer", group: "TECH", grad: "from-slate-500 to-slate-400", pill: "bg-slate-50 text-slate-600" },
 ];
 export const ROLE_KEYS: string[] = SIGNER_ROLES.map((r) => r.key);
-export const isTechRole = (k: string) => k === "TECHNOLOGIST";
+export const isTechRole = (k: string) => k === "TECHNOLOGIST" || k === "OPERATOR";
 export function roleMeta(k: string): SignerRoleMeta {
   return SIGNER_ROLES.find((r) => r.key === k) || { key: k, label: k, group: "OTHER", grad: "from-slate-600 to-slate-500", pill: "bg-slate-100 text-slate-700" };
 }

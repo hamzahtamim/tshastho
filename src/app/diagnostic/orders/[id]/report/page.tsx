@@ -66,15 +66,37 @@ function Signer({ title, s, fallback, big }: { title: string; s: any; fallback?:
         {s?.signatureUrl && <img src={s.signatureUrl} alt="signature" className="max-h-14 max-w-full object-contain" />}
       </div>
       <div className="border-t border-slate-700 pt-1">
-        <p className={big ? "text-sm font-black" : "text-xs font-black"}>{s?.name || fallback}</p>
+        <p className={s?.role === "OPERATOR" ? "text-[10px] font-semibold text-slate-600" : big ? "text-sm font-black" : "text-xs font-black"}>{s?.name || fallback}</p>
         {s?.degree && <p className="text-[10px] text-slate-700">{fmtDegree(s.degree)}</p>}
         {s?.designation && <p className="text-[10px] text-slate-700">{s.designation}</p>}
         {s?.regNo && <p className="text-[10px] text-slate-500">Reg. No: {s.regNo}</p>}
-        <p className="mt-0.5 text-[9px] font-black uppercase tracking-wider text-blue-700">{title}</p>
+        <p className="mt-0.5 text-[9px] font-black uppercase tracking-wider text-blue-700">{s?.role === "OPERATOR" ? "Printed by" : title}</p>
       </div>
     </div>
   );
 }
+
+let gapTimer: any = null;
+const rich = (t: any) =>
+  String(t ?? "").split(/(\*\*[^*]+\*\*)/g).map((p, i) =>
+    p.length > 4 && p.startsWith("**") && p.endsWith("**")
+      ? <b key={i} className="font-black text-red-700 underline decoration-2 underline-offset-2">{p.slice(2, -2)}</b>
+      : p
+  );
+const reportTitle = (it: any) => {
+  const n = String(it?.testName || "") + " " + String(it?.testCode || "");
+  if (/echo/i.test(n)) return "Echocardiography Report";
+  if (/mammo/i.test(n)) return "Mammography Report";
+  if (/dexa/i.test(n)) return "Bone Densitometry Report";
+  if (/doppler/i.test(n)) return "Doppler Ultrasonography Report";
+  if (/(^|[^a-z])(usg|ultrasound|ultrasono\w*|sono\w*)([^a-z]|$)/i.test(n) || /^USG/i.test(String(it?.testCode || ""))) return "Ultrasonography Report";
+  if (/x-?ray|^XR/i.test(n)) return "X-Ray Report";
+  if (/(^|[^a-z])ct([^a-z]|$)|^CT/i.test(n)) return "CT Scan Report";
+  if (/(^|[^a-z])mri([^a-z]|$)|^MR/i.test(n)) return "MRI Report";
+  if (/ecg|ekg/i.test(n)) return "ECG Report";
+  return "Laboratory Report";
+};
+const isImg = (it: any) => /(^|[^A-Za-z])(USG|ULTRASOUND|ULTRASONO\w*|SONO\w*|ECHO\w*|X-?RAY|CT|MRI|MAMMO\w*|DOPPLER|DEXA)([^A-Za-z]|$)/i.test(String(it?.testName || "")) || /^(USG|ECHO|XR|XRAY|CT|MR|MAM|DEXA)/i.test(String(it?.testCode || ""));
 
 export default function ReportPage() {
   const [showPg, setShowPg] = useState(true);
@@ -90,8 +112,13 @@ export default function ReportPage() {
       if (gs && Number(gs) >= 0 && Number(gs) <= 80) setTopGap(Number(gs));
     } catch {}
   }, []);
-  const chgHdr = (v: Hdr) => { setHdr(v); try { localStorage.setItem("diag_rep_hdr", v); } catch {} };
-  const chgGap = (n: number) => { setTopGap(n); try { localStorage.setItem("diag_rep_gap", String(n)); } catch {} };
+  const chgHdr = (v: Hdr) => { setHdr(v); try { localStorage.setItem("diag_rep_hdr", v); } catch {} savePref({ reportHdr: v }); };
+  const chgGap = (n: number) => { setTopGap(n); try { localStorage.setItem("diag_rep_gap", String(n)); } catch {} if (gapTimer) clearTimeout(gapTimer); gapTimer = setTimeout(() => savePref({ reportGap: n }), 800); };
+  const savePref = (patch: any) => {
+    if (pub) return;
+    fetch("/api/diagnostic/branding", { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) }).catch(() => {});
+  };
+  const chgPg = (v: boolean) => { setShowPg(v); savePref({ reportPg: v }); };
   const pathname = usePathname();
   const pub = !!pathname && pathname.startsWith("/r/");
   const { user: authUser, loading: authLoading } = useRequireAuth(["DIAGNOSTIC_OWNER", "DIAGNOSTIC_STAFF", "SUPER_ADMIN"], { skip: pub });
@@ -117,6 +144,15 @@ export default function ReportPage() {
       .catch(() => setErr("Server error"));
   }, [user, id]);
 
+  useEffect(() => {
+    const p = center?.reportPrefs;
+    if (!p) return;
+    try { if (new URLSearchParams(window.location.search).get("hdr")) return; } catch {}
+    if (p.hdr === "full" || p.hdr === "compact" || p.hdr === "none") setHdr(p.hdr);
+    if (typeof p.gap === "number" && p.gap >= 0 && p.gap <= 80) setTopGap(p.gap);
+    if (typeof p.pg === "boolean") setShowPg(p.pg);
+  }, [center]);
+
   if (loading || !user) return <p className="p-6 text-slate-500">Loading...</p>;
   if (locked) return (
     <div className="mx-auto mt-16 max-w-md rounded-3xl bg-white p-8 text-center shadow-lg">
@@ -137,7 +173,7 @@ export default function ReportPage() {
     <div>
       <style>{`
         @media print {
-          @page { size: A4; margin: 10mm; }
+          @page { size: A4; margin: 0; }
           .diag { background: none !important; min-height: 0 !important; }
           .diag main { padding: 0 !important; max-width: none !important; }
           html, body { height: auto !important; }
@@ -153,6 +189,8 @@ export default function ReportPage() {
       `}</style>
 
       <style>{`
+        .sigrow > :first-child { justify-self: start; }
+        .sigrow > :last-child { justify-self: end; }
         .sheet[data-hdr="none"] .hdr-main, .sheet[data-hdr="none"] .hdr-line, .sheet[data-hdr="none"] .hdr-hair { display: none; }
         .sheet[data-hdr="none"] .pad::before { content: ""; display: block; height: ${topGap}mm; }
         .sheet[data-hdr="compact"] .hdr-hair { display: none; }
@@ -165,9 +203,28 @@ export default function ReportPage() {
         .sheet[data-hdr="compact"] .pbox { margin-top: 6px; padding: 8px 12px; gap: 12px; }
         .sheet[data-hdr="compact"] .tbox { margin-top: 4px; }
       `}</style>
+      <style>{`
+        .sheet[data-hdr="compact"] .hdr-main { grid-template-columns: auto 1fr auto; gap: 10px; padding-bottom: 4px; align-items: center; }
+        .sheet[data-hdr="compact"] .hdr-main img { height: 36px; width: 36px; }
+        .sheet[data-hdr="compact"] .hdr-main h1 { font-size: 16px; line-height: 18px; }
+        .sheet[data-hdr="compact"] .hdr-main > div:last-child { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 8px; max-width: 200px; font-size: 8.5px; line-height: 11px; }
+        .sheet[data-hdr="compact"] .tbox { display: flex; gap: 6px; margin-top: 4px; }
+        .sheet[data-hdr="compact"] .tbox > div { flex: 1; padding: 2px 8px; display: flex; gap: 6px; align-items: baseline; text-align: left; }
+        .sheet[data-hdr="compact"] .tbox > div > p { margin: 0; font-size: 8px; }
+        .sheet[data-hdr="compact"] .pbox { grid-template-columns: 1fr 1fr auto; padding: 6px 10px; gap: 10px; }
+        @media print {
+          .sheet { display: flex !important; flex-direction: column; box-sizing: border-box;
+            margin: 0 calc(10mm / var(--pz, 1)) !important;
+            padding-top: calc(10mm / var(--pz, 1)) !important;
+            min-height: calc(277mm / var(--pz, 1)) !important; }
+          .sheet .pad { flex: 1; display: flex; flex-direction: column; }
+          .sheet .endrule { margin-top: auto !important; }
+        }
+      `}</style>
+
       <div className="print:hidden mb-4 flex flex-wrap items-center gap-2 rounded-3xl border border-slate-100 bg-white p-3 shadow-[0_10px_40px_-12px_rgba(15,23,42,.10)]">
         <button onClick={() => window.print()} className={ui.btn + " !rounded-full"}>Print report</button>
-          <label className="flex items-center gap-1 text-sm text-slate-600"><input type="checkbox" checked={showPg} onChange={(e) => setShowPg(e.target.checked)} /> Page X of Y</label>
+          <label className="flex items-center gap-1 text-sm text-slate-600"><input type="checkbox" checked={showPg} onChange={(e) => chgPg(e.target.checked)} /> Page X of Y</label>
         <select value={hdr} onChange={(e) => chgHdr(e.target.value as Hdr)} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm">
           <option value="compact">Header: Compact</option>
           <option value="full">Header: Full</option>
@@ -239,7 +296,7 @@ export default function ReportPage() {
               <div className="hdr-hair mt-[2px] h-px bg-slate-300" />
 
               <div className="mt-3 flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-[0.3em] text-blue-700">Laboratory Report</span>
+                <span className="text-[10px] font-black uppercase tracking-[0.3em] text-blue-700">{reportTitle(it)}</span>
                 <span className="text-[10px] text-slate-500">
                   Report ID: {sampleId} • <b className={ver > 1 ? "text-amber-600" : "text-emerald-700"}>{ver > 1 ? "AMENDED (v" + ver + ")" : "FINAL"}</b>
                   {dochash ? " • Doc: " + dochash : ""}
@@ -256,7 +313,7 @@ export default function ReportPage() {
                 <div className="space-y-0.5 text-[11px]">
                   <p><b>Memo No:</b> {o.orderNo}</p>
                   <p><b>Ref. by:</b> {o.referrer ? `${doctorLabel(o.referrer, { degree: false })}${o.referrer.degree ? ` (${fmtDegree(o.referrer.degree)})` : ""}` : "Self"}</p>
-                  <p><b>Sample:</b> {it.test?.sampleType || "-"}</p>
+                  {!isImg(it) && <p><b>Sample:</b> {it.test?.sampleType || "-"}</p>}
                   <p><b>Order date:</b> {dt(o.createdAt)}</p>
                 </div>
                 <div className="flex flex-col items-center justify-center">
@@ -265,7 +322,7 @@ export default function ReportPage() {
               </div>
 
               <div className="tbox mt-2 grid grid-cols-3 gap-2 text-center text-[10px]">
-                <div className="rounded-lg border border-slate-200 p-1.5"><p className="font-black uppercase tracking-wide text-slate-400">Collected</p><p className="font-semibold">{dt(it.sampleCollectedAt)}</p></div>
+                <div className="rounded-lg border border-slate-200 p-1.5"><p className="font-black uppercase tracking-wide text-slate-400">{isImg(it) ? "Study date" : "Collected"}</p><p className="font-semibold">{dt(it.sampleCollectedAt)}</p></div>
                 <div className="rounded-lg border border-slate-200 p-1.5"><p className="font-black uppercase tracking-wide text-slate-400">Reported {tat(it) ? `• TAT ${tat(it)}` : ""}</p><p className="font-semibold">{dt(it.verifiedAt)}</p></div>
                 <div className="rounded-lg border border-slate-200 p-1.5"><p className="font-black uppercase tracking-wide text-slate-400">Printed</p><p className="font-semibold">{printedAt}</p></div>
               </div>
@@ -281,7 +338,7 @@ export default function ReportPage() {
 
               {methods[it.testId] && <p className="mt-1 text-[10.5px] italic text-slate-500">Method: {methods[it.testId]}</p>}
               <table className="mt-2 w-full text-[12.5px]">
-                <thead>
+                <thead className={isImg(it) ? "hidden" : undefined}>
                   <tr className="border-b-2 border-slate-800 text-left text-[10px] uppercase tracking-wide text-slate-500">
                     <th className="py-2">Test</th>
                     <th className="py-2">Result</th>
@@ -303,7 +360,7 @@ export default function ReportPage() {
                     <tr className="rrow">
                       <td colSpan={hasPrev ? 7 : 6} className="pb-2 pt-1.5">
                         <p className="text-[10px] font-black uppercase tracking-wider text-blue-700">{r.name}</p>
-                        <p className="whitespace-pre-wrap text-[12px] leading-snug text-slate-800">{r.value}</p>
+                        <p className="whitespace-pre-wrap text-[12px] leading-snug text-slate-800">{rich(r.value)}</p>
                       </td>
                     </tr>
                   </Fragment>
@@ -356,28 +413,28 @@ export default function ReportPage() {
                   </div>
                 )}
                 {it.interpretation && (
-                <div className="mt-4 rounded-xl border-l-4 border-blue-500 bg-blue-50/60 p-3 text-[11.5px] leading-5">
-                  <p className="text-[10px] font-black uppercase tracking-wide text-blue-700">Interpretation / Comment</p>
-                  <p className="mt-0.5">{it.interpretation}</p>
+                <div className={isImg(it) ? "mt-5 rounded-xl border-2 border-blue-700 bg-blue-50/70 p-4 text-[13px] font-semibold leading-6 shadow-sm" : "mt-4 rounded-xl border-l-4 border-blue-500 bg-blue-50/60 p-3 text-[11.5px] leading-5"}>
+                  <p className="text-[10px] font-black uppercase tracking-wide text-blue-700">{isImg(it) ? "Impression" : "Interpretation / Comment"}</p>
+                  <p className="mt-0.5 whitespace-pre-wrap">{rich(it.interpretation)}</p>
                 </div>
               )}
 
               <ul className="mt-4 space-y-0.5 text-[9.5px] text-slate-500">
-                <li>H = High, L = Low. Reference ranges are specific to the age and sex of the patient.</li>
+                {!isImg(it) && <li>H = High, L = Low. Reference ranges are specific to the age and sex of the patient.</li>}
                 <li>Results relate only to the sample tested. Clinical correlation recommended.</li>
               </ul>
 
-              <div className="sigrow mt-10 flex items-end justify-between">
+              <div className="sigrow mt-10 grid grid-cols-[1fr_auto_1fr] items-end gap-4">
                 <Signer title="Prepared by" s={sig.technologist} fallback={sig.technologist ? null : it.resultEnteredBy} />
                 <div className="text-center">
                   <QRCodeSVG value={(verifyTokens[it.id] && typeof window !== "undefined" ? window.location.origin + "/verify/" + verifyTokens[it.id] : verifyUrl) || o.orderNo} size={60} />
                   <p className="mt-1 text-[8px] font-bold uppercase tracking-wider text-blue-700">Scan to verify</p>
                   <p className="text-[9px] text-slate-500">{sampleId}</p>
                 </div>
-                <Signer title="Verified by" s={sig.pathologist} fallback={sig.pathologist ? null : it.verifiedBy} big />
+                <Signer title={isImg(it) ? "Reporting doctor" : "Verified by"} s={sig.pathologist} fallback={sig.pathologist ? null : it.verifiedBy} big />
               </div>
 
-              <div className="mt-6 flex items-center gap-3 text-[9px] font-black uppercase tracking-[0.3em] text-slate-400">
+              <div className="endrule mt-6 flex items-center gap-3 text-[9px] font-black uppercase tracking-[0.3em] text-slate-400">
                 <div className="h-px flex-1 bg-slate-200" /> End of report <div className="h-px flex-1 bg-slate-200" />
               </div>
               {showPg && items.length > 0 && <div className="mt-2 text-right text-[10px] font-semibold text-slate-500">Page {idx + 1} of {items.length}</div>}

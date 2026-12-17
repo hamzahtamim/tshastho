@@ -9,10 +9,12 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const search = (searchParams.get("search") || "").trim();
   const departmentId = searchParams.get("departmentId") || undefined;
+  const activeOnly = searchParams.get("active") === "1";
 
   const tests = await prisma.diagnosticTest.findMany({
     where: {
       diagnosticId: c.diagnostic.id,
+      ...(activeOnly ? { isActive: true } : {}),
       ...(departmentId ? { departmentId } : {}),
       ...(search
         ? {

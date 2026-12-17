@@ -66,7 +66,7 @@ export default function CommissionBoard() {
   function csv() {
     if (!d) return;
     const L: any[][] = [["Memo", "Date", "Patient", "Bill", "Discount", "Commission", "Paid", "Due", "Retained", "Patient due", "Parties"]];
-    for (const r of d.rows) L.push([r.orderNo, String(r.date).slice(0, 10), r.patient, r.total, r.discount, r.commission, r.commissionPaid, r.commissionDue, r.retained, r.orderDue, r.parties.map((p: any) => p.role + ":" + p.name + ":" + p.amount).join(" | ")]);
+    for (const r of d.rows) L.push([r.orderNo, new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dhaka"}).format(new Date(r.date)), r.patient, r.total, r.discount, r.commission, r.commissionPaid, r.commissionDue, r.retained, r.orderDue, r.parties.map((p: any) => p.role + ":" + p.name + ":" + p.amount).join(" | ")]);
     const body = L.map((r) => r.map((x) => '"' + String(x).replace(/"/g, '""') + '"').join(",")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([body], { type: "text/csv" }));
@@ -130,7 +130,7 @@ export default function CommissionBoard() {
               <div key={r.orderId} className={CARD + " !p-4 space-y-2"}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-sm font-bold">Memo {r.orderNo} <span className="text-xs font-normal text-slate-400">{String(r.date).slice(0, 10)}</span></div>
+                    <div className="text-sm font-bold">Memo {r.orderNo} <span className="text-xs font-normal text-slate-400">{new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dhaka"}).format(new Date(r.date))}</span></div>
                     <div className="truncate text-xs text-slate-500">{r.patient}</div>
                   </div>
                   <div className="shrink-0 text-right">

@@ -9,7 +9,7 @@ const addDays = (s: string, k: number) => ymd(new Date(at(s) + k * DAY));
 const daysBetween = (a: string, b: string) => Math.round((at(b) - at(a)) / DAY) + 1;
 
 async function period(did: string, R: ReturnType<typeof rangeOf>) {
-  const [pays, exps, outs, orders, batches, rents] = await Promise.all([
+  const [pays, exps, outs, orders, batches, rents, coms] = await Promise.all([
     prisma.diagnosticOrderPayment.findMany({
       where: { createdAt: { gte: R.gte, lte: R.lte }, order: { diagnosticId: did } },
       select: { amount: true, method: true, isRefund: true, createdAt: true, order: { select: { branchId: true } } },
@@ -33,6 +33,10 @@ async function period(did: string, R: ReturnType<typeof rangeOf>) {
     prisma.diagnosticDoctorRentPayment.findMany({
       where: { diagnosticId: did, paidAt: { gte: R.gte, lte: R.lte }, voidedAt: null },
       select: { amount: true, paidAt: true },
+    }),
+    prisma.diagnosticCommission.findMany({
+      where: { diagnosticId: did, order: { createdAt: { gte: R.gte, lte: R.lte } } },
+      select: { amount: true, order: { select: { status: true } } },
     }),
   ]);
   const methods: Record<string, { in: number; refund: number }> = {};
@@ -63,7 +67,8 @@ async function period(did: string, R: ReturnType<typeof rangeOf>) {
   const inventory = r2(batches.reduce((s, b) => s + n(b.qtyIn) * n(b.costPerUnit), 0));
   return {
     collection: r2(collection), refunds: r2(refunds), expense: r2(expense), commission: r2(commission),
-    doctorRent: rentIncome, net: r2(collection - refunds - expense - commission + rentIncome),
+    doctorRent: rentIncome, commissionEarned: r2((coms as any[]).filter((x) => !dead(x.order?.status)).reduce((s, x) => s + n(x.amount), 0)),
+    net: r2(collection - refunds - expense - r2((coms as any[]).filter((x) => !dead(x.order?.status)).reduce((s, x) => s + n(x.amount), 0)) + rentIncome),
     billed: sum((o) => n(o.total)), discount: sum((o) => n(o.discount)), due: sum((o) => n(o.due)),
     orders: live.length, cancelled: orders.length - live.length, inventory,
     methods, branch, cats, dayIn, dayOut,

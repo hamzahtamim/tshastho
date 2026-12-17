@@ -18,6 +18,7 @@ const schema = z.object({
     })
     .optional(),
   testIds: z.array(z.string()).min(1).max(100),
+  prices: z.record(z.string(), z.coerce.number().min(0).max(10000000)).optional(),
   referrerId: z.string().nullable().optional(),
   agentId: z.string().nullable().optional(),
   corporateId: z.string().nullable().optional(),
@@ -87,6 +88,16 @@ export async function POST(req: Request) {
   if (tests.length !== ids.length) {
     return NextResponse.json({ message: "A test is inactive or not found. Refresh the page" }, { status: 400 });
   }
+
+  const priceNotes: string[] = [];
+  for (const t of tests) {
+    const np = d.prices?.[t.id];
+    if (np !== undefined && Number.isFinite(np) && np >= 0 && np !== Number(t.price)) {
+      priceNotes.push(`${t.code} ${Number(t.price)}->${np}`);
+      (t as any).price = np;
+    }
+  }
+  if (priceNotes.length) d.note = (d.note ? d.note + " | " : "") + "Price edited: " + priceNotes.join(", ");
 
   const subtotal = tests.reduce((s, t) => s + Number(t.price), 0);
   if (d.discount > subtotal) return NextResponse.json({ message: "Discount cannot exceed the total" }, { status: 400 });

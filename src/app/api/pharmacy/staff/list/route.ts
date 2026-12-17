@@ -7,8 +7,8 @@ export async function POST(req: Request) {
   if (auth.error) return auth.error;
 
   try {
-    const body = await req.json();
-    const { email } = body;
+    const body = await req.json().catch(() => ({}));
+    const email = body.email || auth.user.email;
 
     if (!email) return NextResponse.json({ message: "Email required" }, { status: 400 });
 
@@ -44,3 +44,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: "Error fetching staff" }, { status: 500 });
   }
 }
+
+export async function GET(req: Request) { return POST(req); }

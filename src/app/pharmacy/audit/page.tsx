@@ -1,4 +1,5 @@
 "use client";
+import PharmacyNav from "@/components/pharmacy/PharmacyNav";
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -81,7 +82,7 @@ export default function AuditPage() {
   const criticalCount = logs.filter(l => l.severity === "CRITICAL").length;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] pb-24 font-sans text-slate-900">
+    <div className="min-h-screen bg-[#F8FAFC] pb-24 font-sans text-slate-900"><PharmacyNav pendingOrders={0} />
       {/* Header */}
       <header className="bg-white/80 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30 px-4 py-3 shadow-sm">
         <div className="max-w-5xl mx-auto flex items-center justify-between">

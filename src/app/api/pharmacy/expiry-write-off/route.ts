@@ -24,7 +24,18 @@ export async function GET(req: Request) {
       orderBy: { createdAt: 'desc' },
     });
 
-    return NextResponse.json({ success: true, requests });
+    const requestedBatchIds = new Set(requests.map((x: any) => x.batchId).filter(Boolean));
+    const expiredBatches = await prisma.batch.findMany({
+      where: { pharmacyId: pharmacy.id, isActive: true, quantity: { gt: 0 }, expiryDate: { lt: new Date() } },
+      include: { medicine: { select: { id: true, name: true } } }, orderBy: { expiryDate: 'asc' }, take: 100,
+    }).catch(() => []);
+    const candidates = (expiredBatches as any[]).filter((b) => !requestedBatchIds.has(b.id)).map((b) => ({
+      batchId: b.id, medicineId: b.medicineId, medicine: b.medicine, batchNumber: b.batchNumber,
+      expiryDate: b.expiryDate, quantity: b.quantity }));
+    const summary = { pending: requests.filter((x: any) => x.status === 'PENDING').length,
+      approved: requests.filter((x: any) => x.status === 'APPROVED').length,
+      completed: requests.filter((x: any) => x.status === 'COMPLETED').length, expiredCandidates: candidates.length };
+    return NextResponse.json({ success: true, requests, candidates, summary });
   } catch (error) {
     console.error("Write-off fetch error:", error);
     return NextResponse.json({ message: "Failed to fetch requests" }, { status: 500 });
@@ -36,8 +47,19 @@ export async function POST(req: Request) {
   if (auth.error) return auth.error;
 
   try {
-    const { id, action } = await req.json();
-
+    const { id, action, batchId, reason } = await req.json();
+    if (action === 'CREATE') {
+      if (!batchId) return NextResponse.json({ message: 'batchId required' }, { status: 400 });
+      const batch = await prisma.batch.findUnique({ where: { id: batchId } });
+      if (!batch) return NextResponse.json({ message: 'Batch not found' }, { status: 404 });
+      const existing = await prisma.expiryWriteOffBatch.findFirst({ where: { batchId, status: { in: ['PENDING', 'APPROVED'] as any } } }).catch(() => null);
+      if (existing) return NextResponse.json({ success: true, request: existing, message: 'Already requested' });
+      const request = await prisma.expiryWriteOffBatch.create({ data: {
+        pharmacyId: batch.pharmacyId, medicineId: batch.medicineId, batchId: batch.id,
+        quantity: batch.quantity, reason: reason || 'Expired batch', status: 'PENDING' as any,
+        requestedById: auth.user.id } as any });
+      return NextResponse.json({ success: true, request }, { status: 201 });
+    }
     if (!id || !action) {
       return NextResponse.json({ message: "Missing parameters" }, { status: 400 });
     }
@@ -77,7 +99,7 @@ export async function POST(req: Request) {
           await tx.batch.update({
             where: { id: writeOff.batchId },
             data: { 
-              quantity: { decrement: writeOff.quantity },
+              quantity: Math.max(0, writeOff.batch.quantity - writeOff.quantity),
               isActive: false // ব্যাচটি ডিজেবল করে দেওয়া
             }
           });
@@ -88,7 +110,7 @@ export async function POST(req: Request) {
         if (!med) throw new Error("Medicine not found");
         
         const prevStock = med.stock;
-        const newStock = prevStock - writeOff.quantity;
+        const newStock = Math.max(0, prevStock - writeOff.quantity);
 
         // ৩. মেডিসিন টেবিলের মোট স্টক আপডেট করা
         await tx.medicine.update({

@@ -63,10 +63,11 @@ async function agg(did: string, from: string, to: string, branchId: string | nul
   }
 
   if (withFinance) {
-    const [pays, exps, outs] = await Promise.all([
+    const [pays, exps, outs, coms] = await Promise.all([
       prisma.diagnosticOrderPayment.findMany({ where: { createdAt: { gte, lte }, order: { diagnosticId: did } }, select: { amount: true, method: true, isRefund: true, createdAt: true } }),
       prisma.diagnosticExpense.findMany({ where: { diagnosticId: did, date: { gte, lte }, voidedAt: null }, select: { amount: true, category: true, date: true } }),
       prisma.diagnosticCommissionPayout.findMany({ where: { diagnosticId: did, paidAt: { gte, lte }, voidedAt: null }, select: { amount: true, paidAt: true } }),
+      prisma.diagnosticCommission.findMany({ where: { diagnosticId: did, order: { createdAt: { gte, lte } } }, select: { amount: true, order: { select: { status: true } } } }),
     ]);
     for (const p of pays as any[]) {
       const a = Math.abs(n(p.amount)), m = String(p.method), i = B.idx(p.createdAt);
@@ -75,7 +76,8 @@ async function agg(did: string, from: string, to: string, branchId: string | nul
       if (p.isRefund) refunds += a; else collection += a;
     }
     for (const e of exps as any[]) { const a = n(e.amount); expense[B.idx(e.date)] += a; expTotal += a; cat.set(e.category, (cat.get(e.category) ?? 0) + a); }
-    for (const o of outs as any[]) { const a = n(o.amount); expense[B.idx(o.paidAt)] += a; commTotal += a; }
+    for (const o of outs as any[]) { commTotal += n(o.amount); }
+    commTotal = r2((coms as any[]).filter((x) => !dead(x.order?.status)).reduce((s, x) => s + n(x.amount), 0));
   }
   const rev = r2(collection - refunds), exp = r2(expTotal + commTotal);
   return {

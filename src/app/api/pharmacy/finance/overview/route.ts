@@ -2,7 +2,7 @@ import { dhakaToday } from '@/lib/tz';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireRole } from '@/lib/auth/guards';
-import { getCurrentBalance } from '@/lib/pharmacy/ledger';
+import { derivedLedgerEntries, summariseEntries, BALANCE_LABEL, round2 } from '@/lib/pharmacy/derived';
 import { errorResponse, ErrorCodes } from '@/lib/errors';
 
 export async function GET() {
@@ -30,7 +30,7 @@ export async function GET() {
   ] = await Promise.all([
     prisma.order.aggregate({
       where: { pharmacyId, createdAt: { gte: today } },
-      _sum: { finalAmount: true }, _count: { _all: true },
+      _sum: { finalAmount: true, netProfit: true, platformFee: true }, _count: { _all: true },
     }),
     prisma.posSale.aggregate({
       where: { pharmacyId, createdAt: { gte: today } },
@@ -38,7 +38,7 @@ export async function GET() {
     }),
     prisma.order.aggregate({
       where: { pharmacyId, createdAt: { gte: monthStart } },
-      _sum: { finalAmount: true }, _count: { _all: true },
+      _sum: { finalAmount: true, netProfit: true, platformFee: true }, _count: { _all: true },
     }),
     prisma.posSale.aggregate({
       where: { pharmacyId, createdAt: { gte: monthStart } },
@@ -56,7 +56,7 @@ export async function GET() {
       where: { pharmacyId, receivedDate: { gte: monthStart } },
       _sum: { totalAmount: true },
     }),
-    getCurrentBalance(pharmacyId),
+    derivedLedgerEntries(pharmacyId),
     prisma.settlementRequest.aggregate({
       where: { pharmacyId, status: { in: ['REQUESTED', 'APPROVED', 'PROCESSING'] } },
       _sum: { netPayable: true }, _count: { _all: true },
@@ -70,7 +70,12 @@ export async function GET() {
 
   const todaySales = Number(todayOrders._sum.finalAmount || 0) + Number(todayPos._sum.totalAmount || 0);
   const monthSales = Number(monthOrders._sum.finalAmount || 0) + Number(monthPos._sum.totalAmount || 0);
-  const monthProfit = Number(monthPos._sum.profit || 0);
+  const monthProfit = Number(monthPos._sum.profit || 0) + Number((monthOrders._sum as any).netProfit || 0);
+  const monthPlatformFee = Number((monthOrders._sum as any).platformFee || 0);
+  const derivedSum = summariseEntries(balance as any[]);
+  const grossAllTime = round2((derivedSum.byType.SALE?.credit || 0) + (derivedSum.byType.POS_SALE?.credit || 0));
+  const commissionAllTime = round2(derivedSum.byType.ADJUSTMENT?.debit || 0);
+  const derivedBalance = (balance as any[]).length ? (balance as any[])[(balance as any[]).length - 1].balance : 0;
 
   return NextResponse.json({
     success: true,
@@ -85,11 +90,11 @@ export async function GET() {
       sales: monthSales,
       orderCount: monthOrders._count._all,
       posCount: monthPos._count._all,
-      posProfit: monthProfit,
+      posProfit: Number(monthPos._sum.profit || 0), orderProfit: Number((monthOrders._sum as any).netProfit || 0), platformFee: monthPlatformFee, profit: monthProfit, net: monthSales - Number(monthExpenses._sum.amount || 0),
       expenses: Number(monthExpenses._sum.amount || 0),
       purchases: Number(monthPurchases._sum.totalAmount || 0),
     },
-    balance,
+    balance: derivedBalance, balanceLabel: BALANCE_LABEL, grossSalesAllTime: grossAllTime, commissionAllTime, ledgerBalance: derivedBalance,
     pendingSettlements: {
       count: pendingSettlements._count._all,
       total: Number(pendingSettlements._sum.netPayable || 0),

@@ -35,6 +35,7 @@ export async function POST(req: Request) {
         patient: { select: { id: true, name: true, phone: true, email: true } },
       },
       orderBy: { createdAt: "desc" },
+      take: 2000,
     });
 
     // Group by customer
@@ -72,6 +73,31 @@ export async function POST(req: Request) {
       if (orderDate < new Date(c.firstOrderAt).getTime()) c.firstOrderAt = order.createdAt;
     }
 
+    // POS walk-in customers belong in the same list.
+    const posSales = await (prisma as any).posSale.findMany({
+      where: { pharmacyId: pharmacy.id, customerId: { not: null } },
+      select: { customerId: true, totalAmount: true, profit: true, dueAmount: true, createdAt: true,
+        customer: { select: { id: true, name: true, phone: true, email: true } } },
+      orderBy: { createdAt: 'desc' }, take: 2000,
+    }).catch(() => []);
+    for (const sale of posSales as any[]) {
+      const pid = `pos-${sale.customerId}`;
+      if (!customerMap[pid]) customerMap[pid] = { id: pid, name: sale.customer?.name || 'POS Customer',
+        phone: sale.customer?.phone || '', email: sale.customer?.email || '', totalOrders: 0, deliveredOrders: 0,
+        totalSpent: 0, totalPaid: 0, totalDue: 0, totalProfit: 0, firstOrderAt: sale.createdAt, lastOrderAt: sale.createdAt };
+      const c = customerMap[pid];
+      c.totalOrders++; c.deliveredOrders++;
+      c.totalSpent += Number(sale.totalAmount || 0);
+      c.totalDue += Number(sale.dueAmount || 0);
+      c.totalPaid += Number(sale.totalAmount || 0) - Number(sale.dueAmount || 0);
+      c.totalProfit += Number(sale.profit || 0);
+      if (new Date(sale.createdAt) > new Date(c.lastOrderAt)) c.lastOrderAt = sale.createdAt;
+      if (new Date(sale.createdAt) < new Date(c.firstOrderAt)) c.firstOrderAt = sale.createdAt;
+    }
+    for (const c of Object.values(customerMap) as any[]) {
+      for (const k of ['totalSpent','totalPaid','totalDue','totalProfit']) c[k] = Math.round(c[k] * 100) / 100;
+    }
+
     // Calculate tag based on totalSpent + deliveredOrders
     const customers = Object.values(customerMap).map((c: any) => {
       let tag = "NEW";
@@ -96,8 +122,8 @@ export async function POST(req: Request) {
       vipCount: customers.filter((c: any) => c.tag === "VIP").length,
       regularCount: customers.filter((c: any) => c.tag === "REGULAR").length,
       newCount: customers.filter((c: any) => c.tag === "NEW").length,
-      totalRevenue: customers.reduce((sum: number, c: any) => sum + c.totalSpent, 0),
-      totalDue: customers.reduce((sum: number, c: any) => sum + c.totalDue, 0),
+      totalRevenue: Math.round(customers.reduce((sum: number, c: any) => sum + c.totalSpent, 0) * 100) / 100,
+      totalDue: Math.round(customers.reduce((sum: number, c: any) => sum + c.totalDue, 0) * 100) / 100,
     };
 
     return NextResponse.json({ customers, summary }, { status: 200 });

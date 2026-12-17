@@ -55,6 +55,18 @@ export default function SnippetArea({ value, onChange, className, placeholder, r
   const male = sx.startsWith("M");
   const female = sx.startsWith("F");
 
+  const wrapSel = () => {
+    const el = ref.current;
+    if (!el) return;
+    const a = el.selectionStart ?? value.length;
+    const z = el.selectionEnd ?? a;
+    const sel = value.slice(a, z);
+    const v = value.slice(0, a) + "**" + sel + "**" + value.slice(z);
+    onChange(v);
+    const pos = sel ? z + 4 : a + 2;
+    setTimeout(() => { try { el.focus(); el.setSelectionRange(pos, pos); } catch {} }, 0);
+  };
+
   const fill = (b: string) =>
     b.replace(/\{\{(\w+)\}\}/g, (_m, k) => (vars && vars[k] != null ? String(vars[k]) : k === "date" ? new Date().toLocaleDateString("en-GB") : ""));
 
@@ -280,6 +292,7 @@ export default function SnippetArea({ value, onChange, className, placeholder, r
         </div>
       )}
       <div className="mt-1 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={wrapSel} title="Bold + underline (red) in report" className="rounded-full border border-red-500 px-3 py-0.5 text-xs font-black text-red-700 underline">B/U</button>
         <button type="button" onClick={() => setPanel((p) => !p)} className="rounded-full border border-teal-500 px-3 py-0.5 text-xs text-teal-700">⚡ Snippets</button>
         <button type="button" onClick={autoImpression} className="rounded-full border border-blue-500 px-3 py-0.5 text-xs text-blue-700">✨ Auto impression</button>
         <button type="button" onClick={() => setTools((v) => !v)} className="rounded-full border border-violet-500 px-3 py-0.5 text-xs text-violet-700">🧮 Calculators</button>

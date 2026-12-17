@@ -15,52 +15,24 @@ async function getPharmacyId(user: any) {
 export async function GET() {
   const auth = await requireRole(['PHARMACY_OWNER', 'PHARMACY_STAFF', 'SUPER_ADMIN']);
   if (auth.error) return auth.error;
-  const user = auth.user!;
-  const pharmacyId = await getPharmacyId(user);
+  const pharmacyId = await getPharmacyId(auth.user!);
   if (!pharmacyId) return errorResponse(ErrorCodes.RESOURCE_NOT_FOUND, 'Pharmacy not found', 404);
 
-  // Auto-generate alerts for low stock
-  const lowStock = await prisma.medicine.findMany({
-    where: {
-      pharmacyId,
-      isActive: true,
-      stock: { lte: 10 },
-    },
-    take: 200,
-  });
-
-  for (const m of lowStock) {
-    const existing = await prisma.stockAlert.findFirst({
-      where: { pharmacyId, medicineId: m.id, status: 'PENDING' },
-    });
-    if (!existing) {
-      await prisma.stockAlert.create({
-        data: {
-          pharmacyId,
-          medicineId: m.id,
-          currentStock: m.stock,
-          reorderLevel: 10,
-          suggestedQty: 50,
-          status: 'PENDING',
-          notifiedAt: new Date(),
-        },
-      }).catch(() => {});
-    } else {
-      await prisma.stockAlert.update({
-        where: { id: existing.id },
-        data: { currentStock: m.stock },
-      }).catch(() => {});
-    }
-  }
-
-  const alerts = await prisma.stockAlert.findMany({
-    where: { pharmacyId, status: { in: ['PENDING', 'ORDERED'] } },
-    orderBy: { createdAt: 'desc' },
-    take: 100,
-    include: { medicine: { select: { id: true, name: true, brand: true } } },
-  });
-
-  return NextResponse.json({ success: true, alerts });
+  // Same definition as Medicines/Inventory/Dashboard: low = 0 < stock <= alert level.
+  // Zero-stock catalogue rows are out-of-stock, not "low stock" (was 100 vs 0).
+  const rows = await prisma.$queryRawUnsafe<any[]>(
+    `SELECT id, name, brand, stock, COALESCE("lowStockAlert",10) AS alert FROM "Medicine"
+     WHERE "pharmacyId" = $1 AND "isActive" = true AND stock > 0 AND stock <= COALESCE("lowStockAlert",10)
+     ORDER BY stock ASC LIMIT 100`, pharmacyId).catch(() => []);
+  const [outOfStock, lowCount] = await Promise.all([
+    prisma.medicine.count({ where: { pharmacyId, isActive: true, stock: 0 } }).catch(() => 0),
+    prisma.$queryRawUnsafe<any[]>(`SELECT COUNT(*)::int AS c FROM "Medicine" WHERE "pharmacyId"=$1 AND "isActive"=true AND stock>0 AND stock<=COALESCE("lowStockAlert",10)`, pharmacyId).then((x) => x[0]?.c || 0).catch(() => rows.length),
+  ]);
+  const alerts = rows.map((m: any) => ({ id: `low-${m.id}`, medicineId: m.id, currentStock: m.stock,
+    reorderLevel: Number(m.alert || 10), suggestedQty: Math.max(50, Number(m.alert || 10) * 5),
+    status: 'PENDING', medicine: { id: m.id, name: m.name, brand: m.brand } }));
+  return NextResponse.json({ success: true, alerts, summary: { lowStock: lowCount, outOfStock,
+    definition: 'Low stock = stock above 0 and at/below alert level; zero stock counted separately as out of stock' } });
 }
 
 const updateSchema = z.object({

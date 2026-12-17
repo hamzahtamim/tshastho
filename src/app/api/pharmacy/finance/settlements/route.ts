@@ -2,7 +2,7 @@ import { dhakaDateKey } from '@/lib/tz';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireRole } from '@/lib/auth/guards';
-import { getLedgerSummary } from '@/lib/pharmacy/ledger';
+import { derivedLedgerEntries, summariseEntries, round2 } from '@/lib/pharmacy/derived';
 import { errorResponse, ErrorCodes } from '@/lib/errors';
 import { z } from 'zod';
 
@@ -33,13 +33,19 @@ export async function GET() {
   const pharmacyId = await getPharmacyId(user);
   if (!pharmacyId) return errorResponse(ErrorCodes.RESOURCE_NOT_FOUND, 'Pharmacy not found', 404);
 
-  const settlements = await prisma.settlementRequest.findMany({
-    where: { pharmacyId },
-    orderBy: { createdAt: 'desc' },
-    take: 50,
-  });
-
-  return NextResponse.json({ success: true, settlements });
+  const [settlements, derived] = await Promise.all([
+    prisma.settlementRequest.findMany({ where: { pharmacyId }, orderBy: { createdAt: 'desc' }, take: 50 }),
+    derivedLedgerEntries(pharmacyId),
+  ]);
+  const sum = summariseEntries(derived);
+  const gross = round2((sum.byType.SALE?.credit || 0) + (sum.byType.POS_SALE?.credit || 0));
+  const commission = round2(sum.byType.ADJUSTMENT?.debit || 0);
+  const already = round2(settlements.filter((x: any) => ['REQUESTED','APPROVED','PROCESSING','COMPLETED','PAID'].includes(x.status))
+    .reduce((a: number, x: any) => a + Number(x.netPayable || 0), 0));
+  const available = { grossSales: gross, commissionAmount: commission, alreadyRequested: already,
+    availableForSettlement: Math.max(0, round2(gross - commission - already)),
+    label: 'Available for settlement (collected sales − platform commission − already requested/paid)' };
+  return NextResponse.json({ success: true, settlements, available });
 }
 
 export async function POST(req: Request) {
@@ -61,19 +67,18 @@ export async function POST(req: Request) {
       return errorResponse(ErrorCodes.VALIDATION_ERROR, 'Invalid period range', 400);
     }
 
-    // Get ledger summary for period
-    const summary = await getLedgerSummary(pharmacyId, periodStart, periodEnd);
+    // Derive from orders/POS: sales were never posted to the ledger table.
+    const summary = summariseEntries(await derivedLedgerEntries(pharmacyId, periodStart, periodEnd));
+    const grossSales = round2((summary.byType.SALE?.credit || 0) + (summary.byType.POS_SALE?.credit || 0));
+    // Actual platform fee charged on orders; fall back to setting / 5%.
+    let commissionAmount = round2(summary.byType.ADJUSTMENT?.debit || 0);
+    if (!commissionAmount && grossSales > 0) {
+      const setting = await prisma.systemSetting.findUnique({ where: { key: 'platform_commission_percent' } }).catch(() => null);
+      const rate = setting ? parseFloat(setting.value) : 5;
+      commissionAmount = round2((grossSales * rate) / 100);
+    }
 
-    const grossSales = summary.byType.SALE?.credit + summary.byType.POS_SALE?.credit || 0;
-    const totalExpenses = summary.byType.EXPENSE?.debit || 0;
-    const totalPurchases = summary.byType.PURCHASE?.debit || 0;
-
-    // Commission: configurable (default 0% for now, use platform setting)
-    const commissionSetting = await prisma.systemSetting.findUnique({ where: { key: 'platform_commission_percent' } });
-    const commissionRate = commissionSetting ? parseFloat(commissionSetting.value) : 0;
-    const commissionAmount = (grossSales * commissionRate) / 100;
-
-    const netPayable = grossSales - commissionAmount;
+    const netPayable = round2(grossSales - commissionAmount);
 
     // Count for sequence
     const count = await prisma.settlementRequest.count({ where: { pharmacyId } });

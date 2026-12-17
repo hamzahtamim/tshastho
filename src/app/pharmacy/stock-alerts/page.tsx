@@ -1,14 +1,15 @@
 "use client";
+import PharmacyNav from "@/components/pharmacy/PharmacyNav";
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { AlertTriangle, Package, ShoppingCart, CheckCircle, XCircle } from "lucide-react";
+import { AlertTriangle, ShoppingCart, CheckCircle, XCircle } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 
 export default function StockAlertsPage() {
   const { t: tr } = useLanguage();
   const { user } = useAuth();
-  const [alerts, setAlerts] = useState<any[]>([]);
+  const [alerts, setAlerts] = useState<any[]>([]); const [summary,setSummary]=useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState<string | null>(null);
 
@@ -16,7 +17,7 @@ export default function StockAlertsPage() {
     setLoading(true);
     const res = await fetch("/api/pharmacy/stock-alerts", { credentials: "include" });
     const data = await res.json();
-    setAlerts(data.alerts || []);
+    setAlerts(data.alerts || []); setSummary(data.summary||null);
     setLoading(false);
   };
 
@@ -61,15 +62,16 @@ export default function StockAlertsPage() {
   };
 
   return (
-    <div className="p-4 max-w-4xl mx-auto pb-24">
+    <div className="p-4 max-w-4xl mx-auto pb-24"><PharmacyNav pendingOrders={0} />
       <div className="flex items-center gap-2 mb-4">
         <AlertTriangle className="text-amber-600" size={22} />
-        <h1 className="text-xl font-bold text-slate-800">{tr("px.b452abc0", "Low Stock Alerts")}</h1>
+        <h1 className="text-xl font-bold text-slate-800">{tr("px.b452abc0", "Low Stock Alerts")}</h1>{summary&&<p className="text-sm text-slate-500">Low stock: {summary.lowStock} · Out of stock (0 stock, counted separately): {summary.outOfStock}</p>}
       </div>
 
       <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-4">
         <p className="text-sm text-amber-800">
-          <strong>{alerts.length}</strong>{" "}{tr("px.3a7d9767", "item")}{alerts.length !== 1 ? "s" : ""}{" "}{tr("px.859720f0", "need restocking.")}
+          <strong>{alerts.length}</strong> low-stock item{alerts.length !== 1 ? "s" : ""} need restocking
+          {summary?.outOfStock ? <> — plus <strong>{summary.outOfStock}</strong> medicine{summary.outOfStock !== 1 ? "s are" : " is"} completely out of stock (counted separately below).</> : "."}
         </p>
       </div>
 
@@ -77,8 +79,17 @@ export default function StockAlertsPage() {
         <div className="text-center text-slate-500 p-8">{tr("px.b04ba49f", "Loading...")}</div>
       ) : alerts.length === 0 ? (
         <div className="bg-white p-8 text-center rounded-2xl">
-          <CheckCircle className="mx-auto text-green-300 mb-2" size={40} />
-          <p className="text-slate-500 text-sm">{tr("px.65d24ccf", "All stock levels are healthy.")}</p>
+          {summary?.outOfStock ? (
+            <>
+              <XCircle className="mx-auto text-red-300 mb-2" size={40} />
+              <p className="text-slate-600 text-sm">No low-stock items, but <strong>{summary.outOfStock}</strong> medicine{summary.outOfStock !== 1 ? "s are" : " is"} out of stock — stock is not fully healthy.</p>
+            </>
+          ) : (
+            <>
+              <CheckCircle className="mx-auto text-green-300 mb-2" size={40} />
+              <p className="text-slate-500 text-sm">{tr("px.65d24ccf", "All stock levels are healthy.")}</p>
+            </>
+          )}
         </div>
       ) : (
         <div className="space-y-2">

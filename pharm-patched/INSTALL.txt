@@ -1,0 +1,9 @@
+unzip -o Tshastho_Pharmacy_Patched_Pages.zip -d pharm-patched
+cp -r pharm-patched/src/app/api/pharmacy/medicines pharm-patched/src/app/api/pharmacy/dues pharm-patched/src/app/api/pharmacy/stats pharm-patched/src/app/api/pharmacy/analytics src/app/api/pharmacy/
+cp -r pharm-patched/src/app/api/pharmacy/finance/overview src/app/api/pharmacy/finance/
+cp -r pharm-patched/src/app/api/pharmacy/staff/list src/app/api/pharmacy/staff/
+cp pharm-patched/src/lib/pharmacy/analytics.ts src/lib/pharmacy/analytics.ts
+cp pharm-patched/src/app/pharmacy/customers/page.tsx src/app/pharmacy/customers/page.tsx
+cp pharm-patched/src/app/pharmacy/analytics/page.tsx src/app/pharmacy/analytics/page.tsx
+cp pharm-patched/src/components/pharmacy/PharmacyNav.tsx src/components/pharmacy/PharmacyNav.tsx
+npm run dev

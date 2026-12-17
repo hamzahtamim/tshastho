@@ -1,4 +1,5 @@
 "use client";
+import PharmacyNav from "@/components/pharmacy/PharmacyNav";
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -96,7 +97,7 @@ export default function PayrollPage() {
 // PART2
 
   return (
-    <div className="p-4 max-w-5xl mx-auto pb-24">
+    <div className="p-4 max-w-5xl mx-auto pb-24"><PharmacyNav pendingOrders={0} />
       <div className="flex justify-between items-center mb-4">
         <div className="flex items-center gap-2">
           <Wallet className="text-blue-600" size={22} />

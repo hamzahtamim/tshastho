@@ -1,10 +1,10 @@
 "use client";
-/* eslint-disable @typescript-eslint/no-namespace */
 // Tee — Tshastho AI healthcare companion widget (Phase 1)
 // Install: copy public/tee/* to your public/tee/, this file to src/components/,
 // then add <TeeWidget /> in src/app/layout.tsx (install-tee.py does it for you).
 import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
+import { usePathname, useRouter } from "next/navigation";
 import TeeAlive, { TeeMode } from "./TeeAlive";
 
 declare global {
@@ -26,7 +26,7 @@ const LINKS = {
   bloodDonate: "/blood-bank/donate",
 };
 
-type Msg = { who: "bot" | "user"; text: string };
+type Msg = { who: "bot" | "user"; text: string; route?: string };
 
 const ACTIONS: [string, string | null, string][] = [
   ["👨‍⚕️ Doctor booking", LINKS.doctor, "Doctor booking-এর পেজে নিয়ে যাচ্ছি। কোন specialist দরকার বললে খুঁজতে সাহায্য করব।"],
@@ -47,7 +47,7 @@ const POSE = {
 const ACTION_MODES: TeeMode[] = ["talk", "helping", "thinking", "love", "emergency", "thinking"];
 const EMERGENCY = ["buk betha", "বুকে ব্যথা", "shashkoshto", "শ্বাসকষ্ট", "stroke", "স্ট্রোক", "rokto porche", "রক্ত পড়ছে", "oggan", "অজ্ঞান", "chest pain", "breathing"];
 
-export default function TeeWidget() {
+function TeeWidgetInner() {
   const [open, setOpen] = useState(false);
   const [show3d, setShow3d] = useState(false);
   const [mode, setMode] = useState<TeeMode>("wave");
@@ -64,19 +64,34 @@ export default function TeeWidget() {
   const [walking, setWalking] = useState(false);
   const [facing, setFacing] = useState(1);
   const greeted = useRef(false);
-  const [farLeft, setFarLeft] = useState(false);
-  const btnRef = useRef<HTMLButtonElement>(null);
+  const router = useRouter();
+  const [listening, setListening] = useState(false);
+  const go = (r: string) => { setOpen(false); router.push(r); };
   const boxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     boxRef.current?.scrollTo({ top: boxRef.current.scrollHeight, behavior: "smooth" });
   }, [msgs, open]);
 
-  const add = (t: string, who: Msg["who"] = "bot") => setMsgs((m) => [...m, { who, text: t }]);
+  const speak = (t: string) => {
+    try {
+      if (!("speechSynthesis" in window)) return;
+      const clean = t.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, "").replace(/tshastho\.com\S*/g, "");
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = "bn-BD"; u.rate = 1.05;
+      const v = speechSynthesis.getVoices().find((x) => x.lang.startsWith("bn"));
+      if (v) u.voice = v;
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch { /* voice optional */ }
+  };
+  const add = (t: string, who: Msg["who"] = "bot", route?: string) => {
+    setMsgs((m) => [...m, { who, text: t, route }]);
+    if (who === "bot") speak(t);
+  };
 
   // Tee jibonto: pose bodlay, kotha bole, page er niche diye hete beray
   useEffect(() => {
-    if (open) { setRoam(14); setBubble(""); setWalking(false); setFarLeft(false); return; }
+    if (open) { setRoam(14); setBubble(""); return; }
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const acts: [TeeMode, string][] = [
       ["wave", "আসসালামু আলাইকুম! আমি Tee 💙"],
@@ -92,27 +107,24 @@ export default function TeeWidget() {
       ["pointing", "এখানে click করুন 👆"],
     ];
     let i = 0;
-    let stopId: ReturnType<typeof setTimeout> | undefined;
     const actId = setInterval(() => {
       i = (i + 1) % acts.length;
       setMode(acts[i][0]);
       setBubble(acts[i][1]);
     }, 6500);
     const walkId = setInterval(() => {
-      const w = btnRef.current?.offsetWidth ?? 190;
-      const max = Math.max(14, Math.min(360, window.innerWidth - w - 14));
+      const max = Math.max(14, Math.min(360, window.innerWidth - 190));
       setRoam((prev) => {
         const next = 14 + Math.random() * (max - 14);
         setFacing(next > prev ? -1 : 1);
-        setFarLeft(next > (window.innerWidth - w) / 2);
         return next;
       });
       setWalking(true);
       setMode("walk");
       setBubble("");
-      stopId = setTimeout(() => { setWalking(false); setMode("wave"); setBubble("আমি Tee 💙"); }, 3600);
+      setTimeout(() => { setWalking(false); setMode("wave"); setBubble("আমি Tee 💙"); }, 3600);
     }, 21000);
-    return () => { clearInterval(actId); clearInterval(walkId); clearTimeout(stopId); };
+    return () => { clearInterval(actId); clearInterval(walkId); };
   }, [open]);
 
   // Account khulle / login hole Tee nije theke thank you bole
@@ -140,6 +152,7 @@ export default function TeeWidget() {
     const onWelcome = () => welcome("ধন্যবাদ! 🎉 আপনার account তৈরি হয়ে গেছে। আমি Tee, প্রতিটা page-এ আপনার পাশে আছি!");
     window.addEventListener("tee:welcome", onWelcome);
     return () => window.removeEventListener("tee:welcome", onWelcome);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const poseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flashMode = (m: TeeMode, ms = 3200) => {
@@ -157,7 +170,7 @@ export default function TeeWidget() {
     }
   };
 
-  const reply = (raw: string) => {
+  const localReply = (raw: string) => {
     const low = raw.toLowerCase();
     setMode("thinking");
     setTimeout(() => {
@@ -198,6 +211,28 @@ export default function TeeWidget() {
     }, 800);
   };
 
+
+  // Phase 2: real Bangla AI via /api/tee-chat, safe local fallback
+  const reply = async (raw: string) => {
+    setMode("thinking");
+    try {
+      const res = await fetch("/api/tee-chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: raw }),
+      });
+      const data = await res.json();
+      if (data?.reply) {
+        flashMode((data.mode as TeeMode) || "talk", 4600);
+        add(data.reply, "bot", data.route || undefined);
+        return;
+      }
+      localReply(raw);
+    } catch {
+      localReply(raw);
+    }
+  };
+
   const send = (e: React.FormEvent) => {
     e.preventDefault();
     const t = text.trim();
@@ -207,14 +242,40 @@ export default function TeeWidget() {
     reply(t);
   };
 
+  // "Hey Tee" wake word: mic on korle Tee shunte thake, naam shunlei jege othe
+  // tee-voice: mic chapun -> bolun -> thamle nijei pathay. "Hey Tee" bolar dorkar nei.
+  const wakeRef = useRef<any>(null);
   const mic = () => {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) return add("এই browser-এ voice input নেই — লিখে পাঠান, আমি আছি 💙");
+    if (wakeRef.current) { try { wakeRef.current.stop(); } catch { /* ignore */ } return; }
+    try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
     const r = new SR();
-    r.lang = "bn-BD";
-    r.onresult = (e: any) => setText(e.results[0][0].transcript);
-    r.start();
+    r.lang = "bn-BD"; r.continuous = false; r.interimResults = true; r.maxAlternatives = 1;
+    let heard = "";
+    r.onresult = (e: any) => {
+      let t = "";
+      for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+      heard = t; setText(t);
+    };
+    r.onerror = (e: any) => {
+      if (e?.error === "not-allowed" || e?.error === "service-not-allowed")
+        add("mic-এর অনুমতি দিন: browser-এর address bar-এর পাশে mic চালু করুন 🎤");
+    };
+    r.onend = () => {
+      wakeRef.current = null; setListening(false);
+      const t = heard.trim();
+      if (t) { setText(""); add(t, "user"); reply(t); }
+    };
+    wakeRef.current = r;
+    try { r.start(); setListening(true); } catch { wakeRef.current = null; setListening(false); }
   };
+
+  // Page chharle / Tee lukale mic ar voice bondho
+  useEffect(() => () => {
+    try { wakeRef.current?.stop(); wakeRef.current = null; } catch { /* ignore */ }
+    try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
+  }, []);
 
   return (
     <>
@@ -227,12 +288,12 @@ export default function TeeWidget() {
         .tee-btn:hover img{animation:tee-wiggle .5s ease-in-out}
         .tee-btn{position:fixed;right:2px;bottom:0;width:208px;height:264px;border:0;border-radius:0;
           background:transparent;cursor:pointer;padding:0;overflow:visible;z-index:9999;
-          transition:right 3.6s ease-in-out;animation:tee-sway 3.2s ease-in-out infinite;transform-origin:50% 92%}
+          transition:right 3.6s cubic-bezier(.45,.05,.35,1);animation:tee-sway 3.2s ease-in-out infinite;transform-origin:50% 92%}
         .tee-btn img{width:100%;height:100%;object-fit:contain;object-position:bottom center;display:block;
           filter:drop-shadow(0 14px 14px rgba(0,60,100,.30))}
         .tee-btn.tee-walking{animation:tee-walkbob .7s ease-in-out infinite}
         @keyframes tee-sway{0%,100%{transform:rotate(-1.6deg) translateY(0)}50%{transform:rotate(1.6deg) translateY(-5px)}}
-        @keyframes tee-walkbob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-3px) rotate(1deg)}}
+        @keyframes tee-walkbob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-4px) rotate(1deg)}}
         .tee-bubble{position:absolute;right:164px;bottom:206px;width:max-content;max-width:190px;background:#fff;color:#0b3b5e;
           font-size:13px;font-weight:650;line-height:1.35;padding:9px 12px;border-radius:16px 16px 4px 16px;
           box-shadow:0 10px 28px rgba(0,60,100,.22);animation:tee-pop .45s ease both;pointer-events:none;text-align:left}
@@ -255,32 +316,14 @@ export default function TeeWidget() {
         .tee-input{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #e5eee9}
         .tee-input input{flex:1;border:1px solid #cbd5e1;border-radius:999px;padding:10px 13px;min-width:0}
         .tee-input button{border:0;border-radius:50%;width:42px;height:42px;background:#16a34a;color:#fff;cursor:pointer;flex:0 0 42px}
+        .tee-go{display:block;margin-top:8px;border:0;border-radius:999px;background:#16a34a;color:#fff;padding:8px 16px;font-weight:600;font-size:13px;cursor:pointer}
         .tee-note{font-size:11px;color:#64748b;padding:0 14px 10px}
         .tee-3d{position:fixed;inset:0;background:rgba(6,30,50,.55);z-index:10000;display:grid;place-items:center;padding:18px}
         .tee-3d-card{background:#fff;border-radius:24px;width:min(560px,100%);overflow:hidden}
         .tee-3d-card model-viewer{width:100%;height:min(520px,62vh);background:linear-gradient(#fff,#f4fbff)}
-        /* tee-premium */
-        .tee-bubble{right:0;left:auto;bottom:calc(100% + 4px);max-width:200px}
-        .tee-btn.tee-far .tee-bubble{right:auto;left:0;border-radius:16px 16px 16px 4px}
-        .tee-btn{width:160px;height:204px;bottom:8px}
-        .tee-panel{bottom:224px;height:min(560px,calc(100dvh - 240px))}
-        @media(max-width:767px){
-          .tee-btn{width:92px;height:118px;bottom:calc(68px + env(safe-area-inset-bottom))}
-          .tee-bubble{max-width:170px;font-size:12px;padding:7px 10px}
-          .tee-btn.tee-open{width:60px;height:76px}
-          .tee-panel{right:8px;left:8px;width:auto;bottom:calc(148px + env(safe-area-inset-bottom));height:min(560px,calc(100dvh - 160px - env(safe-area-inset-bottom)))}
-          .tee-head{padding:6px 12px}
-          .tee-head img{width:40px;height:48px}
-          .tee-msgs{min-height:80px}
-          .tee-actions{gap:6px;padding:8px 10px}
-          .tee-actions button{padding:5px 9px;font-size:12px}
-          .tee-input{padding:8px 10px}
-          .tee-input input{font-size:16px}
-          .tee-input input::placeholder{font-size:12px}
-        }
       `}</style>
 
-      <button ref={btnRef} className={`tee-btn${open ? " tee-open" : ""}${farLeft ? " tee-far" : ""}${jumping ? " tee-jumping" : ""}${walking ? " tee-walking" : ""}`} style={{ right: roam }} onClick={toggle} aria-label="Tee খুলুন">
+      <button className={`tee-btn${jumping ? " tee-jumping" : ""}${walking ? " tee-walking" : ""}`} style={{ right: roam }} onClick={toggle} aria-label="Tee খুলুন">
         {!open && bubble && <span className="tee-bubble" key={bubble}>{bubble}</span>}
         <span style={{ position: "absolute", left: "16%", right: "16%", bottom: 6, height: 18,
           borderRadius: "50%", background: "radial-gradient(ellipse, rgba(0,50,90,.35), transparent 70%)" }} />
@@ -305,7 +348,12 @@ export default function TeeWidget() {
           </div>
           <div className="tee-msgs" ref={boxRef}>
             {msgs.map((m, i) => (
-              <div key={i} className={`tee-msg tee-${m.who}`}>{m.text}</div>
+              <div key={i} className={`tee-msg tee-${m.who}`}>
+                {m.text}
+                {m.route && (
+                  <button type="button" className="tee-go" onClick={() => go(m.route!)}>খুলুন →</button>
+                )}
+              </div>
             ))}
           </div>
           <div className="tee-actions">
@@ -325,8 +373,8 @@ export default function TeeWidget() {
             ))}
           </div>
           <form className="tee-input" onSubmit={send}>
-            <button type="button" onClick={mic} title="Voice">🎤</button>
-            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="বাংলা / Banglish / English-এ লিখুন…" />
+            <button type="button" onClick={mic} title="Voice" style={listening ? { background: "#dc2626" } : undefined}>{listening ? "⏹" : "🎤"}</button>
+            <input value={text} onChange={(e) => setText(e.target.value)} placeholder={listening ? "শুনছি… বলুন 🎤" : "বাংলা / Banglish / English-এ লিখুন…"} />
             <button type="submit" title="Send">➤</button>
           </form>
           <div className="tee-note">Tee diagnosis বা prescription দেয় না — চূড়ান্ত সিদ্ধান্ত ডাক্তারের। জরুরি অবস্থায় 999-এ কল করুন।</div>
@@ -363,4 +411,13 @@ export default function TeeWidget() {
       )}
     </>
   );
+}
+
+// Tee shudhu patient + public page e. Doctor/owner/staff/admin panel e dekha jabe na.
+const HIDE_TEE = /^\/(doctor|diagnostic|hospital|staff|admin)(\/|$)/;
+
+export default function TeeWidget() {
+  const path = usePathname() || "";
+  if (HIDE_TEE.test(path)) return null;
+  return <TeeWidgetInner />;
 }

@@ -1,4 +1,5 @@
 "use client";
+import PharmacyNav from "@/components/pharmacy/PharmacyNav";
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -27,7 +28,7 @@ export default function FinancePage() {
   if (!data) return <div className="p-6 text-center text-slate-500">{tr("px.d802d232", "No data")}</div>;
 
   return (
-    <div className="p-4 max-w-5xl mx-auto pb-24">
+    <div className="p-4 max-w-5xl mx-auto pb-24"><PharmacyNav pendingOrders={0} />
       <div className="flex items-center gap-2 mb-4">
         <Wallet className="text-blue-600" size={24} />
         <h1 className="text-xl font-bold text-slate-800">{tr("px.1b48d3f0", "Finance")}</h1>
@@ -37,9 +38,9 @@ export default function FinancePage() {
       <div className="bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl p-5 text-white mb-4 shadow-lg">
         <div className="flex items-center gap-2 mb-1">
           <PiggyBank size={16} />
-          <span className="text-xs text-blue-100">{tr("px.61a6163e", "Current Balance")}</span>
+          <span className="text-xs text-blue-100">{data.balanceLabel || "Net collected balance"}</span>
         </div>
-        <div className="text-3xl font-bold mb-3">৳ {Number(data.balance || 0).toFixed(2)}</div>
+        <div className="text-3xl font-bold mb-3">৳ {Number(data.balance || 0).toFixed(2)}</div><p className="text-xs text-blue-100">Gross collected ৳{Number(data.grossSalesAllTime || 0).toFixed(2)} − platform commission ৳{Number(data.commissionAllTime || 0).toFixed(2)}</p>
         {data.pendingSettlements?.count > 0 && (
           <div className="bg-white/10 rounded-xl p-2 text-xs flex justify-between items-center">
             <span>{tr("px.cf4f34c2", "Pending Settlements (")}{data.pendingSettlements.count})</span>
@@ -75,8 +76,8 @@ export default function FinancePage() {
           <div className="text-base font-bold text-slate-800">৳ {Number(data.month?.sales || 0).toFixed(0)}</div>
         </div>
         <div className="bg-green-50 p-3 rounded-2xl border border-green-100">
-          <div className="text-xs text-green-700 mb-1">{tr("px.377e4e3d", "POS Profit")}</div>
-          <div className="text-base font-bold text-green-700">৳ {Number(data.month?.posProfit || 0).toFixed(0)}</div>
+          <div className="text-xs text-green-700 mb-1">Net Profit (after Platform commission 5%)</div>
+          <div className="text-base font-bold text-green-700">৳ {Number(data.month?.profit ?? data.month?.posProfit ?? 0).toFixed(0)}</div>
         </div>
         <div className="bg-white p-3 rounded-2xl border border-slate-100">
           <div className="text-xs text-slate-500 mb-1">{tr("px.8d437dbf", "Expenses")}</div>

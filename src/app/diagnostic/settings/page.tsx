@@ -15,6 +15,10 @@ export default function Branding() {
   const [hk, setHk] = useState(0);
   const [pol, setPol] = useState("");
   useEffect(() => { if (c) setPol(c.memoPolicy || ""); }, [c]);
+  const [roomTxt, setRoomTxt] = useState("");
+  useEffect(() => {
+    if (c) setRoomTxt(Object.entries(c.memoPrefs?.rooms || {}).map(([k, v]) => k + "=" + v).join("\n"));
+  }, [c]);
 
   const load = useCallback(async () => {
     const r = await fetch("/api/diagnostic/branding", { credentials: "include" });
@@ -40,6 +44,23 @@ export default function Branding() {
       const d = await r.json();
       if (r.ok && d.url) await saveLogo(d.url); else setMsg(d.error || "Upload failed");
     } catch { setMsg("Upload failed"); }
+    setBusy(false);
+  };
+
+  const saveRooms = async () => {
+    setBusy(true); setMsg("");
+    try {
+      const rooms: Record<string, string> = {};
+      roomTxt.split("\n").forEach((l) => {
+        const [k, ...v] = l.split("=");
+        const key = k.trim(); const val = v.join("=").trim();
+        if (key && val) rooms[key] = val;
+      });
+      const r = await fetch("/api/diagnostic/branding", { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ memoRooms: rooms }) });
+      const d = await r.json();
+      setMsg(r.ok ? "Room numbers saved" : (d.message || "Failed"));
+      if (r.ok) { load(); }
+    } catch { setMsg("Failed"); }
     setBusy(false);
   };
 
@@ -92,6 +113,13 @@ export default function Branding() {
           )}
         </div>
         <p className="mt-2 text-[11px] text-slate-500">Choturbhuj (square) PNG, shada ba transparent background-e bhalo dekhay. Max 5MB.</p>
+      </div>
+
+      <div className={CARD + " space-y-3"}>
+        <h2 className="text-base font-black text-slate-800">Memo room numbers</h2>
+        <p className="text-xs text-slate-500">Each line: TESTCODE=Room, e.g. CBC=201. Memo te test-er pashe [Rm 201] print hobe.</p>
+        <textarea value={roomTxt} onChange={(e) => setRoomTxt(e.target.value)} rows={5} placeholder={"CBC=201\nUSG-WA=Room 3"} className="w-full rounded-xl border border-slate-200 p-3 font-mono text-sm" />
+        <button onClick={saveRooms} disabled={busy} className={ui.btn}>Save room numbers</button>
       </div>
 
       <div className={CARD + " space-y-3"}>

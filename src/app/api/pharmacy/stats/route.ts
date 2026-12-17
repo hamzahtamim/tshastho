@@ -98,7 +98,7 @@ export async function GET(req: Request) {
       const netProfit = num(n(pos[`${k}_profit`]) + n(ord[`${k}_profit`]));
       return {
         revenue,
-        cost: num(revenue - netProfit),
+        cost: num(revenue - netProfit - n(ord[`${k}_fee`])), platformFeeLabel: 'Platform commission (5%)', grossProfit: num(netProfit + n(ord[`${k}_fee`])),
         platformFee: num(n(ord[`${k}_fee`])),
         netProfit,
         orderCount: n(pos[`${k}_cnt`]) + n(ord[`${k}_cnt`]),
@@ -119,6 +119,12 @@ export async function GET(req: Request) {
       lowStock: n(med.low),
     });
 
+    const [pendingRx, pendingRxRequests] = await Promise.all([
+      prisma.prescription.count({ where: { status: 'PENDING' as any } }).catch(() => 0),
+      (prisma as any).rxPharmacyRequest.count({ where: { pharmacyId, status: 'PENDING', prescriptionId: null } }).catch(() => 0),
+    ]);
+    data.pendingRx = pendingRx + pendingRxRequests;
+    data.pendingTotal = data.pendingOrders + data.pendingRx;
     cache.set(key, { at: Date.now(), data });
     return NextResponse.json(data);
   } catch (error) {

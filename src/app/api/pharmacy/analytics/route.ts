@@ -36,13 +36,14 @@ export async function GET(req: Request) {
     getTopSelling({ pharmacyId, from, to, limit: 10 }),
     getDeadStock({ pharmacyId, days: 90, limit: 20 }),
     getCategoryPerformance({ pharmacyId, from, to }),
-    getDailyTrend({ pharmacyId, days: 30 }),
+    getDailyTrend({ pharmacyId, days: Math.max(1, Math.min(365, Math.ceil((to.getTime() - from.getTime()) / 86400000) + 1)) }),
     getCustomerSegmentation(pharmacyId),
     getProfitMargins({ pharmacyId, from, to, limit: 10 }),
   ]);
 
+  const itemsSold = topSelling.reduce((s: number, x: any) => s + Number(x.quantity || 0), 0);
   return NextResponse.json({
-    success: true,
+    success: true, itemsSold,
     topSelling,
     deadStock,
     categories,

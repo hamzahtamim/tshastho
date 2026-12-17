@@ -52,7 +52,20 @@ export async function GET(req: Request) {
     take: 200,
   });
 
-  return NextResponse.json({ success: true, batches });
+  const now = new Date(); const soon = new Date(now.getTime() + 90 * 86400000);
+  const [total, expiringCount, expiredCount, noBatch] = await Promise.all([
+    prisma.batch.count({ where: { pharmacyId, isActive: true } }).catch(() => batches.length),
+    prisma.batch.count({ where: { pharmacyId, isActive: true, quantity: { gt: 0 }, expiryDate: { gte: now, lte: soon } } }).catch(() => 0),
+    prisma.batch.count({ where: { pharmacyId, isActive: true, quantity: { gt: 0 }, expiryDate: { lt: now } } }).catch(() => 0),
+    prisma.medicine.aggregate({ where: { pharmacyId, isActive: true, stock: { gt: 0 }, batches: { none: { isActive: true, quantity: { gt: 0 } } } } as any,
+      _count: { _all: true }, _sum: { stock: true } }).catch(() => null),
+  ]);
+  let rows:any[]=batches as any[];
+  if(!rows.length){ const stocked=await prisma.medicine.findMany({where:{pharmacyId,isActive:true,stock:{gt:0}},select:{id:true,name:true,brand:true,stock:true,purchasePrice:true,sellingPrice:true},take:100}).catch(()=>[]);
+    rows=(stocked as any[]).map((m:any)=>({id:`derived-batch-${m.id}`,batchNumber:'NO-BATCH-RECORDED',quantity:m.stock,expiryDate:null,mfgDate:null,supplier:null,purchasePrice:m.purchasePrice,sellingPrice:m.sellingPrice,medicine:m,derived:true,note:'Stock exists but no batch/expiry recorded'})); }
+  return NextResponse.json({ success: true, batches: rows, summary: { total: Math.max(total, rows.length), expiringSoon: expiringCount, expired: expiredCount, noExpiryRecorded: rows.filter((r:any)=>!r.expiryDate).length,
+    stockWithoutBatch: { medicines: (noBatch as any)?._count?._all || 0, quantity: (noBatch as any)?._sum?.stock || 0,
+      note: 'Stock with no batch/expiry recorded — add a batch to track expiry' } } });
 }
 
 export async function POST(req: Request) {

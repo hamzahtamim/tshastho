@@ -35,82 +35,69 @@ const CLIP: Record<TeeMode, string> = {
   medicine: "/tee/tee-medicine.webm",
 };
 const FALLBACK: Record<TeeMode, string> = {
-  idle: "/tee/tee-idle.png", wave: "/tee/tee-wave.png", talk: "/tee/tee-talking.png",
-  walk: "/tee/tee-wave.png", jump: "/tee/tee-jumping.png", love: "/tee/tee-love.png",
-  thankyou: "/tee/tee-thankyou.png", thinking: "/tee/tee-thinking.png",
-  sleepy: "/tee/tee-sleepy.png", emergency: "/tee/tee-emergency.png",
-  pointing: "/tee/tee-pointing.png", helping: "/tee/tee-helping.png", spin: "/tee/tee-wave.png", dance: "/tee/tee-jumping.png", doctor: "/tee/tee-listening.png",
-  blood: "/tee/tee-love.png", ambulance: "/tee/tee-emergency.png", stretch: "/tee/tee-jumping.png",
-  sit: "/tee/tee-sleepy.png", report: "/tee/tee-report.png", medicine: "/tee/tee-medicine.png",
+  idle: "/tee/tee-idle-fast.webp", wave: "/tee/tee-wave-fast.webp", talk: "/tee/tee-talking-fast.webp",
+  walk: "/tee/tee-wave-fast.webp", jump: "/tee/tee-jumping-fast.webp", love: "/tee/tee-love-fast.webp",
+  thankyou: "/tee/tee-thankyou-fast.webp", thinking: "/tee/tee-thinking-fast.webp",
+  sleepy: "/tee/tee-sleepy-fast.webp", emergency: "/tee/tee-emergency-fast.webp",
+  pointing: "/tee/tee-pointing-fast.webp", helping: "/tee/tee-helping-fast.webp", spin: "/tee/tee-wave-fast.webp", dance: "/tee/tee-jumping-fast.webp", doctor: "/tee/tee-listening-fast.webp",
+  blood: "/tee/tee-love-fast.webp", ambulance: "/tee/tee-emergency-fast.webp", stretch: "/tee/tee-jumping-fast.webp",
+  sit: "/tee/tee-sleepy-fast.webp", report: "/tee/tee-report-fast.webp", medicine: "/tee/tee-medicine-fast.webp",
 };
 
+// tee-fade: duita layer. Notun animation puro decode hole tobei purono-r upor crossfade hoy.
+// Purono bhalluker still (*-fast.webp) ar kokhono dekhano hoy na.
+const ALT: Partial<Record<TeeMode, TeeMode>> = {
+  wave: "talk", walk: "idle", thankyou: "love", thinking: "pointing", sleepy: "sit",
+  helping: "report", spin: "dance", doctor: "talk", ambulance: "emergency",
+  blood: "love", medicine: "report",
+};
+const animOf = (m: TeeMode) => CLIP[m].replace(".webm", ".webp");
+
 export default function TeeAlive({ mode, facing = 1 }: { mode: TeeMode; facing?: number }) {
-  // tee-smooth: duita video; notun clip toiri hole tobei bodlay
-  const refs = [useRef<HTMLVideoElement>(null), useRef<HTMLVideoElement>(null)];
-  const [clips, setClips] = useState<string[]>([CLIP[mode], ""]);
+  const [layers, setLayers] = useState<[string, string]>(["", ""]);
   const [front, setFront] = useState(0);
-  const [useVideo, setUseVideo] = useState(true);
-  const [mounted, setMounted] = useState(false);
-  const wanted = useRef(CLIP[mode]);
-  wanted.current = CLIP[mode];
+  const frontRef = useRef(0);
+  const cur = useRef("");
 
   useEffect(() => {
-    setMounted(true);
-    const v = document.createElement("video");
-    if (v.canPlayType('video/webm; codecs="vp9"') === "") setUseVideo(false);
-  }, []);
+    let dead = false;
+    const alt = ALT[mode];
+    const tries = [animOf(mode), ...(alt ? [animOf(alt)] : []), animOf("idle")];
+    const attempt = (i: number) => {
+      if (dead || i >= tries.length) return;
+      const src = tries[i];
+      if (src === cur.current) return;
+      const im = new Image();
+      im.onload = () => {
+        if (dead) return;
+        const b = 1 - frontRef.current;
+        frontRef.current = b;
+        cur.current = src;
+        setLayers((l) => (b === 0 ? [src, l[1]] : [l[0], src]));
+        setFront(b);
+      };
+      im.onerror = () => attempt(i + 1);
+      im.src = src;
+    };
+    attempt(0);
+    return () => { dead = true; };
+  }, [mode]);
 
-  const show = (i: number) => {
-    const v = refs[i].current;
-    if (!v || v.getAttribute("src") !== wanted.current) return;
-    v.currentTime = 0;
-    const done = () => { if (v.getAttribute("src") === wanted.current) setFront(i); };
-    v.play().then(done, done);
-  };
-
-  useEffect(() => {
-    const next = CLIP[mode];
-    if (clips[front] === next) return;
-    const back = 1 - front;
-    if (clips[back] !== next) setClips((c) => c.map((x, i) => (i === back ? next : x)));
-    else if ((refs[back].current?.readyState ?? 0) >= 3) show(back);
-  }, [mode, front]);
-
-  useEffect(() => {
-    refs[front].current?.play().catch(() => {});
-    const t = setTimeout(() => refs[1 - front].current?.pause(), 250);
-    return () => clearTimeout(t);
-  }, [front, mounted]);
-
-  const look: React.CSSProperties = {
-    width: "100%", height: "100%", objectFit: "contain", objectPosition: "bottom center",
-    filter: "drop-shadow(0 14px 14px rgba(0,60,100,.30))",
-    transform: `scaleX(${facing})`,
-  };
-
-  if (!mounted) return <div style={{ width: "100%", height: "100%" }} />;
-  if (!useVideo) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={FALLBACK[mode]} alt="Tee" style={look} />;
-  }
   return (
-    <span style={{ position: "relative", display: "block", width: "100%", height: "100%", zIndex: 0 }}>
-      {clips.map((clip, i) => (
-        <video
-          key={i}
-          ref={refs[i]}
-          src={clip || undefined}
-          muted loop playsInline preload="auto"
-          onCanPlay={() => { if (i !== front) show(i); }}
-          onError={() => { if (clip) setUseVideo(false); }}
-          style={{
-            ...look, position: "absolute", inset: 0, pointerEvents: "none",
-            zIndex: i === front ? 2 : 1,
-            opacity: i === front ? 1 : 0,
-            transition: i === front ? "opacity .2s linear" : "opacity 0s linear .2s",
-          }}
-        />
+    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+      {[0, 1].map((i) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={i} src={layers[i] || undefined} alt={i === front ? "Tee" : ""} aria-hidden={i !== front}
+          decoding="async" draggable={false} style={{
+          position: "absolute", inset: 0, width: "100%", height: "100%",
+          objectFit: "contain", objectPosition: "bottom center",
+          filter: "drop-shadow(0 14px 14px rgba(0,60,100,.30))",
+          transform: `scaleX(${facing})`,
+          transition: "opacity .3s ease, transform .35s ease",
+          opacity: i === front && layers[i] ? 1 : 0,
+          pointerEvents: "none", userSelect: "none",
+        }} />
       ))}
-    </span>
+    </div>
   );
 }

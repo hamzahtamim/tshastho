@@ -55,7 +55,7 @@ function PharmacyOrdersPageInner() {
     if (!user) return;
     setLoading(true);
     try {
-      const url = `/api/pharmacy/orders?status=${filter}&branchId=${activeBranch?.id || 'ALL'}`;
+      const url = `/api/pharmacy/orders?status=${filter}&branchId=${!activeBranch || activeBranch.isGlobal ? 'ALL' : activeBranch.id}`;
       const res = await fetch(url, { credentials: "include" });
       const data = await res.json();
       if (data.orders) setOrders(data.orders);

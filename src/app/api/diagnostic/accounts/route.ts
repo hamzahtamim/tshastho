@@ -103,7 +103,7 @@ export async function GET(req: Request) {
     range: { from: R.from, to: R.to },
     kpi: {
       collection: r2(collection), refunds: r2(refunds), expenseTotal, commissionPaid,
-      net: r2(collection + rentIncome - refunds - expenseTotal - commissionPaid),
+      net: r2(collection + rentIncome - refunds - expenseTotal - commissionEarned), commissionPayable: r2(Math.max(0, commissionEarned - commissionPaid)), cashNet: r2(collection + rentIncome - refunds - expenseTotal - commissionPaid),
       doctorRent: rentIncome,
       billed, discount, rangeDue, orders: live.length, cancelled: orders.length - live.length, commissionEarned,
     },

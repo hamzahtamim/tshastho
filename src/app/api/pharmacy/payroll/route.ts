@@ -36,7 +36,18 @@ export async function GET(req: Request) {
     },
   });
 
-  return NextResponse.json({ success: true, payrolls });
+  let rows:any[]=payrolls as any[];
+  if(!rows.length){ const staff=await prisma.user.findMany({where:{parentPharmacyId:pharmacyId} as any,select:{id:true,name:true,email:true,phone:true,staffRole:true,basicSalary:true} as any}).catch(()=>[]);
+    const dhakaNow=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Dhaka'}));
+    const m=month||`${dhakaNow.getFullYear()}-${String(dhakaNow.getMonth()+1).padStart(2,'0')}`;
+    const [yy,mm]=m.split('-').map(Number);
+    const workingDays=new Date(yy,mm,0).getDate();
+    const isCurrent=yy===dhakaNow.getFullYear()&&mm===dhakaNow.getMonth()+1;
+    const isPast=yy<dhakaNow.getFullYear()||(yy===dhakaNow.getFullYear()&&mm<dhakaNow.getMonth()+1);
+    const presentDays=isCurrent?dhakaNow.getDate():isPast?workingDays:0;
+    rows=(staff as any[]).map((st:any)=>{ const basic=Number(st.basicSalary||0); const dailyRate=workingDays?basic/workingDays:0; const earned=Math.round(dailyRate*presentDays*100)/100;
+      return {id:`derived-payroll-${st.id}-${m}`,pharmacyId,staffId:st.id,month:m,basicSalary:basic,presentDays,workingDays,dailyRate:Math.round(dailyRate*100)/100,earnedBasic:earned,netPayable:earned,status:'DRAFT',derived:true,attendanceNote:isCurrent?'Month-to-date (no attendance records yet)':'Derived — no attendance records',staff:st}; }); }
+  return NextResponse.json({ success: true, payrolls: rows, derived: rows.some((r:any)=>r.derived) });
 }
 
 const schema = z.object({

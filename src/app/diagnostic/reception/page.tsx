@@ -146,6 +146,7 @@ export default function Reception() {
   const [corporateId, setCorporateId] = useState("");
   const [corps, setCorps] = useState<any[]>([]);
   useEffect(() => {
+    router.prefetch("/diagnostic/orders");
     fetch("/api/diagnostic/corporate", { credentials: "include" }).then((r) => r.json()).then((j) => j.success && setCorps(j.rows)).catch(() => {});
   }, []);
   const [discount, setDiscount] = useState("");
@@ -154,11 +155,12 @@ export default function Reception() {
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const [prices, setPrices] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState("");
 
   useEffect(() => {
     if (!user) return;
-    fetch("/api/diagnostic/tests", { credentials: "include" }).then((r) => r.json())
+    fetch("/api/diagnostic/tests?active=1", { credentials: "include" }).then((r) => r.json())
       .then((d) => d.success && setTests(d.tests.filter((t: Test) => t.isActive)));
     fetch("/api/diagnostic/referrers?nt=DOCTOR", { credentials: "include" }).then((r) => r.json())
       .then((d) => d.success && setRefs(d.referrers));
@@ -169,20 +171,24 @@ export default function Reception() {
     const t = setTimeout(() => {
       fetch(`/api/diagnostic/patients?q=${encodeURIComponent(pq.trim())}`, { credentials: "include" })
         .then((r) => r.json()).then((d) => d.success && setFound(d.patients));
-    }, 300);
+    }, 150);
     return () => clearTimeout(t);
   }, [pq, user, patient]);
 
   const results = useMemo(() => {
     const q = tq.trim().toLowerCase();
-    if (!q) return [];
     const inCart = new Set(cart.map((c) => c.id));
+    if (!q) return tests.filter((t) => !inCart.has(t.id)).slice(0, 12);
     return tests.filter((t) => !inCart.has(t.id) && (t.name.toLowerCase().includes(q) || t.code.toLowerCase().includes(q))).slice(0, 12);
   }, [tq, tests, cart]);
 
   const agents = refs.filter((r) => r.type !== "DOCTOR");
 
-  const subtotal = cart.reduce((s, t) => s + Number(t.price), 0);
+  const effPrice = (t: any) => {
+    const v = prices[t.id];
+    return v !== undefined && v !== "" && Number(v) >= 0 ? Number(v) : Number(t.price);
+  };
+  const subtotal = cart.reduce((s, t) => s + effPrice(t), 0);
   const disc = Math.min(Number(discount || 0), subtotal);
   const total = subtotal - disc;
   const paidN = Number(paid || 0);
@@ -217,6 +223,9 @@ export default function Reception() {
       reference: reference || undefined,
       note: note || undefined,
     };
+    const edited: Record<string, number> = {};
+    cart.forEach((t) => { const p = effPrice(t); if (p !== Number(t.price)) edited[t.id] = p; });
+    if (Object.keys(edited).length) body.prices = edited;
     if (patient) body.patientId = patient.id;
     else body.patient = {
       name: np.name, phone: np.phone || undefined, age: np.age ? Number(np.age) : undefined,
@@ -336,7 +345,7 @@ export default function Reception() {
                 ))}
               </div>
             )}
-            {tests.length === 0 && <p className="mt-2 text-xs text-red-500">No active tests. Add prices in the Test Catalog and activate them first.</p>}
+            {tests.length === 0 && <p className="mt-2 text-xs text-slate-500">Tests loading… search above, or add prices in the Test Catalog and activate them.</p>}
             <div className="mt-2 space-y-2">
               {results.map((t) => (
                 <button key={t.id} onClick={() => { setCart([...cart, t]); setTq(""); }}
@@ -351,7 +360,7 @@ export default function Reception() {
                 {cart.map((t, i) => (
                   <div key={t.id} className="flex items-center justify-between p-3">
                     <div className="flex items-center gap-3"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-xs font-black text-slate-500 shadow-sm">{i + 1}</span><div><p className="text-sm font-semibold text-slate-900">{t.name}</p><p className="text-xs text-slate-500">{t.code}</p></div></div>
-                    <div className="flex items-center gap-3"><span className="text-sm font-black text-slate-900">{money(t.price)}</span>
+                    <div className="flex items-center gap-3"><span className="text-sm font-black text-slate-500">৳</span><input type="number" min="0" inputMode="decimal" value={prices[t.id] ?? String(Number(t.price))} onChange={(e) => setPrices((p) => ({ ...p, [t.id]: e.target.value }))} className={"w-24 rounded-lg border bg-white px-2 py-1 text-right text-sm font-black " + (effPrice(t) !== Number(t.price) ? "border-amber-400 text-amber-700" : "border-slate-200 text-slate-900")} />
                       <button onClick={() => setCart(cart.filter((c) => c.id !== t.id))} className="rounded-full p-1.5 text-red-500 hover:bg-red-50"><X size={16} /></button></div>
                   </div>
                 ))}

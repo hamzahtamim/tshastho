@@ -40,5 +40,21 @@ export async function GET(req: Request) {
     },
   });
 
-  return NextResponse.json({ success: true, requests });
+  // Unify with Rx Verify: pending prescriptions with no request row still
+  // belong in this queue (same 3 pending everywhere, not 0 here / 3 there).
+  let merged: any[] = requests as any[];
+  if (!status || status === 'PENDING') {
+    const linked = new Set(merged.map((x: any) => x.prescriptionId).filter(Boolean));
+    const pending = await prisma.prescription.findMany({
+      where: { status: 'PENDING' as any }, orderBy: { createdAt: 'desc' }, take: 100,
+      include: { items: true, patient: { select: { id: true, name: true, email: true, phone: true } } },
+    }).catch(() => []);
+    const extra = (pending as any[]).filter((rx) => !linked.has(rx.id)).map((rx) => ({
+      id: `rx-${rx.id}`, prescriptionId: rx.id, requestNumber: `RX-${String(rx.id).slice(-6).toUpperCase()}`,
+      status: 'PENDING', createdAt: rx.createdAt, patient: rx.patient, prescription: rx,
+      localPrescription: null, order: null, source: 'PRESCRIPTION', verifyHref: '/pharmacy/prescriptions',
+    }));
+    merged = [...extra, ...merged].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
+  return NextResponse.json({ success: true, requests: merged, pendingCount: merged.filter((x) => x.status === 'PENDING').length });
 }

@@ -64,12 +64,12 @@ function techSigName(t: any, prev: any, fallback: string) {
 }
 
 async function pickSigner(tx: any, diagnosticId: string, role: string, id?: string | null) {
-  const rf: any = role === "VERIFIER" ? { role: { not: "TECHNOLOGIST" } } : { role };
+  const rf: any = role === "VERIFIER" ? { role: { notIn: ["TECHNOLOGIST", "OPERATOR"] } } : role === "TECHNOLOGIST" ? { role: { in: ["TECHNOLOGIST", "OPERATOR"] } } : { role };
   const s = id
     ? await tx.diagnosticSigner.findFirst({ where: { id, diagnosticId, ...rf, isActive: true } })
     : await tx.diagnosticSigner.findFirst({ where: { diagnosticId, ...rf, isActive: true }, orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }] });
   if (!s) return null;
-  return { id: s.id, name: s.name, degree: s.degree, designation: s.designation, regNo: s.regNo, signatureUrl: s.signatureUrl };
+  return { id: s.id, name: s.name, degree: s.degree, designation: s.designation, regNo: s.regNo, signatureUrl: s.signatureUrl, role: s.role };
 }
 
 const ERR: Record<string, string> = {

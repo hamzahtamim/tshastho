@@ -92,6 +92,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       name: d.centerName, address: d.address, city: d.city, phone: d.phone, logo: d.logo, memoPolicy: ((d as any).metadata as any)?.memoPolicy ?? null,
       tagline: (d as any).tagline ?? null, email: (d as any).email ?? null, website: (d as any).website ?? null,
       dghsRegNo: (d as any).dghsRegNo ?? null, helpline: (d as any).helpline ?? null, footerAddress: (d as any).footerAddress ?? null,
+      reportPrefs: (d as any).metadata?.reportPrefs ?? null,
+      memoPrefs: (d as any).metadata?.memoPrefs ?? null,
     },
   });
 }

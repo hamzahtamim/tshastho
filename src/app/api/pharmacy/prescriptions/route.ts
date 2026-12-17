@@ -27,5 +27,7 @@ export async function GET(req: Request) {
     },
   });
 
-  return NextResponse.json({ success: true, prescriptions });
+  const pendingCount = status === 'PENDING' ? prescriptions.length
+    : await prisma.prescription.count({ where: { status: 'PENDING' as any } }).catch(() => 0);
+  return NextResponse.json({ success: true, prescriptions, pendingCount });
 }

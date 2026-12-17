@@ -1,0 +1,82 @@
+Files collected: 394
+
+src/hooks/useScrollReveal.ts:17: { threshold: 0.08, rootMargin: "0px 0px -40px 0px" }
+src/i18n/doctor-extra.ts:18: "Default commission": ["Default commission", "ডিফল্ট কমিশন"],
+src/i18n/doctor-extra.ts:35: "Visits & Commission": ["Visits & Commission", "ভিজিট ও কমিশন"],
+src/i18n/doctor-extra.ts:38: "Commission": ["Commission", "কমিশন"],
+src/i18n/doctor-extra.ts:40: "Ekhono dewa baki commission:": ["Commission still unpaid:", "এখনও দেওয়া বাকি কমিশন:"],
+src/i18n/doctor-extra.ts:57: "Commission:": ["Commission:", "কমিশন:"],
+src/i18n/doctor-extra.ts:64: "Ei commission dewa hoyeche bole mark korben?": ["Mark this commission as paid?", "এই কমিশন পরিশোধিত হিসেবে চিহ্নিত করবেন?"],
+src/i18n/doctor-extra.ts:159: // ---- Reception ----
+src/i18n/doctor-extra.ts:160: "Reception": ["Reception", "রিসেপশন"],
+src/i18n/doctor-extra.ts:204: "Reception / assistant": ["Reception / assistant", "রিসেপশন / সহকারী"],
+src/i18n/doctor-extra.ts:207: "Enable agent commission": ["Enable agent commission", "এজেন্ট কমিশন চালু করুন"],
+src/components/LoadingState.tsx:1: // Loading fix: never show ৳0 / "No dues" / "No active tests" while loading.
+src/components/DiagnosticLoading.tsx:10: <div style={{ height: 26, width: "65%", borderRadius: 6, background: "#cbd5e1", marginTop: 10 }} />
+src/components/EmergencyStrip.tsx:9: padding: "10px 14px", margin: "12px auto", maxWidth: 1100,
+src/components/EmergencyStrip.tsx:11: <p style={{ margin: 0, color: "#991b1b", fontWeight: 600 }}>
+src/components/TeeWidget.tsx:311: .tee-msg{max-width:85%;padding:10px 12px;border-radius:14px;margin:8px 0;line-height:1.45;white-space:pre-wrap;font-size:14px}
+src/components/TeeWidget.tsx:313: .tee-user{background:#dbeafe;margin-left:auto;border-bottom-right-radius:4px}
+src/components/TeeWidget.tsx:319: .tee-go{display:block;margin-top:8px;border:0;border-radius:999px;background:#16a34a;color:#fff;padding:8px 16px;font-weight:600;font-size:13px;cursor:pointer}
+src/components/TeeWidget.tsx:344: style={{ marginLeft: "auto", border: "1px solid rgba(255,255,255,.7)", background: "transparent", color: "#fff", borderRadius: 999, padding: "6px 12px", cursor:
+src/components/TeeWidget.tsx:403: style={{ marginTop: 10, border: 0, borderRadius: 999, padding: "9px 20px", background: "#0875ce", color: "#fff", cursor: "pointer" }}
+src/components/doctor/DoctorNav.tsx:35: { name: "Reception", href: "/doctor/reception", icon: UserPlus },
+src/components/doctor/DoctorNav.tsx:55: { name: "Visits & Commission", href: "/doctor/visits", icon: DollarSign },
+src/components/doctor/DoctorNav.tsx:94: staffLinks.push({ name: "Reception", href: "/doctor/reception", icon: UserPlus });
+src/components/doctor/RxTestSendCard.tsx:20: "<style>body{font-family:sans-serif;padding:24px;max-width:480px;margin:auto}h2{margin:0 0 4px}" +
+src/components/doctor/RxTestSendCard.tsx:21: "li{margin:6px 0;font-size:16px}.m{color:#475569;font-size:13px}</style></head><body>" +
+src/components/pharmacy/CommissionBadge.tsx:8: export default function CommissionBadge({ status, size = 'md' }: Props) {
+src/components/pharmacy/StaffCommissionList.tsx:4: import CommissionBadge from './CommissionBadge';
+src/components/pharmacy/StaffCommissionList.tsx:6: interface Commission {
+src/components/pharmacy/StaffCommissionList.tsx:11: commissionRate: number | string;
+src/components/pharmacy/StaffCommissionList.tsx:12: commissionAmount: number | string;
+src/components/pharmacy/StaffCommissionList.tsx:29: export default function StaffCommissionList({ pharmacyId, staffId, canPayout }: Props) {
+src/components/pharmacy/StaffCommissionList.tsx:30: const [items, setItems] = useState<Commission[]>([]);
+src/components/pharmacy/StaffCommissionList.tsx:42: const res = await fetch(`/api/pharmacy/staff/commissions?${params.toString()}`);
+src/components/pharmacy/StaffCommissionList.tsx:61: const res = await fetch('/api/pharmacy/staff/commissions/payout', {
+src/components/pharmacy/StaffCommissionList.tsx:125: <p className="text-sm text-gray-500">No commission entries.</p>
+src/components/pharmacy/StaffCommissionList.tsx:154: {Number(c.commissionRate).toFixed(1)}%
+src/components/pharmacy/StaffCommissionList.tsx:157: {money(c.commissionAmount)}
+src/components/pharmacy/StaffCommissionList.tsx:160: <CommissionBadge status={c.status} size="sm" />
+src/components/pharmacy/DashboardCharts.tsx:109: <AreaChart data={data.dailySales || []} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
+src/components/pharmacy/DashboardCharts.tsx:141: <BarChart data={data.topMedicines} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
+src/components/brand/TshasthoLogo.tsx:108: marginTop: size * 0.08,
+src/components/diagnostic/DiagnosticNav.tsx:15: { href: "/diagnostic/reception", icon: ClipboardPlus, label: "Reception" },
+src/components/diagnostic/DiagnosticNav.tsx:19: { href: "/diagnostic/commission", icon: Wallet, label: "Commission" },
+src/components/diagnostic/DiagnosticNav.tsx:20: { href: "/diagnostic/commission/orders", icon: Wallet, label: "Order Commission" },
+src/components/diagnostic/DiagnosticNav.tsx:21: { href: "/diagnostic/commission/pay", icon: Wallet, label: "Order Pay" },
+src/components/diagnostic/DiagnosticNav.tsx:80: "/diagnostic/reception": ["orders.create"],
+src/components/diagnostic/DiagnosticNav.tsx:84: "/diagnostic/commission": "owner",
+src/components/diagnostic/DiagnosticNav.tsx:85: "/diagnostic/commission/orders": "owner",
+src/components/diagnostic/DiagnosticNav.tsx:86: "/diagnostic/commission/pay": "owner",
+src/components/diagnostic/ImagingTools.tsx:70: ["Margin", [["Smooth", 0], ["Ill-defined", 0], ["Lobulated/irregular", 2], ["Extra-thyroidal extension", 3]]],
+src/components/diagnostic/CancelOrderButton.tsx:33: The order will be cancelled and the commission removed.{paid > 0 ? ` Paid ৳${paid.toLocaleString("en-US")} will be refunded to the patient.` : ""}
+src/components/diagnostic/FinanceCard.tsx:22: <div className="flex items-center justify-between text-xs opacity-90"><span>Ei mash-er net profit</span><span>Finance Center →</span></div>
+src/components/diagnostic/FinanceCard.tsx:26: <span>Expense {money(k.expense + k.commission)}</span>
+src/components/diagnostic/dashboard/nav.ts:16: { href: "/diagnostic/reception", icon: ClipboardPlus, label: "Reception" },
+src/components/diagnostic/dashboard/nav.ts:22: { href: "/diagnostic/commission", icon: Wallet, label: "Commission" },
+src/components/diagnostic/dashboard/nav.ts:23: { href: "/diagnostic/commission/orders", icon: ListOrdered, label: "Order Commission" },
+src/components/diagnostic/dashboard/nav.ts:24: { href: "/diagnostic/commission/pay", icon: HandCoins, label: "Order Pay" },
+src/components/diagnostic/dashboard/nav.ts:72: "/diagnostic/reception": ["orders.create"],
+src/components/diagnostic/dashboard/nav.ts:76: "/diagnostic/commission": "owner",
+src/components/diagnostic/dashboard/nav.ts:77: "/diagnostic/commission/orders": "owner",
+src/components/diagnostic/dashboard/nav.ts:78: "/diagnostic/commission/pay": "owner",
+src/components/diagnostic/dashboard/Shell.tsx:161: const hideTabs = pathname.startsWith("/diagnostic/reception");
+src/lib/hospital-emergency.ts:3: export const ER_ROLES: HospitalRole[] = ['OWNER', 'ADMIN', 'BRANCH_MANAGER', 'DOCTOR', 'NURSE', 'RECEPTIONIST'];
+src/lib/hospital-emergency.ts:4: export const AMB_ROLES: HospitalRole[] = ['OWNER', 'ADMIN', 'BRANCH_MANAGER', 'NURSE', 'RECEPTIONIST'];
+src/lib/hospital-emergency.ts:5: export const INS_ROLES: HospitalRole[] = ['OWNER', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'RECEPTIONIST'];
+src/lib/hospital-roles.ts:8: RECEPTIONIST: 'Receptionist',
+src/lib/diagnostic-accounting.ts:2: // Core rule: billed = paid + due. Profit must deduct commission PAYABLE,
+src/lib/diagnostic-accounting.ts:3: // not only commission paid, otherwise profit/margin are overstated.
+src/lib/diagnostic-accounting.ts:10: commissionEarned: number;
+src/lib/diagnostic-accounting.ts:11: commissionPaid: number;
+src/lib/diagnostic-accounting.ts:15: export const commissionPayableOf = (o: OrderMoney) =>
+src/lib/diagnostic-accounting.ts:16: Math.max(0, o.commissionEarned - o.commissionPaid);
+src/lib/diagnostic-accounting.ts:23: const commissionEarned = orders.reduce((s, o) => s + o.commissionEarned, 0);
+src/lib/diagnostic-accounting.ts:24: const commissionPaid = orders.reduce((s, o) => s + o.commissionPaid, 0);
+src/lib/diagnostic-accounting.ts:25: const commissionPayable = commissionEarned - commissionPaid;
+src/lib/diagnostic-accounting.ts:26: // True profit: deduct commission payable, not only paid.
+src/lib/diagnostic-accounting.ts:27: const trueProfit = collected - refunds - expenses - commissionPayable;
+src/lib/diagnostic-accounting.ts:28: const retainedAccrual = billed - commissionEarned - expenses;
+src/lib/hospital-otp-email.ts:32: <body style="margin:0;padding:0;background-color:#f4f7f6;font-family:Arial,Helvetica,sans-serif;">
+src/lib/hospital-billing.ts:3: export const BILLING_ROLES: HospitalRole[] = ['OWNER', 'ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'RECEPTIONIST'];

@@ -30,13 +30,14 @@ export default function NarcoticRegisterPage() {
 
   const load = async () => {
     setLoading(true);
+    try {
     const [eRes, mRes] = await Promise.all([
       fetch("/api/pharmacy/narcotic-register", { credentials: "include" }).then(r => r.json()),
       fetch("/api/pharmacy/medicines", { credentials: "include" }).then(r => r.json()),
     ]);
     setEntries(eRes.entries || []);
     setMedicines(mRes.medicines || []);
-    setLoading(false);
+    } catch { /* show empty state, never hang */ } finally { setLoading(false); }
   };
 
   useEffect(() => { if (user) load(); }, [user]);

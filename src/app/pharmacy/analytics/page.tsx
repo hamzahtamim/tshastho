@@ -1,8 +1,9 @@
 "use client";
+import PharmacyNav from "@/components/pharmacy/PharmacyNav";
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { BarChart3, TrendingUp, TrendingDown, Users, Package, AlertTriangle } from "lucide-react";
+import { BarChart3, TrendingUp, Users, Package, AlertTriangle } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 
 export default function AnalyticsPage() {
@@ -22,7 +23,7 @@ export default function AnalyticsPage() {
     setLoading(false);
   };
 
-  useEffect(() => { if (user) load(); }, [user, days]);
+  useEffect(() => { load(); }, [days]);
 
   if (loading) return <div className="p-6 text-center text-slate-500">{tr("px.b04ba49f", "Loading...")}</div>;
   if (!data) return <div className="p-6 text-center text-slate-500">{tr("px.d802d232", "No data")}</div>;
@@ -35,13 +36,13 @@ export default function AnalyticsPage() {
     { k: "overview", l: "Overview", i: BarChart3 },
     { k: "top", l: "Top Selling", i: TrendingUp },
     { k: "dead", l: "Dead Stock", i: AlertTriangle },
-    { k: "categories", l: "Categories", i: Package },
+    { k: "categories", l: "Category / Generic", i: Package },
     { k: "margins", l: "Margins", i: TrendingUp },
     { k: "customers", l: "Customers", i: Users },
   ];
 
   return (
-    <div className="p-4 max-w-5xl mx-auto pb-24">
+    <div className="p-4 max-w-5xl mx-auto pb-24"><PharmacyNav pendingOrders={0} />
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <BarChart3 className="text-blue-600" size={22} />
@@ -60,15 +61,15 @@ export default function AnalyticsPage() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
         <div className="bg-green-50 border border-green-100 p-3 rounded-2xl">
           <div className="text-xs text-green-700 mb-1">{tr("px.6f9d99c8", "Total Sales")}</div>
-          <div className="text-lg font-bold text-green-700">৳{totalSales.toFixed(0)}</div>
+          <div className="text-lg font-bold text-green-700">৳{totalSales.toFixed(2)}</div>
         </div>
         <div className="bg-blue-50 border border-blue-100 p-3 rounded-2xl">
           <div className="text-xs text-blue-700 mb-1">{tr("px.8544a477", "Profit")}</div>
-          <div className="text-lg font-bold text-blue-700">৳{totalProfit.toFixed(0)}</div>
+          <div className="text-lg font-bold text-blue-700">৳{totalProfit.toFixed(2)}</div>
         </div>
         <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl">
           <div className="text-xs text-slate-500 mb-1">{tr("px.44d25b5d", "Items")}</div>
-          <div className="text-lg font-bold text-slate-700">{data.topSelling.length}</div>
+          <div className="text-lg font-bold text-slate-700">{data.itemsSold ?? data.topSelling.reduce((s: number, x: any) => s + Number(x.quantity || 0), 0)}</div>
         </div>
         <div className="bg-red-50 border border-red-100 p-3 rounded-2xl">
           <div className="text-xs text-red-700 mb-1">{tr("px.093fc9f4", "Dead Stock")}</div>
@@ -94,7 +95,7 @@ export default function AnalyticsPage() {
         <div className="bg-white rounded-2xl border border-slate-100 p-4">
           <h3 className="text-sm font-bold text-slate-800 mb-3">{tr("px.8a97085c", "Daily Sales Trend (")}{days}d)</h3>
           <div className="flex items-end gap-1 h-40">
-            {data.trend.slice(-30).map((d: any, i: number) => {
+            {data.trend.map((d: any, i: number) => {
               const h = (d.sales / maxDaySale) * 100;
               return (
                 <div key={i} className="flex-1 flex flex-col items-center justify-end h-full group">
@@ -161,11 +162,11 @@ export default function AnalyticsPage() {
 
       {tab === "categories" && (
         <div className="bg-white rounded-2xl border border-slate-100 divide-y divide-slate-100">
-          {data.categories.map((c: any) => (
+          {data.categories.length === 0 ? <div className="p-6 text-center text-slate-500 text-sm">No category sales in this period</div> : data.categories.map((c: any) => (
             <div key={c.category} className="p-3 flex justify-between items-center">
               <div>
                 <div className="text-sm font-medium text-slate-800">{c.category}</div>
-                <div className="text-xs text-slate-500">{c.qty}{" "}{tr("px.91762531", "units")}</div>
+                <div className="text-xs text-slate-500">{c.kind ? `${c.kind} · ` : ""}{c.qty}{" "}{tr("px.91762531", "units")}</div>
               </div>
               <div className="font-bold text-green-600">৳{c.revenue.toFixed(0)}</div>
             </div>
@@ -175,7 +176,7 @@ export default function AnalyticsPage() {
 
       {tab === "margins" && (
         <div className="bg-white rounded-2xl border border-slate-100 divide-y divide-slate-100">
-          {data.margins.map((m: any) => (
+          {data.margins.length === 0 ? <div className="p-6 text-center text-slate-500 text-sm">No margin data in this period</div> : data.margins.map((m: any) => (
             <div key={m.medicineId} className="p-3 flex justify-between items-center">
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-medium text-slate-800 truncate">{m.name}</div>

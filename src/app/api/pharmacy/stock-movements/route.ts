@@ -45,7 +45,65 @@ export async function GET(req: Request) {
     },
   });
 
-  return NextResponse.json({ success: true, movements });
+  let merged: any[] = movements as any[];
+  if (!type || type === 'SALE') {
+    const loggedRefs = new Set(merged.map((m: any) => m.referenceId).filter(Boolean));
+    const [orderItems, posItems] = await Promise.all([
+      (prisma as any).orderItem.findMany({ where: { order: { pharmacyId, status: { not: 'CANCELLED' } }, ...(medicineId ? { medicineId } : {}) },
+        select: { id: true, medicineId: true, medicineName: true, quantity: true, order: { select: { id: true, orderNumber: true, createdAt: true } } },
+        orderBy: { order: { createdAt: 'desc' } }, take: 200 }).catch(() => []),
+      (prisma as any).posSaleItem.findMany({ where: { sale: { pharmacyId }, ...(medicineId ? { medicineId } : {}) },
+        select: { id: true, medicineId: true, medicineName: true, quantity: true, sale: { select: { id: true, saleNumber: true, createdAt: true } } },
+        orderBy: { sale: { createdAt: 'desc' } }, take: 200 }).catch(() => []),
+    ]);
+    const derived = [
+      ...(orderItems as any[]).filter((i) => !loggedRefs.has(i.order?.id)).map((i) => ({ id: `derived-oi-${i.id}`, type: 'SALE',
+        quantity: -Number(i.quantity || 0), reason: `Online order ${i.order?.orderNumber || ''} (derived)`, createdAt: i.order?.createdAt,
+        medicine: { id: i.medicineId, name: i.medicineName || 'Medicine', brand: null }, batch: null, user: null, derived: true })),
+      ...(posItems as any[]).filter((i) => !loggedRefs.has(i.sale?.id)).map((i) => ({ id: `derived-pos-${i.id}`, type: 'SALE',
+        quantity: -Number(i.quantity || 0), reason: `POS sale ${i.sale?.saleNumber || ''} (derived)`, createdAt: i.sale?.createdAt,
+        medicine: { id: i.medicineId, name: i.medicineName || 'Medicine', brand: null }, batch: null, user: null, derived: true })),
+    ];
+    merged=[...derived,...merged];
+  }
+  {
+    // before/after for every type: walk newest->oldest per medicine from current stock.
+    // Derived sale rows may carry a catalogue medicineId that is not the stocked
+    // medicine row, so fall back to matching by first name token (e.g. Napa).
+    const mergedIds = [...new Set(merged.map((m: any) => m.medicine?.id || m.medicineId).filter(Boolean))];
+    const [byIdRows, stockedRows] = await Promise.all([
+      mergedIds.length ? prisma.medicine.findMany({ where: { id: { in: mergedIds } },
+        select: { id: true, name: true, stock: true } }).catch(() => []) : [],
+      prisma.medicine.findMany({ where: { pharmacyId, isActive: true, stock: { gt: 0 } },
+        select: { id: true, name: true, stock: true }, take: 500 }).catch(() => []),
+    ]);
+    const stocked = [...(byIdRows as any[]), ...(stockedRows as any[])];
+    const token = (n: any) => String(n || '').toLowerCase().split(/[^a-z]/)[0];
+    const running = new Map<string, number>();
+    const byToken = new Map<string, string>();
+    for (const m of stocked as any[]) {
+      running.set(m.id, Number(m.stock || 0));
+      const t = token(m.name); if (t && !byToken.has(t)) byToken.set(t, m.id);
+    }
+    const keyOf = (m: any) => {
+      const id = m.medicine?.id || m.medicineId;
+      if (id && running.has(id)) return id;
+      const t = token(m.medicine?.name || m.medicineName);
+      if (t && byToken.has(t)) return byToken.get(t)!;
+      return id || t || m.id;
+    };
+    merged.sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    for (const m of merged) {
+      const k = keyOf(m);
+      if (!running.has(k)) running.set(k, 0); // unknown current stock: chain ends at 0
+      const after = running.get(k)!;
+      m.newStock = after;
+      m.previousStock = after - Number(m.quantity || 0);
+      running.set(k, m.previousStock);
+    }
+    merged = merged.slice(0, limit);
+  }
+  return NextResponse.json({ success: true, movements: merged });
 }
 
 export async function POST(req: Request) {

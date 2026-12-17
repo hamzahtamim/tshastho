@@ -1,0 +1,23 @@
+Tshastho Pharmacy FINAL All-in-One
+Remaining 5 fix + HR full port (schema shoho) ek package e.
+Root e zip upload kore terminal e ekta ekta kore chalao:
+
+unzip -o Tshastho_Pharmacy_FINAL_All_In_One.zip -d pharm-final
+
+cp -r pharm-final/src/app/api/pharmacy/* src/app/api/pharmacy/
+
+cp -r pharm-final/src/app/pharmacy/* src/app/pharmacy/
+
+cp pharm-final/src/components/pharmacy/PharmacyNav.tsx src/components/pharmacy/PharmacyNav.tsx
+
+cp prisma/schema.prisma prisma/schema.prisma.bak
+
+grep -q "model PharmacyRoster" prisma/schema.prisma || cat pharm-final/prisma/pharmacy-hr-schema-additions.prisma >> prisma/schema.prisma
+
+npx prisma generate
+
+npx prisma db push
+
+npm run dev
+
+Note: db push er age Supabase backup nio. Schema append command ta duibar chalaleo duplicate hobe na (grep guard ache).

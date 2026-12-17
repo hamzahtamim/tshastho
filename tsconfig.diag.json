@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": true, "incremental": true, "tsBuildInfoFile": "./.tsbuild-diag.tsbuildinfo" },
+  "include": ["next-env.d.ts", "src/**/*.d.ts", "src/**/diagnostic/**/*.ts", "src/**/diagnostic/**/*.tsx", "src/**/diagnostics/**/*.ts", "src/**/diagnostics/**/*.tsx"]
+}

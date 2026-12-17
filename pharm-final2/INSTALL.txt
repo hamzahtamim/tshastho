@@ -1,0 +1,6 @@
+unzip -o Tshastho_Pharmacy_Complete_Final_Patch.zip -d pharm-final2
+cp -r pharm-final2/src/app/pharmacy/* src/app/pharmacy/
+cp -r pharm-final2/src/app/api/pharmacy/dues src/app/api/pharmacy/
+cp -r pharm-final2/src/app/api/pharmacy/hr src/app/api/pharmacy/
+cp pharm-final2/src/components/pharmacy/PharmacyNav.tsx src/components/pharmacy/PharmacyNav.tsx
+npm run dev

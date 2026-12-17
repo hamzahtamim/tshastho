@@ -1,4 +1,5 @@
 "use client";
+import PharmacyNav from "@/components/pharmacy/PharmacyNav";
 import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { ArrowLeft, DollarSign, Calculator, Plus, Wallet, TrendingUp, Calendar, CheckCircle, Clock, Loader2, X, Save, Receipt, HandCoins, FileText } from "lucide-react";
@@ -37,7 +38,7 @@ export default function StaffDetailPage() {
 
   const loadData = () => {
     const email = user?.email;
-    if (!email) { router.push("/login"); return; }
+    if (!email) { if (!authLoading) setLoading(false); return; }
 
     fetch("/api/pharmacy/staff/salary-calc", {
       method: "POST",
@@ -132,7 +133,7 @@ export default function StaffDetailPage() {
     setTimeout(() => setMessage(""), 3000);
   };
 
-  useEffect(() => { loadData(); }, [month, staffId]);
+  useEffect(() => { if (!authLoading) loadData(); }, [month, staffId, user?.email, authLoading]);
 
   const handleAddAdvance = async () => {
     if (!advanceForm.amount || parseFloat(advanceForm.amount) <= 0) {
@@ -160,7 +161,7 @@ export default function StaffDetailPage() {
   if (!data) return <div className="p-6 text-center text-slate-500">{tr("px.e778edb6", "Data not found")}</div>;
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-10">
+    <div className="min-h-screen bg-slate-50 pb-10"><PharmacyNav pendingOrders={0} />
       <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 sticky top-0 z-50">
         <button onClick={() => router.back()} className="flex items-center gap-2 text-slate-600">
           <ArrowLeft size={20} />{" "}{tr("px.b52b36b7", "Back")}

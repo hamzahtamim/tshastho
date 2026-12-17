@@ -1,4 +1,5 @@
 "use client";
+import PharmacyNav from "@/components/pharmacy/PharmacyNav";
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -61,7 +62,7 @@ export default function PrescriptionsPage() {
   };
 
   return (
-    <div className="p-4 max-w-5xl mx-auto pb-24">
+    <div className="p-4 max-w-5xl mx-auto pb-24"><PharmacyNav pendingOrders={0} />
       <div className="flex items-center gap-2 mb-4">
         <FileText className="text-blue-600" size={22} />
         <h1 className="text-xl font-bold text-slate-800">{tr("px.d7d1c063", "Prescriptions")}</h1>

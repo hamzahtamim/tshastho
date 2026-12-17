@@ -10,7 +10,7 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => ({}));
     const branchId = body.branchId;
     const page = body.page || 1;
-    const limit = body.limit || 20;
+    const limit = Math.min(Number(body.limit) || 20, 200);
     const search = body.search || "";
 
     // এক কোয়েরিতেই ফার্মেসি বের করা (সুপারফাস্ট)
@@ -50,13 +50,9 @@ export async function POST(req: Request) {
     if (branchId && medicines.length > 0) {
       const medicineIds = medicines.map(m => m.id);
       if (branchId === "ALL") {
-        const allStocks = await prisma.branchStock.groupBy({
-          by: ['medicineId'],
-          where: { medicineId: { in: medicineIds } },
-          _sum: { quantity: true }
-        });
-        const stockMap = new Map(allStocks.map(s => [s.medicineId, s._sum.quantity || 0]));
-        mappedMedicines = medicines.map(m => ({ ...m, stock: stockMap.get(m.id) || 0 }));
+        // Master Medicine.stock is the all-branch total; branch rows are a
+        // breakdown. Overwriting with their sum zeroed real stock.
+        mappedMedicines = medicines;
       } else {
         const branchStocks = await prisma.branchStock.findMany({
           where: { branchId: branchId, medicineId: { in: medicineIds } }
@@ -66,6 +62,8 @@ export async function POST(req: Request) {
       }
     }
 
+    const r2 = (v: any) => Math.round(Number(v || 0) * 100) / 100;
+    mappedMedicines = mappedMedicines.map((m: any) => ({ ...m, sellingPrice: r2(m.sellingPrice), purchasePrice: r2(m.purchasePrice) }));
     return NextResponse.json({
       success: true,
       medicines: mappedMedicines,
@@ -76,4 +74,10 @@ export async function POST(req: Request) {
     console.error("Medicines API error:", error);
     return NextResponse.json({ message: "Internal server error" }, { status: 500 });
   }
+}
+
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const body = { page: Number(url.searchParams.get("page") || 1), limit: Math.min(Number(url.searchParams.get("limit") || 200), 500), search: url.searchParams.get("search") || "", branchId: url.searchParams.get("branchId") || undefined };
+  return POST(new Request(req.url, { method: "POST", headers: req.headers, body: JSON.stringify(body) }));
 }

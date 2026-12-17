@@ -90,7 +90,7 @@ export default function PharmacyDashboard() {
   });
   
   const [greeting, setGreeting] = useState("Hello");
-  const [profileView, setProfileView] = useState("today");
+  const [profileView, setProfileView] = useState("total");
   const [customStart, setCustomStart] = useState("");
   const [appliedStart, setAppliedStart] = useState("");
   const [appliedEnd, setAppliedEnd] = useState("");
@@ -122,7 +122,7 @@ export default function PharmacyDashboard() {
 
     const loadData = async () => {
           try {
-            const currentBranchId = activeBranch?.id || "ALL";
+            const currentBranchId = !activeBranch || activeBranch.isGlobal ? "ALL" : activeBranch.id;
             let smUrl = `/api/pharmacy/stock-movement?branchId=${currentBranchId}&period=${profileView}`;
             if (profileView === 'custom' && appliedStart && appliedEnd) {
               smUrl += `&startDate=${appliedStart}&endDate=${appliedEnd}`;
@@ -207,7 +207,7 @@ export default function PharmacyDashboard() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] pb-24 font-sans">
-      <PharmacyNav pendingOrders={stats.pendingOrders} />
+      <PharmacyNav pendingOrders={stats.pendingTotal ?? stats.pendingOrders} />
       <style>{DASH_CSS}</style>
       
       
@@ -324,7 +324,7 @@ export default function PharmacyDashboard() {
             <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 p-5 shadow-lg shadow-emerald-500/20 text-white group">
               <div className="absolute top-0 right-0 w-32 h-32 bg-white/20 rounded-full blur-2xl -mr-10 -mt-10 transition-transform group-hover:scale-150"></div>
               <div className="relative z-10">
-                <p className="text-emerald-50 text-xs font-semibold mb-1 uppercase tracking-wider">{tr("px.8bebc63c", "Net Profit")}</p>
+                <p className="text-emerald-50 text-xs font-semibold mb-1 uppercase tracking-wider">Net Profit (after cost of goods + Platform commission 5%: ৳{(currentProfit.platformFee||0).toFixed(2)})</p>
                 <div className="flex items-end gap-2">
                   <h3 className="text-3xl font-black">৳<AnimatedNumber value={currentProfit.netProfit || 0} decimals={2} /></h3>
                   <span className="flex items-center text-[11px] font-bold bg-white/20 px-1.5 py-0.5 rounded text-white mb-1">
@@ -384,7 +384,7 @@ export default function PharmacyDashboard() {
             </div>
             <div>
               <p className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">{tr("px.96f608c1", "Pending")}</p>
-              <p className="font-black text-slate-800 text-xl">{stats.pendingOrders || 0}</p>
+              <p className="font-black text-slate-800 text-xl">{stats.pendingTotal ?? stats.pendingOrders ?? 0}</p>
             </div>
           </div>
         </div>

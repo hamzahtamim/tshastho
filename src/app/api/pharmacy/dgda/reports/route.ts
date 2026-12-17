@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireRole } from '@/lib/auth/guards';
 import { getPharmacyId } from '@/lib/pharmacy/branch';
-import { generateDGDAReport } from '@/lib/pharmacy/dgda';
+import { generateDGDAReport, getRegulatoryLogs } from '@/lib/pharmacy/dgda';
 import { errorResponse, ErrorCodes } from '@/lib/errors';
 import { z } from 'zod';
 
@@ -26,7 +26,10 @@ export async function GET() {
     take: 50,
   });
 
-  return NextResponse.json({ success: true, reports });
+  let rows:any[]=reports as any[];
+  if(!rows.length){ const logs=await getRegulatoryLogs({pharmacyId,limit:1000}).catch(()=>[]);
+    if(logs.length){ const dates=logs.map((l:any)=>new Date(l.entryDate||l.createdAt).getTime()).filter((t:number)=>Number.isFinite(t)); const periodStart=dates.length?new Date(Math.min(...dates)):new Date(); const periodEnd=dates.length?new Date(Math.max(...dates)):new Date(); rows=[{id:'derived-dgda-report',reportNumber:'AUTO-DERIVED',reportType:'MONTHLY',periodStart,periodEnd,totalEntries:logs.length,narcoticCount:logs.filter((l:any)=>l.drugSchedule==='NARCOTIC').length,controlledCount:logs.filter((l:any)=>l.drugSchedule==='CONTROLLED').length,prescriptionCount:logs.filter((l:any)=>l.drugSchedule==='PRESCRIPTION').length,antibioticCount:logs.filter((l:any)=>l.drugSchedule==='ANTIBIOTIC').length,otcCount:logs.filter((l:any)=>l.drugSchedule==='OTC').length,totalQuantity:logs.reduce((a:number,l:any)=>a+Math.abs(Number(l.quantity||0)),0),derived:true,createdAt:new Date()}]; } }
+  return NextResponse.json({ success: true, reports: rows });
 }
 
 export async function POST(req: Request) {
