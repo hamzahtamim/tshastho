@@ -59,7 +59,7 @@ export default function PracticeSettingsPage() {
       })
       .catch((e) => setLoadError(e?.message || T("Failed")));
   };
-  useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(load, []);
 
   const region = useMemo(() => getRegion(f?.regionCode), [f?.regionCode]);
   const dirty = !!f && JSON.stringify(f) !== snapshot.current;

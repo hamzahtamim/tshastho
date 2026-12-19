@@ -240,7 +240,6 @@ function TeeWidgetInner({ isPharmacy = false, raised = false }: { isPharmacy?: b
       stopId = setTimeout(() => { setWalking(false); setMode("wave"); showBubble(0); }, 3600);
     }, 21000);
     return () => { clearInterval(actId); clearInterval(walkId); clearTimeout(stopId); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, bn, isPharmacy]);
 
   // Account khulle / login hole Tee nije theke thank you bole
@@ -268,7 +267,6 @@ function TeeWidgetInner({ isPharmacy = false, raised = false }: { isPharmacy?: b
     const onWelcome = () => welcome("ধন্যবাদ! 🎉 আপনার account তৈরি হয়ে গেছে। আমি Tee, প্রতিটা page-এ আপনার পাশে আছি!");
     window.addEventListener("tee:welcome", onWelcome);
     return () => window.removeEventListener("tee:welcome", onWelcome);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const poseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flashMode = (m: TeeMode, ms = 3200) => {

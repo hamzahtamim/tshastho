@@ -40,7 +40,6 @@ export function LanguageProvider({ initialLocale, children }: { initialLocale?: 
       persist(detected);
       if (detected !== locale) setL(detected);
     } catch {}
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

@@ -120,7 +120,6 @@ export default function DoctorAppointmentsPage() {
       if (!q) return true;
       return nameOf(a).toLowerCase().includes(q) || phoneOf(a).includes(q);
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groups, tab, statusFilter, search]);
 
   const pendingCount = appointments.filter(

@@ -59,7 +59,6 @@ export default function DoctorEarningsPage() {
         (sourceFilter === "ALL" || row.source === sourceFilter) &&
         (!q || (row.label + " " + row.sub).toLowerCase().includes(q))
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [az, period, sourceFilter, search]);
 
   // Daily net chart: server-er daily series (shob row diye hisab, ledger
