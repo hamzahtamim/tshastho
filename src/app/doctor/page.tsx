@@ -18,6 +18,8 @@ export default function DoctorDashboard() {
   const [greeting, setGreeting] = useState("Hello");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [today, setToday] = useState("");
+  const [notice, setNotice] = useState("");
 
   const loadData = async () => {
     setLoading(true);
@@ -28,6 +30,7 @@ export default function DoctorDashboard() {
       if (res.ok && data.success) {
         setDoctor(data.doctor);
         setAppointments(data.appointments || []);
+        setToday(data.today || new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()));
         setError("");
       } else {
         setError(data.error || tr("px.8fc07bbb", "Failed to load profile"));
@@ -43,7 +46,7 @@ export default function DoctorDashboard() {
     if (authLoading) return;
     if (!user) { router.push("/login"); return; }
 
-    const hour = new Date().getHours();
+    const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", hour12: false }).format(new Date())) % 24;
     let text = "Good Morning";
     if (hour >= 12 && hour < 17) text = "Good Afternoon";
     else if (hour >= 17 && hour < 21) text = "Good Evening";
@@ -54,11 +57,16 @@ export default function DoctorDashboard() {
   }, [user, authLoading, router]);
 
   const updateStatus = async (appointmentId: string, status: string) => {
-    await fetch('/api/doctor/appointments/update', {
+    setNotice("");
+    const res = await fetch('/api/doctor/appointments/update', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ appointmentId, status }),
     });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      setNotice(d.message || "Update hoyni");
+    }
     loadData();
   };
 
@@ -79,8 +87,11 @@ export default function DoctorDashboard() {
     );
   }
 
-  const pending = appointments.filter(a => a.status === "REQUESTED");
-  const confirmed = appointments.filter(a => a.status === "CONFIRMED");
+  const ACTIVE = ["REQUESTED", "CONFIRMED", "PATIENT_CONFIRMED", "RESCHEDULED"];
+  const isExpired = (a: any) => !!today && a.date < today && ACTIVE.includes(a.status);
+  const pending = appointments.filter(a => a.status === "REQUESTED" && !isExpired(a));
+  const expiredCount = appointments.filter(isExpired).length;
+  const confirmed = appointments.filter(a => ["CONFIRMED", "PATIENT_CONFIRMED"].includes(a.status) && !isExpired(a));
   const completed = appointments.filter(a => a.status === "COMPLETED");
   const initial = doctor.user?.name?.charAt(0).toUpperCase() || "D";
 
@@ -117,6 +128,14 @@ export default function DoctorDashboard() {
         </div>
       </div>
 
+      {notice && <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-100 text-red-700 text-sm font-medium">{notice}</div>}
+      {expiredCount > 0 && (
+        <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-100 text-amber-800 text-sm font-medium">
+          ⏰ {expiredCount}টি পুরোনো appointment Expired — এগুলো locked, Accept/Reject করা যাবে না।{" "}
+          <Link href="/doctor/appointments" className="underline font-bold">Past tab-e dekhen</Link>
+        </div>
+      )}
+
       {/* Appointment List */}
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-lg font-bold text-slate-800">{tr("px.7e4b8506", "Recent Appointments")}</h2>
@@ -136,7 +155,7 @@ export default function DoctorDashboard() {
         </div>
       ) : (
         <div className="space-y-3">
-          {appointments.slice(0, 5).map((apt) => (
+          {[...appointments].sort((x, y) => Number(isExpired(x)) - Number(isExpired(y)) || String(x.date).localeCompare(String(y.date))).slice(0, 5).map((apt) => (
             <div key={apt.id} className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col gap-3">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
@@ -144,25 +163,27 @@ export default function DoctorDashboard() {
                     <User size={20} />
                   </div>
                   <div>
-                    <h3 className="font-bold text-slate-800 text-sm">{apt.patient?.name || tr("px.de5c57ff", "Patient")}</h3>
-                    <p className="text-xs text-slate-500">{apt.patient?.phone}</p>
+                    <h3 className="font-bold text-slate-800 text-sm">{apt.patient?.name || apt.localPatient?.name || apt.walkInName || tr("px.de5c57ff", "Patient")}</h3>
+                    <p className="text-xs text-slate-500">{apt.patient?.phone || apt.localPatient?.phone || apt.walkInPhone || ""}</p>
                   </div>
                 </div>
                 <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${
+                  isExpired(apt) ? 'bg-red-100 text-red-700' :
                   apt.status === 'REQUESTED' ? 'bg-yellow-100 text-yellow-700' :
-                  apt.status === 'CONFIRMED' ? 'bg-blue-100 text-blue-700' :
+                  apt.status === 'CONFIRMED' || apt.status === 'PATIENT_CONFIRMED' ? 'bg-blue-100 text-blue-700' :
+                  apt.status === 'CANCELLED' || apt.status === 'NO_SHOW' ? 'bg-slate-200 text-slate-600' :
                   'bg-green-100 text-green-700'
                 }`}>
-                  {apt.status}
+                  {isExpired(apt) ? "EXPIRED" : apt.status}
                 </span>
               </div>
               
               <div className="flex items-center gap-4 text-xs text-slate-600 bg-slate-50 p-2 rounded-lg">
-                <div className="flex items-center gap-1"><Calendar size={14} /> {new Date(apt.date).toLocaleDateString()}</div>
+                <div className="flex items-center gap-1"><Calendar size={14} /> {apt.date}</div>
                 <div className="flex items-center gap-1"><Clock size={14} /> {apt.time}</div>
               </div>
 
-              {apt.status === "REQUESTED" && (
+              {apt.status === "REQUESTED" && !isExpired(apt) && (
                 <div className="flex gap-2 pt-2">
                   <button onClick={() => updateStatus(apt.id, "CONFIRMED")} className="flex-1 flex items-center justify-center gap-1 bg-green-600 text-white py-2 rounded-lg text-xs font-semibold hover:bg-green-700 transition">
                     <Check size={14} />{" "}{tr("px.bb54db51", "Accept")}

@@ -48,6 +48,20 @@ export default function DashboardCharts({ profileView, appliedStart, appliedEnd 
     return () => { isCurrent = false; abortController.abort(); };
   }, [profileView, appliedStart, appliedEnd, activeBranch?.id]);
 
+
+  // Fill missing calendar days with 0 so x-axis never skips a date (e.g. 16/12).
+  const fillDaily = (rows: any[]) => {
+    if (!rows.length) return rows;
+    const byDate = new Map(rows.map((r: any) => [String(r.date).slice(0, 10), r]));
+    const start = new Date(String(rows[0].date).slice(0, 10) + "T00:00:00Z");
+    const end = new Date(String(rows[rows.length - 1].date).slice(0, 10) + "T00:00:00Z");
+    const out: any[] = [];
+    for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+      const key = d.toISOString().slice(0, 10);
+      out.push(byDate.get(key) || { date: key, sales: 0 });
+    }
+    return out;
+  };
   const formatDay = (date: string) => {
     const d = new Date(date);
     return `${d.getDate()}/${d.getMonth() + 1}`;
@@ -106,7 +120,7 @@ export default function DashboardCharts({ profileView, appliedStart, appliedEnd 
         <h3 className="font-bold text-slate-800 text-sm mb-4">{tr("px.9644346d", "Sales Trend")}</h3>
         <div style={{ width: "100%", height: 250 }}>
           <ResponsiveContainer>
-            <AreaChart data={data.dailySales || []} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
+            <AreaChart data={fillDaily(data.dailySales || [])} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
               <defs>
                 <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.3} />
@@ -114,8 +128,8 @@ export default function DashboardCharts({ profileView, appliedStart, appliedEnd 
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-              <XAxis dataKey="date" tickFormatter={formatDay} tick={{ fontSize: 10, fill: '#64748b' }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 10, fill: '#64748b' }} tickFormatter={(v) => "৳" + (v / 1000).toFixed(0) + "k"} axisLine={false} tickLine={false} />
+              <XAxis dataKey="date" tickFormatter={formatDay} interval="preserveStartEnd" minTickGap={24} tick={{ fontSize: 10, fill: '#64748b' }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 10, fill: '#64748b' }} tickFormatter={(v) => formatTaka(Number(v))} width={52} axisLine={false} tickLine={false} />
               <Tooltip
                 formatter={(v: any) => ["৳" + Number(v).toFixed(0), "Sales"]}
                 labelFormatter={(l: any) => new Date(l as string).toDateString()}

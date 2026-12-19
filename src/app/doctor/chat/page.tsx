@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { Search, MessageSquare, ArrowLeft, Send, User, CheckCircle2 } from "lucide-react";
+import { Search, MessageSquare, ArrowLeft, Send, RefreshCw } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 
 export default function DoctorChatPage() {
@@ -16,17 +16,21 @@ export default function DoctorChatPage() {
   const [newMessage, setNewMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
+  const [error, setError] = useState("");
+  const [sendError, setSendError] = useState("");
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Load Threads
   const fetchThreads = async () => {
     try {
-      const res = await fetch('/api/chat/threads');
-      const data = await res.json();
-      if (data.success) setThreads(data.threads || []);
-    } catch (err) {
-      console.error(err);
+      const res = await fetch('/api/chat/threads', { credentials: 'include' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.message || 'Message load hoyni');
+      setThreads(data.threads || []);
+      setError("");
+    } catch (err: any) {
+      setError(err?.message || "ইন্টারনেট সমস্যা — আবার চেষ্টা করুন");
     } finally {
       setLoading(false);
     }
@@ -34,18 +38,23 @@ export default function DoctorChatPage() {
 
   useEffect(() => {
     fetchThreads();
+    const id = setInterval(fetchThreads, 20000); // notun message nijei ashbe
+    return () => clearInterval(id);
   }, []);
 
   // Load Messages when a thread is selected
   const openThread = async (thread: any) => {
     setSelectedThread(thread);
     setLoadingMsgs(true);
+    setSendError("");
     try {
-      const res = await fetch(`/api/chat/threads/${thread.id}/messages`);
-      const data = await res.json();
-      if (data.success) setMessages(data.messages || []);
-    } catch (err) {
-      console.error(err);
+      const res = await fetch(`/api/chat/threads/${thread.id}/messages`, { credentials: 'include' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.message || 'Message load hoyni');
+      setMessages(data.messages || []);
+      setThreads((ts) => ts.map((t) => t.id === thread.id ? { ...t, doctorUnread: 0 } : t));
+    } catch (err: any) {
+      setSendError(err?.message || "ইন্টারনেট সমস্যা");
     } finally {
       setLoadingMsgs(false);
     }
@@ -61,22 +70,21 @@ export default function DoctorChatPage() {
     e.preventDefault();
     if (!newMessage.trim() || !selectedThread) return;
 
-    setSending(true);
+    setSending(true); setSendError("");
     try {
       const res = await fetch(`/api/chat/threads/${selectedThread.id}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ message: newMessage.trim() })
       });
-      const data = await res.json();
-      
-      if (data.success) {
-        setMessages([...messages, data.message]);
-        setNewMessage("");
-        fetchThreads(); // Update thread list snippet
-      }
-    } catch (err) {
-      console.error(err);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.message || 'Message jayni — abar pathan');
+      setMessages((m) => [...m, data.message]);
+      setNewMessage("");
+      fetchThreads();
+    } catch (err: any) {
+      setSendError(err?.message || "Message jayni — lekha rekhe dilam, abar pathan");
     } finally {
       setSending(false);
     }
@@ -131,6 +139,7 @@ export default function DoctorChatPage() {
           <div ref={messagesEndRef} />
         </div>
 
+        {sendError && <div className="bg-red-50 text-red-600 text-xs font-semibold text-center px-4 py-2 border-t border-red-100">{sendError}</div>}
         {/* Message Input Box - Fixed at bottom */}
         <div className="bg-white p-3 pb-safe border-t border-slate-200 shrink-0">
           <form onSubmit={handleSendMessage} className="flex items-center gap-2 max-w-4xl mx-auto w-full">
@@ -157,9 +166,21 @@ export default function DoctorChatPage() {
   // ================= VIEW 2: THREAD LIST =================
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto min-h-[80vh] flex flex-col">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-800">{tr("px.f1702b46", "Messages")}</h1>
-        <p className="text-slate-500 text-sm">{tr("px.826a3bac", "Communicate with your patients securely.")}</p>
+      <div className="mb-6 flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
+            Messages
+            {threads.reduce((a, t) => a + (t.doctorUnread || 0), 0) > 0 && (
+              <span className="bg-red-500 text-white text-xs font-black px-2 py-0.5 rounded-full">
+                {threads.reduce((a, t) => a + (t.doctorUnread || 0), 0)}টি নতুন
+              </span>
+            )}
+          </h1>
+          <p className="text-slate-500 text-sm">রোগীদের সাথে নিরাপদে message করুন। জরুরি অবস্থায় রোগীকে 999-এ কল করতে বলুন।</p>
+        </div>
+        <button onClick={fetchThreads} className="p-2.5 bg-white border border-slate-200 rounded-xl text-slate-600 hover:text-blue-600 shadow-sm transition" title="Refresh">
+          <RefreshCw size={18} />
+        </button>
       </div>
 
       <div className="relative mb-6">
@@ -174,15 +195,23 @@ export default function DoctorChatPage() {
       </div>
 
       {loading ? (
-        <div className="text-center text-slate-500 mt-10">{tr("px.05af3504", "Loading conversations...")}</div>
+        <div className="space-y-2" aria-busy="true">
+          {[0, 1, 2].map((i) => <div key={i} className="h-[76px] animate-pulse rounded-2xl bg-white border border-slate-100" />)}
+          <p className="text-center text-sm font-semibold text-slate-400 pt-2">Message লোড হচ্ছে…</p>
+        </div>
+      ) : error ? (
+        <div className="bg-white rounded-3xl border border-red-100 p-10 text-center">
+          <p className="font-bold text-red-600">{error}</p>
+          <button onClick={() => { setLoading(true); fetchThreads(); }} className="mt-4 inline-flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold"><RefreshCw size={16} /> আবার চেষ্টা করুন</button>
+        </div>
       ) : filteredThreads.length === 0 ? (
         <div className="flex-1 bg-white rounded-3xl border-2 border-dashed border-slate-200 flex flex-col items-center justify-center p-8 text-center min-h-[40vh]">
           <div className="w-24 h-24 bg-blue-50 text-blue-500 rounded-full flex items-center justify-center mb-6">
             <MessageSquare size={40} />
           </div>
-          <h3 className="text-slate-800 font-bold text-2xl mb-2">{tr("px.f58811ba", "No conversations yet")}</h3>
+          <h3 className="text-slate-800 font-bold text-2xl mb-2">{search ? "খোঁজে কেউ মিলল না" : "এখনও কোনো message আসেনি"}</h3>
           <p className="text-slate-500 text-sm mb-8 max-w-md">
-            {tr("px.5299af8a", "Your inbox is empty. When you start a telemedicine session or message a patient, the conversation will appear here.")}
+            {search ? "অন্য নাম বা ফোন নম্বর দিয়ে খুঁজুন।" : "রোগী appointment নিলে বা telemedicine শুরু হলে তার conversation এখানে আসবে।"}
           </p>
         </div>
       ) : (

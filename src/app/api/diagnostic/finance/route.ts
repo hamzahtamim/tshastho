@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { diagCtx } from "@/lib/diagnostic/api";
 import { rangeOf, n, r2, dead, ymd } from "@/lib/diagnostic/accounts";
+import { paidByOrder, dueOf, normalizeMethod } from "@/lib/diagnostic/hisab";
 
 const DAY = 86400000;
 const at = (s: string) => new Date(s + "T12:00:00+06:00").getTime();
@@ -24,7 +25,7 @@ async function period(did: string, R: ReturnType<typeof rangeOf>) {
     }),
     prisma.diagnosticOrder.findMany({
       where: { diagnosticId: did, createdAt: { gte: R.gte, lte: R.lte } },
-      select: { status: true, total: true, discount: true, due: true },
+      select: { id: true, status: true, total: true, discount: true, due: true },
     }),
     prisma.diagnosticInventoryBatch.findMany({
       where: { diagnosticId: did, receivedDate: { gte: R.from, lte: R.to } },
@@ -39,6 +40,12 @@ async function period(did: string, R: ReturnType<typeof rangeOf>) {
       select: { amount: true, order: { select: { status: true } } },
     }),
   ]);
+  // Due derive korte period-er order-gulor shob payment (Reports/Branches-er motoi)
+  const orderPays = await prisma.diagnosticOrderPayment.findMany({
+    where: { order: { diagnosticId: did, createdAt: { gte: R.gte, lte: R.lte } } },
+    select: { amount: true, isRefund: true, orderId: true },
+  });
+  const paid = paidByOrder(orderPays as any[]);
   const methods: Record<string, { in: number; refund: number }> = {};
   const branch: Record<string, number> = {};
   const cats: Record<string, number> = {};
@@ -46,7 +53,7 @@ async function period(did: string, R: ReturnType<typeof rangeOf>) {
   const dayOut: Record<string, number> = {};
   let collection = 0, refunds = 0, expense = 0, commission = 0;
   for (const p of pays) {
-    const a = Math.abs(n(p.amount)), m = String(p.method), k = ymd(p.createdAt), b = p.order.branchId || "none";
+    const a = Math.abs(n(p.amount)), m = normalizeMethod(p.method), k = ymd(p.createdAt), b = p.order.branchId || "none";
     if (!methods[m]) methods[m] = { in: 0, refund: 0 };
     if (p.isRefund) { methods[m].refund += a; refunds += a; dayIn[k] = (dayIn[k] || 0) - a; branch[b] = (branch[b] || 0) - a; }
     else { methods[m].in += a; collection += a; dayIn[k] = (dayIn[k] || 0) + a; branch[b] = (branch[b] || 0) + a; }
@@ -60,6 +67,8 @@ async function period(did: string, R: ReturnType<typeof rangeOf>) {
     commission += a; dayOut[k] = (dayOut[k] || 0) + a;
   }
   if (commission > 0) cats["Commission payout"] = commission;
+  const commissionEarnedTotal = r2((coms as any[]).filter((x) => !dead(x.order?.status)).reduce((s, x) => s + n(x.amount), 0));
+  if (commissionEarnedTotal > 0) cats["Commission earned (doctor/agent)"] = commissionEarnedTotal;
   const live = orders.filter((o) => !dead(o.status));
   const sum = (f: (o: any) => number) => r2(live.reduce((s, o) => s + f(o), 0));
   const rentIncome = r2(rents.reduce((s, x) => s + n(x.amount), 0));
@@ -69,7 +78,7 @@ async function period(did: string, R: ReturnType<typeof rangeOf>) {
     collection: r2(collection), refunds: r2(refunds), expense: r2(expense), commission: r2(commission),
     doctorRent: rentIncome, commissionEarned: r2((coms as any[]).filter((x) => !dead(x.order?.status)).reduce((s, x) => s + n(x.amount), 0)),
     net: r2(collection - refunds - expense - r2((coms as any[]).filter((x) => !dead(x.order?.status)).reduce((s, x) => s + n(x.amount), 0)) + rentIncome),
-    billed: sum((o) => n(o.total)), discount: sum((o) => n(o.discount)), due: sum((o) => n(o.due)),
+    billed: sum((o) => n(o.total)), discount: sum((o) => n(o.discount)), due: r2(live.reduce((s, o) => s + dueOf(o, paid), 0)),
     orders: live.length, cancelled: orders.length - live.length, inventory,
     methods, branch, cats, dayIn, dayOut,
   };
@@ -77,6 +86,10 @@ async function period(did: string, R: ReturnType<typeof rangeOf>) {
 
 const kpi = (x: any) => ({
   collection: x.collection, refunds: x.refunds, expense: x.expense, commission: x.commission, net: x.net,
+  // Reports page-er "Expense" = commissionEarned (net = collection - commissionEarned).
+  // Age kpi() egulo baad dito bole Finance-e Expense 0 / Doctor rent 0 dekhato, net kintu thik chilo.
+  commissionEarned: x.commissionEarned, doctorRent: x.doctorRent,
+  totalExpense: r2(x.expense + x.commissionEarned),
   billed: x.billed, discount: x.discount, due: x.due, orders: x.orders, cancelled: x.cancelled, inventory: x.inventory,
 });
 

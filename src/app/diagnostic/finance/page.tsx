@@ -13,6 +13,7 @@ const add = (s: string, k: number) => {
   return d.toISOString().slice(0, 10);
 };
 const money = (v: number) => (v < 0 ? "-" : "") + "৳" + Math.round(Math.abs(v)).toLocaleString("en-US");
+const methodLabel = (m: string) => ({ BKASH: "bKash", CASH: "Cash", NAGAD: "Nagad", ROCKET: "Rocket", CARD: "Card", BANK: "Bank", CHEQUE: "Cheque", OTHER: "Other" } as Record<string, string>)[String(m).toUpperCase()] ?? m;
 const PRESETS: [string, string][] = [
   ["today", "Today"], ["yesterday", "Yesterday"], ["7d", "7 days"], ["15d", "15 days"], ["month", "This month"],
   ["lastmonth", "Gato mash"], ["3m", "3 mash"], ["6m", "6 mash"], ["year", "Ei bochhor"], ["custom", "Custom"],
@@ -90,7 +91,7 @@ export default function FinancePage() {
     if (!d) return;
     const k = d.cur, p = d.prev;
     const L: any[][] = [["Finance report", d.range.from + " to " + d.range.to], [], ["Metric", "Amount", "Previous period"]];
-    L.push(["Income", k.collection, p.collection], ["Refunds", k.refunds, p.refunds], ["Expense", k.expense, p.expense], ["Commission paid", k.commission, p.commission], ["Doctor rent", (k as any).doctorRent || 0, (p as any).doctorRent || 0], ["Net profit", k.net, p.net], ["Billed", k.billed, p.billed], ["Due", k.due, p.due]);
+    L.push(["Income", k.collection, p.collection], ["Refunds", k.refunds, p.refunds], ["Expense (entry)", k.expense, p.expense], ["Commission earned", k.commissionEarned || 0, p.commissionEarned || 0], ["Total khoroch", k.totalExpense ?? k.expense, p.totalExpense ?? p.expense], ["Commission paid", k.commission, p.commission], ["Doctor rent", (k as any).doctorRent || 0, (p as any).doctorRent || 0], ["Net profit", k.net, p.net], ["Billed", k.billed, p.billed], ["Due", k.due, p.due]);
     L.push([], ["Expense category", "Amount", "Previous period"]);
     for (const c of d.categories) L.push([c.category, c.amount, c.prev]);
     L.push([], ["Method", "In", "Refund"]);
@@ -136,7 +137,9 @@ export default function FinancePage() {
             <Kpi hero label="Net profit (income + rent - refund - expense - commission)" v={k.net} p={p.net} />
             <Kpi label="Income (collection)" v={k.collection} p={p.collection} onClick={() => openDrill("income", "Income")} />
             <Kpi label="Refunds" v={k.refunds} p={p.refunds} bad onClick={() => openDrill("refund", "Refunds")} />
-            <Kpi label="Expense" v={k.expense} p={p.expense} bad onClick={() => openDrill("expense", "Shob expense")} />
+            <Kpi label="Expense (entry)" v={k.expense} p={p.expense} bad onClick={() => openDrill("expense", "Shob expense")} />
+            <Kpi label="Commission earned (doctor/agent)" v={k.commissionEarned || 0} p={p.commissionEarned || 0} bad />
+            <Kpi label="Total khoroch (expense + commission)" v={k.totalExpense ?? (k.expense + (k.commissionEarned || 0))} p={p.totalExpense ?? (p.expense + (p.commissionEarned || 0))} bad />
             <Kpi label="Doctor rent income" v={(k as any).doctorRent || 0} p={(p as any).doctorRent || 0} />
             <Kpi label="Commission paid" v={k.commission} p={p.commission} bad onClick={() => openDrill("commission", "Commission payout")} />
             <Kpi label="Billed (orders)" v={k.billed} p={p.billed} />
@@ -178,8 +181,8 @@ export default function FinancePage() {
               {(() => {
                 const tot = d.methods.reduce((s: number, m: any) => s + m.in, 0) || 1;
                 return d.methods.map((m: any) => (
-                  <button key={m.method} className="block w-full text-left" onClick={() => openDrill("income", m.method + " income", { method: m.method })}>
-                    <div className="flex justify-between text-sm"><span>{m.method}</span><b>{money(m.in)}</b></div>
+                  <button key={m.method} className="block w-full text-left" onClick={() => openDrill("income", methodLabel(m.method) + " income", { method: m.method })}>
+                    <div className="flex justify-between text-sm"><span>{methodLabel(m.method)}</span><b>{money(m.in)}</b></div>
                     <div className="mt-1 h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-gradient-to-r from-blue-600 to-teal-500" style={{ width: (m.in / tot) * 100 + "%" }} /></div>
                     {m.refund > 0 && <div className="text-[11px] text-rose-600">Refund {money(m.refund)}</div>}
                   </button>
@@ -202,7 +205,7 @@ export default function FinancePage() {
               {(() => {
                 const tot = d.categories.reduce((s: number, c: any) => s + c.amount, 0) || 1;
                 return d.categories.map((c: any) => (
-                  <button key={c.category} className="block w-full text-left" onClick={() => c.category === "Commission payout" ? openDrill("commission", "Commission payout") : openDrill("expense", c.category, { category: c.category })}>
+                  <button key={c.category} className="block w-full text-left" onClick={() => c.category === "Commission payout" ? openDrill("commission", "Commission payout") : c.category.startsWith("Commission earned") ? undefined : openDrill("expense", c.category, { category: c.category })}>
                     <div className="flex items-center justify-between text-sm"><span>{c.category}</span><b>{money(c.amount)}</b></div>
                     <div className="mt-1 h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-rose-400" style={{ width: (c.amount / tot) * 100 + "%" }} /></div>
                     <div className="flex justify-between text-[11px] text-slate-400"><span>{((c.amount / tot) * 100).toFixed(1)}% of total khoroch</span><Delta cur={c.amount} prev={c.prev} bad /></div>

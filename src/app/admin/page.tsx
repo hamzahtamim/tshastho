@@ -58,6 +58,9 @@ export default function AdminDashboard() {
   };
 
   const shortcuts = [
+    { href: "/admin/accounts", title: "👑 Account Control", icon: Users, color: "from-indigo-600 to-purple-800", desc: "Sob account delete / suspend / hold / run" },
+    { href: "/admin/ambulance", title: "🚑 Ambulance Control Room", icon: Activity, color: "from-red-500 to-orange-600", desc: "Dispatch, provider, fare" },
+    { href: "/admin/home-care", title: "🏠 Home Care Control Room", icon: Users, color: "from-emerald-500 to-teal-700", desc: "Booking, provider, price" },
     { href: "/admin/settings/payments", title: "Payment Methods", icon: CreditCard, color: "from-purple-500 to-pink-600", desc: "Manage bKash, Nagad" },
     { href: "/admin/settings/gateways", title: "Gateways", icon: ShieldCheck, color: "from-slate-700 to-slate-900", desc: "SSLCommerz API" },
     { href: "/admin/topups", title: "Top-Ups", icon: Clock, color: "from-amber-400 to-orange-500", desc: "Pending approvals" },

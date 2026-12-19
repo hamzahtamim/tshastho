@@ -29,7 +29,7 @@ export default function NewCaseForm({
   const [age, setAge] = useState("");
   const [gender, setGender] = useState("");
   const [complaint, setComplaint] = useState("");
-  const [triage, setTriage] = useState("YELLOW");
+  const [triage, setTriage] = useState(""); const [unknown,setUnknown]=useState(false); const [allergy,setAllergy]=useState("");
   const [bp, setBp] = useState("");
   const [pulse, setPulse] = useState("");
   const [temp, setTemp] = useState("");
@@ -53,11 +53,11 @@ export default function NewCaseForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           branchId,
-          patientName,
+          patientName: unknown ? "Unknown patient" : patientName,
           patientPhone: patientPhone || undefined,
           age: age ? Number(age) : undefined,
           gender: gender || undefined,
-          complaint,
+          complaint: allergy.trim() ? `${complaint} | Allergy: ${allergy.trim()}` : complaint,
           triage,
           vitals: Object.keys(vitals).length ? vitals : undefined,
         }),
@@ -66,7 +66,7 @@ export default function NewCaseForm({
       if (!res.ok) setError(d.error || d.message || "Could not register");
       else {
         setName(""); setPhone(""); setAge(""); setGender(""); setComplaint("");
-        setBp(""); setPulse(""); setTemp(""); setSpo2(""); setTriage("YELLOW");
+        setBp(""); setPulse(""); setTemp(""); setSpo2(""); setTriage(""); setUnknown(false); setAllergy("");
         onCreated();
       }
     } catch {
@@ -85,13 +85,13 @@ export default function NewCaseForm({
         </select>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <input className={`${input} col-span-2`} placeholder="Patient name *" value={patientName} onChange={(e) => setName(e.target.value)} required />
-        <input className={input} placeholder="Phone" value={patientPhone} onChange={(e) => setPhone(e.target.value)} />
+        <input className={`${input} col-span-2`} placeholder="Patient name *" value={unknown?"Unknown patient":patientName} disabled={unknown} onChange={(e) => setName(e.target.value)} required />
+        <label className="col-span-2 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={unknown} onChange={e=>setUnknown(e.target.checked)}/> Unknown / unidentified patient</label><input className={input} placeholder="Phone" aria-label="Phone" value={patientPhone} onChange={(e) => setPhone(e.target.value)} />
         <input className={input} placeholder="Age" type="number" min={0} value={age} onChange={(e) => setAge(e.target.value)} />
         <select className={input} value={gender} onChange={(e) => setGender(e.target.value)}>
           <option value="">Gender</option><option value="MALE">Male</option><option value="FEMALE">Female</option><option value="OTHER">Other</option>
         </select>
-        <input className={`${input} col-span-2`} placeholder="Complaint *" value={complaint} onChange={(e) => setComplaint(e.target.value)} required />
+        <input className={`${input} col-span-2`} placeholder="Complaint *" aria-label="Complaint" value={complaint} onChange={(e) => setComplaint(e.target.value)} required />
       </div>
       <div className="grid grid-cols-2 gap-2">
         {TRIAGE.map((t) => (
@@ -101,15 +101,15 @@ export default function NewCaseForm({
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-4 gap-2">
-        <input className={input} placeholder="BP" value={bp} onChange={(e) => setBp(e.target.value)} />
-        <input className={input} placeholder="Pulse" type="number" value={pulse} onChange={(e) => setPulse(e.target.value)} />
-        <input className={input} placeholder="Temp" type="number" step="0.1" value={temp} onChange={(e) => setTemp(e.target.value)} />
-        <input className={input} placeholder="SpO2" type="number" value={spo2} onChange={(e) => setSpo2(e.target.value)} />
+      <input className={`${input} w-full`} placeholder="Allergy (optional)" aria-label="Allergy" value={allergy} onChange={e=>setAllergy(e.target.value)} /><p className="text-xs font-bold text-slate-600">Triage * — select one</p><div className="grid grid-cols-4 gap-2">
+        <input className={input} placeholder="BP (mmHg)" aria-label="Blood pressure mmHg" value={bp} onChange={(e) => setBp(e.target.value)} />
+        <input className={input} placeholder="Pulse /min" aria-label="Pulse per minute" type="number" value={pulse} onChange={(e) => setPulse(e.target.value)} />
+        <input className={input} placeholder="Temp °F" aria-label="Temperature Fahrenheit" type="number" step="0.1" value={temp} onChange={(e) => setTemp(e.target.value)} />
+        <input className={input} placeholder="SpO2 %" aria-label="SpO2 percent" type="number" value={spo2} onChange={(e) => setSpo2(e.target.value)} />
       </div>
       {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
-      <button disabled={busy} className="w-full rounded-2xl bg-red-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
-        {busy ? "Saving..." : "Register & add to queue"}
+      <button disabled={busy || !branchId || !triage || !complaint.trim() || (!unknown && patientName.trim().length<2)} className="w-full rounded-2xl bg-red-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+        {busy ? "Saving…" : "Register & add to queue"}
       </button>
     </form>
   );

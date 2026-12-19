@@ -1,4 +1,5 @@
 import { LanguageProvider } from "@/i18n/LanguageProvider";
+import { cookies } from "next/headers";
 import type { Metadata, Viewport } from "next";
 import { Inter, Hind_Siliguri, Noto_Sans_Arabic } from "next/font/google";
 import MobileBottomNav from "@/components/MobileBottomNav";
@@ -8,6 +9,10 @@ import "./globals.css";
 import { BranchProvider } from "@/context/BranchContext";
 import PWAInstallPrompt from "@/components/pwa/InstallPrompt";
 import TeeWidget from "@/components/TeeWidget";
+import UnifiedHeader from "@/components/UnifiedHeader";
+import PublicFooter from "@/components/PublicFooter";
+import LogoutConfirmGuard from "@/components/LogoutConfirmGuard";
+import AdminMenuBar from "@/components/AdminMenuBar";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -74,21 +79,129 @@ export const viewport: Viewport = {
   userScalable: true,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Server-render in the visitor's saved language (cookie) — no hydration
+  // mismatch, no English flash before Bangla/Hindi/Arabic/Urdu/Malay.
+  const saved = (await cookies()).get("tshastho_lang")?.value;
+  const locale = ["en", "bn", "hi", "ar", "ur", "ms"].includes(saved || "") ? saved! : undefined;
+  const dir = locale === "ar" || locale === "ur" ? "rtl" : "ltr";
   return (
-    <html lang="en" dir="ltr" className={`${inter.variable} ${hindSiliguri.variable} ${notoArabic.variable} h-full`}>
+    <html lang={locale || "en"} dir={dir} className={`${inter.variable} ${hindSiliguri.variable} ${notoArabic.variable} h-full`}>
       <head>
         <link rel="manifest" href="/manifest.json" />
         <Script src="https://accounts.google.com/gsi/client" strategy="lazyOnload" />
       </head>
       <body className="font-sans antialiased h-full bg-slate-50 text-slate-900">
+        <style>{`[dir="rtl"] [data-rtl-flip]{transform:scaleX(-1)} [dir="rtl"] .tee-panel{text-align:right} [dir="rtl"] .rtl-flip {
+  transform: scaleX(-1);
+}
+
+.arrow-next,
+.arrow-prev {
+  display: inline-block;
+}
+[dir="rtl"] .arrow-next,
+[dir="rtl"] .arrow-prev {
+  transform: scaleX(-1);
+}
+
+[dir="rtl"] .tee-input button[type="submit"] {
+  transform: scaleX(-1);
+}
+
+
+
+.bidi-ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.bidi-blood,
+.bidi-phone,
+.bidi-price,
+.bidi-num {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+}
+
+bdi {
+  unicode-bidi: isolate;
+}
+
+.bidi-auto {
+  unicode-bidi: isolate;
+}
+
+
+
+[dir="rtl"] input[type="tel"],
+[dir="rtl"] input[type="email"],
+[dir="rtl"] input[type="number"],
+[dir="rtl"] input[inputmode="tel"],
+[dir="rtl"] input[inputmode="numeric"],
+[dir="rtl"] input[inputmode="decimal"] {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: right; 
+}
+[dir="rtl"] input[type="tel"]::placeholder,
+[dir="rtl"] input[type="email"]::placeholder {
+  direction: ltr;
+  text-align: right;
+}
+
+
+
+[dir="rtl"] .tee-panel {
+  right: 14px; 
+  left: auto;
+  text-align: start;
+}
+@media (max-width: 767px) {
+  [dir="rtl"] .tee-panel {
+    right: 8px;
+    left: 8px; 
+    width: auto;
+  }
+}
+
+[dir="rtl"] .tee-bubble {
+  text-align: start;
+}
+
+[dir="rtl"] .tee-bot {
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 4px; 
+}
+[dir="rtl"] .tee-user {
+  margin-left: 0;
+  margin-right: auto; 
+  border-bottom-right-radius: 14px;
+  border-bottom-left-radius: 4px;
+}
+
+
+
+
+
+[dir="rtl"] .hero-fade-start {
+  left: auto;
+  right: 0;
+  background-image: linear-gradient(to left, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.7), transparent);
+}
+
+
+
+[dir="rtl"] .text-start-force { text-align: right; }
+[dir="rtl"] .text-end-force   { text-align: left; }`}</style>
         <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || ""}>
-          <BranchProvider><LanguageProvider>{children}<MobileBottomNav />
-          <PWAInstallPrompt /></LanguageProvider></BranchProvider>
+          <BranchProvider><LanguageProvider initialLocale={locale}><UnifiedHeader /><LogoutConfirmGuard /><AdminMenuBar />{children}<PublicFooter /><MobileBottomNav />
+          <PWAInstallPrompt /><TeeWidget /></LanguageProvider></BranchProvider>
         </GoogleOAuthProvider>
         <script
           type="application/ld+json"
@@ -119,9 +232,7 @@ export default function RootLayout({
             ]),
           }}
         />
-        
-              <TeeWidget />
-      </body>
+              </body>
     </html>
   );
 }

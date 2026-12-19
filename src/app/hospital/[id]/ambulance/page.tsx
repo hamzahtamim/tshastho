@@ -95,7 +95,7 @@ export default function AmbulancePage() {
 
       {tab !== "fleet" && (
         <div className="mt-4 space-y-3">
-          {trips.length === 0 && <p className="text-sm text-slate-500">No trips.</p>}
+          {trips.length === 0 && <div className={`${card} p-6 text-center`}><p className="text-sm text-slate-600">No trips yet.</p>{active.length===0 ? <button onClick={()=>{setTab("fleet");setShow(true)}} className="mt-3 rounded-2xl bg-blue-600 px-4 py-2 text-sm font-bold text-white">Add an ambulance first</button> : <button onClick={()=>setShow(true)} className="mt-3 rounded-2xl bg-blue-600 px-4 py-2 text-sm font-bold text-white">+ New request</button>}</div>}
           {trips.map((t) => (
             <div key={t.id} className={`${card} p-4`}>
               <div className="flex items-start justify-between gap-2">
@@ -125,7 +125,7 @@ export default function AmbulancePage() {
 
       {tab === "fleet" && (
         <div className="mt-4 space-y-3">
-          {ambs.length === 0 && <p className="text-sm text-slate-500">No ambulances yet.</p>}
+          {ambs.length === 0 && <div className={`${card} p-6 text-center`}><p className="text-sm text-slate-600">No ambulances yet.</p>{canManage && <button onClick={()=>setShow(true)} className="mt-3 rounded-2xl bg-blue-600 px-4 py-2 text-sm font-bold text-white">+ Add ambulance</button>}</div>}
           {ambs.map((a) => (
             <div key={a.id} className={`${card} p-4 ${a.isActive ? "" : "opacity-60"}`}>
               <div className="flex items-start justify-between gap-2">

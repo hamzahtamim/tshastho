@@ -123,7 +123,6 @@ export default function Memo() {
   };
   const btn = (on: boolean) => `rounded-full px-4 py-1.5 text-sm font-semibold ${on ? "bg-gradient-to-r from-[#0d3fa8] to-[#1383c9] text-white shadow" : "bg-white border border-slate-300 text-slate-700"}`;
   const labels = copies === 2 ? ["PATIENT COPY", "OFFICE COPY"] : [""];
-
   const stamp = (
     <span
       className="inline-block rounded border-2 px-2 py-0.5 font-black tracking-widest"
@@ -145,7 +144,6 @@ export default function Memo() {
             <div aria-hidden className="pointer-events-none absolute bottom-0 left-0 right-0" style={{ height: 5, background: RAINBOW, ...PCA }} />
           </>
         )}
-
         <div className="flex items-center gap-2">
           {showLogo && <img src={center.logo} alt="" className="shrink-0 rounded object-contain" style={{ height: logoSize, width: logoSize }} />}
           <div className="min-w-0 flex-1 text-center">

@@ -57,7 +57,7 @@ export async function GET(req: Request) {
           }
         : {}),
     },
-    include: { patient: { select: { name: true, phone: true, patientNo: true } }, _count: { select: { items: true } } },
+    include: { patient: { select: { name: true, phone: true, patientNo: true } }, _count: { select: { items: true } }, items: { select: { status: true } } }, // item statuses -> page derives Completed / Partially completed (order.status is never updated by lab transitions)
     orderBy: { createdAt: "desc" },
     take: 100,
   });

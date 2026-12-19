@@ -80,7 +80,7 @@ export default function ClaimForm({ hospitalId, insurers, onCreated }: { hospita
       <input className={`${input} w-full`} type="number" min={0} step="0.01" placeholder="Claim amount (blank = policy coverage %)" value={amount} onChange={(e) => setAmount(e.target.value)} />
       {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
       <button disabled={busy || !inv || !insurerId} className="w-full rounded-2xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
-        {busy ? "Saving..." : "Submit claim"}
+        {busy ? "Saving…" : "Submit claim"}
       </button>
     </form>
   );

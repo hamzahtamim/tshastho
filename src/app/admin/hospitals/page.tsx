@@ -20,10 +20,11 @@ type Row = {
   members: { user: { id: string; name: string; email: string; phone: string | null } }[];
 };
 
-const TABS = ['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED'];
+const TABS = ['ALL', 'DRAFT', 'PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED'];
 
 export default function AdminHospitalsPage() {
-  const [tab, setTab] = useState('PENDING');
+  const [tab, setTab] = useState('ALL');
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
@@ -36,7 +37,7 @@ export default function AdminHospitalsPage() {
       const res = await fetch(`/api/admin/hospitals?status=${tab}`);
       const json = await res.json();
       if (!res.ok) setMsg(json?.error?.message || json?.error || 'Failed to load');
-      else setRows(json.hospitals ?? []);
+      else { setRows(json.hospitals ?? []); setCounts(json.counts ?? {}); }
     } catch {
       setMsg('Network error');
     } finally {
@@ -84,7 +85,7 @@ export default function AdminHospitalsPage() {
               tab === t ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700'
             }`}
           >
-            {t}
+            {t}{counts[t] != null ? ` (${counts[t]})` : ''}
           </button>
         ))}
       </div>
@@ -106,7 +107,7 @@ export default function AdminHospitalsPage() {
       {msg && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{msg}</p>}
       {loading && <p className="mt-6 text-sm text-slate-500">Loading...</p>}
       {!loading && shown.length === 0 && !msg && (
-        <p className="mt-6 text-sm text-slate-500">No hospitals in {tab}.</p>
+        <p className="mt-6 text-sm text-slate-500">No hospitals in {tab}. {tab !== 'ALL' && 'ALL tab-e sob hospital dekhabe (DRAFT shoho).'}</p>
       )}
 
       <div className="mt-4 space-y-3">
@@ -155,7 +156,7 @@ export default function AdminHospitalsPage() {
                     )}
                   </>
                 )}
-                {(h.status === 'PENDING' || h.status === 'REJECTED' || h.status === 'SUSPENDED') && (
+                {(h.status === 'DRAFT' || h.status === 'PENDING' || h.status === 'REJECTED' || h.status === 'SUSPENDED') && (
                   <button onClick={() => act(h.id, 'APPROVE')} className="rounded-xl bg-green-600 px-4 py-2 text-sm font-semibold text-white">
                     Approve
                   </button>

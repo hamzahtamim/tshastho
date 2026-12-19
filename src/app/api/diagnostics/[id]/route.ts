@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { cleanDiagName, cleanDiagTagline, cleanDiagAddress } from "@/lib/diagnostic-view";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -21,5 +22,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     },
   });
   if (!d) return NextResponse.json({ message: "Center paowa jayni" }, { status: 404 });
-  return NextResponse.json({ success: true, center: d });
+  const center = { ...d, centerName: cleanDiagName(d.centerName) || "Diagnostic Center", tagline: cleanDiagTagline(d.tagline), address: cleanDiagAddress(d.address), area: d.area ? cleanDiagName(d.area) : d.area, city: cleanDiagName(d.city),
+    branches: d.branches.map((b) => ({ ...b, name: cleanDiagName(b.name), address: cleanDiagAddress(b.address) || null, city: b.city ? cleanDiagName(b.city) : b.city })) };
+  return NextResponse.json({ success: true, center });
 }

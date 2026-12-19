@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireRole } from '@/lib/auth/guards';
 import { prisma } from '@/lib/prisma';
+import { dhakaDateKey } from '@/lib/tz';
 
 export async function POST(req: Request) {
   const auth = await requireRole(['PHARMACY_OWNER', 'PHARMACY_STAFF', 'SUPER_ADMIN']);
@@ -10,7 +11,9 @@ export async function POST(req: Request) {
         const user = await prisma.user.findFirst({ where: { email: auth.user.email }});
     if (!user) return NextResponse.json({ message: "User not found" }, { status: 404 });
 
-    const today = new Date().toISOString().split("T")[0];
+    // Dhaka calendar date: UTC date is still yesterday before 06:00 Dhaka,
+    // which filed night/early check-ins under the wrong day.
+    const today = dhakaDateKey(new Date());
 
     const active = await prisma.attendance.findFirst({
       where: { userId: user.id, date: today, checkOutTime: null },

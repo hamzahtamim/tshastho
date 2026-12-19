@@ -19,7 +19,7 @@ export default function LabReportPrintPage() {
   }, [id, orderId]);
 
   if (error) return <p className="p-6 text-sm font-semibold text-red-600">{error}</p>;
-  if (!o) return <p className="p-6 text-sm text-slate-500">Loading...</p>;
+  if (!o) return <p className="p-6 text-sm text-slate-500">Loading…</p>;
 
   const th = "border-b border-slate-300 px-2 py-1.5 text-left text-xs font-bold text-slate-700";
   const td = "border-b border-slate-100 px-2 py-1.5 text-sm text-slate-900";

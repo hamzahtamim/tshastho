@@ -57,6 +57,7 @@ export default function AccountSettingsPage() {
     { href: "/diagnostic/payment-setup", icon: CreditCard, label: "Payment Setup", sub: "Online payment methods" },
     { href: "/diagnostic/signers", icon: BadgeCheck, label: "Signatories", sub: "Who signs the reports" },
     { href: "/diagnostic/staff", icon: Users, label: "Staff", sub: "Accounts and permissions" },
+    { href: "/diagnostic/branches", icon: Building2, label: "Branches", sub: "Branch add, switch ar per-branch report" },
   ].filter((l) => hrefs.has(l.href));
 
   return (

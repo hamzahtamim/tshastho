@@ -11,7 +11,8 @@ import { Star, X } from "lucide-react";
 export default function DoctorDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const { t: tr } = useLanguage();
+  const { t: tr, locale } = useLanguage();
+  const bn = locale === "bn";
   const { user } = useAuth();
   const doctorId = params.id as string;
 
@@ -112,12 +113,12 @@ export default function DoctorDetailPage() {
   useEffect(() => {
     if (selectedDate) loadSlots(selectedDate);
   }, [selectedDate]);
-// PART2
 
   
   
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!doctor?.isBookable) return; // reviews only for KYC-verified bookable doctors
     if (!user) { router.push('/login'); return; }
     setSubmittingReview(true);
     try {
@@ -171,6 +172,16 @@ export default function DoctorDetailPage() {
   };
 
   const handleBook = async () => {
+    if (!doctor?.isBookable) {
+      setMessage(doctor?.isClaimedReal
+        ? (bn
+          ? "এই ডাক্তার প্রোফাইলটি দাবি (claim) করেছেন, কিন্তু KYC যাচাই এখনো অ্যাডমিন-অনুমোদিত হয়নি — তাই অনলাইন বুকিং বন্ধ আছে। KYC অনুমোদিত হলেই বুকিং চালু হবে।"
+          : "This doctor has claimed the profile, but KYC verification has not been admin-approved yet — so online booking is closed. Booking will open once KYC is approved.")
+        : (bn
+          ? "এই প্রোফাইলটি এখনো ডাক্তার নিজে দাবি (claim) করেননি এবং KYC-যাচাইকৃত নয় — তাই অনলাইন বুকিং বন্ধ আছে। ডাক্তার প্রোফাইল দাবি করে KYC অনুমোদন পেলেই বুকিং চালু হবে।"
+          : "This profile has not been claimed by the doctor yet and is not KYC-verified — so online booking is closed. Booking will open once the doctor claims the profile and gets KYC approval."));
+      return;
+    }
     if (!user) {
       router.push(`/login?redirect=/doctors/${doctorId}`);
       return;
@@ -199,7 +210,7 @@ export default function DoctorDetailPage() {
 
       const data = await res.json();
       if (res.ok) {
-        setMessage("✅ " + (data.appointment?.serialNo ? "Serial #" + data.appointment.serialNo + " (~" + data.appointment.time + ")" : tr("dp.booked", "Appointment requested! Check your dashboard.")));
+        setMessage("✅ " + (data.appointment?.serialNo ? (bn ? "সিরিয়াল #" : "Serial #") + data.appointment.serialNo + " (~" + data.appointment.time + ")" : tr("dp.booked", "Appointment requested! Check your dashboard.")));
         try {
           const q = new URLSearchParams(window.location.search);
           const hId = q.get("hospital");
@@ -212,7 +223,7 @@ export default function DoctorDetailPage() {
               body: JSON.stringify({ appointmentId: data.appointment.id, branchId: bId }),
             });
             const ld = await lr.json().catch(() => ({}));
-            if (lr.ok && ld.tokenNo) setMessage((prev) => prev + " 🏥 Hospital token #" + ld.tokenNo);
+            if (lr.ok && ld.tokenNo) setMessage((prev) => prev + (bn ? " 🏥 হাসপাতাল টোকেন #" : " 🏥 Hospital token #") + ld.tokenNo);
           }
         } catch {}
         setTimeout(() => router.push("/dashboard/appointments"), 2500);
@@ -227,20 +238,65 @@ export default function DoctorDetailPage() {
     }
   };
 
+  const canReview = doctor?.isBookable === true;
+  // Profile component-gulo ekhon doctor.isClaimedReal diye claimed-kintu-
+  // KYC-unapproved vs unclaimed copy nijei BN/EN-e dekhay; age page theke
+  // DOM-e BN copy bosano hoto, jeta EN mode-eo BN duplicate dekhaito.
+  // Write Review button component-eo disabled (!onWriteReview); ekhane
+  // belt-and-braces hishebe DOM-eo disable rakha holo.
+  useEffect(() => {
+    if (!doctor || canReview) return;
+    const fix = () => {
+      document.querySelectorAll("button, a").forEach((el) => {
+        if (/write (a )?review|রিভিউ (লিখুন|দিন)/i.test(el.textContent || "")) {
+          (el as HTMLButtonElement).disabled = true;
+          el.setAttribute("aria-disabled", "true");
+          el.setAttribute("title", bn ? "শুধু KYC-যাচাইকৃত ডাক্তারের ক্ষেত্রেই রিভিউ দেওয়া যাবে" : "Reviews are open only for KYC-verified doctors");
+          (el as HTMLElement).style.opacity = "0.5";
+          (el as HTMLElement).style.pointerEvents = "none";
+        }
+      });
+    };
+    fix();
+    const obs = new MutationObserver(fix);
+    obs.observe(document.body, { childList: true, subtree: true });
+    const stop = setTimeout(() => obs.disconnect(), 8000);
+    return () => { obs.disconnect(); clearTimeout(stop); };
+  }, [canReview, doctor?.isClaimedReal, bn]);
+
+
   if (loading) return <div className="p-6 text-center text-slate-500">{tr("dp.loading", "Loading...")}</div>;
   if (!doctor) return <div className="p-6 text-center text-slate-500">{tr("dp.notfound", "Doctor not found")}</div>;
 
-  const avgRating = Number(doctor.averageRating || 0).toFixed(1);
-// PART3
+  // Honest rating: no real reviews -> no numeric rating to show.
+  const avgRating = Number(doctor.totalReviews || 0) > 0 ? Number(doctor.averageRating || 0).toFixed(1) : "";
+  // Only claimed + KYC-approved (bookable) doctors take new reviews;
+  // unclaimed listings and claimed-but-KYC-unapproved profiles do not
+  // (server also rejects).
+  const openReview = canReview ? () => setShowReviewModal(true) : undefined;
 
   return (
     <>
+    {!doctor.isBookable && (
+      <div role="status" className="mx-auto mt-4 w-full max-w-6xl px-4">
+        <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
+          {doctor.isClaimedReal
+            ? (bn
+              ? "এই প্রোফাইলটি ডাক্তার নিজে দাবি (claim) করেছেন, কিন্তু KYC যাচাই এখনো অ্যাডমিন-অনুমোদিত হয়নি — তাই অনলাইন অ্যাপয়েন্টমেন্ট বুকিং, ভিজিট ফি ও নতুন রিভিউ বন্ধ আছে। KYC অনুমোদিত হলেই বুকিং চালু হবে; প্রোফাইলটি এখন শুধু তথ্যের জন্য দেখানো হচ্ছে।"
+              : "This profile has been claimed by the doctor, but KYC verification has not been admin-approved yet — so online appointment booking, visit fees and new reviews are closed. Booking will open once KYC is approved; this profile is currently shown for information only.")
+            : (bn
+              ? "এই প্রোফাইলটি এখনো ডাক্তার নিজে দাবি (claim) করেননি এবং KYC-যাচাইকৃত নয় — তাই অনলাইন অ্যাপয়েন্টমেন্ট বুকিং, ভিজিট ফি ও নতুন রিভিউ বন্ধ আছে। ডাক্তার প্রোফাইল দাবি করে KYC অনুমোদন পেলেই বুকিং চালু হবে; প্রোফাইলটি এখন শুধু তথ্যের জন্য দেখানো হচ্ছে।"
+              : "This profile has not been claimed by the doctor yet and is not KYC-verified — so online appointment booking, visit fees and new reviews are closed. Booking will open once the doctor claims the profile and gets KYC approval; this profile is currently shown for information only.")}
+          {" "}{bn ? <>জরুরি অবস্থায় <a href="tel:999" className="font-bold text-red-600">999</a>-এ কল করুন।</> : <>In an emergency, call <a href="tel:999" className="font-bold text-red-600">999</a>.</>}
+        </p>
+      </div>
+    )}
     <div className="hidden min-[960px]:block">
       <DoctorProfileDesktop doctor={doctor} avgRating={avgRating} reviews={reviews} next7Days={next7Days} selectedDate={selectedDate} setSelectedDate={setSelectedDate}
         slots={slots} slotsLoading={slotsLoading} selectedSlot={selectedSlot} setSelectedSlot={setSelectedSlot} setSlotFilter={setSlotFilter}
         consultMode={consultMode} setConsultMode={setConsultMode} bookingType={bookingType} setBookingType={setBookingType}
         paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} booking={booking} handleBook={handleBook} message={message}
-        onWriteReview={() => setShowReviewModal(true)} handleMessage={handleMessage} messaging={messaging} />
+        onWriteReview={openReview as any} handleMessage={handleMessage} messaging={messaging} />
     </div>
     <div className="min-[960px]:hidden">
       <ScrollToHash />
@@ -248,16 +304,16 @@ export default function DoctorDetailPage() {
         slots={slots} slotsLoading={slotsLoading} selectedSlot={selectedSlot} setSelectedSlot={setSelectedSlot} setSlotFilter={setSlotFilter}
         consultMode={consultMode} setConsultMode={setConsultMode} bookingType={bookingType} setBookingType={setBookingType}
         paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} booking={booking} handleBook={handleBook} message={message}
-        onWriteReview={() => setShowReviewModal(true)} handleMessage={handleMessage} messaging={messaging} />
+        onWriteReview={openReview as any} handleMessage={handleMessage} messaging={messaging} />
     </div>
       {/* Review Modal */}
-      {showReviewModal && (
+      {showReviewModal && canReview && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-xl relative">
             <button onClick={() => setShowReviewModal(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
               <X size={20} />
             </button>
-            <h3 className="text-xl font-bold text-slate-800 mb-4">Rate Dr. {doctor.user?.name}</h3>
+            <h3 className="text-xl font-bold text-slate-800 mb-4">{bn ? `${doctor.displayName || doctor.user?.name}-কে রেটিং দিন` : `Rate ${doctor.displayName || doctor.user?.name}`}</h3>
             
             <form onSubmit={handleSubmitReview} className="space-y-4">
               <div>
@@ -277,7 +333,7 @@ export default function DoctorDetailPage() {
                   placeholder={tr("dp.shareExp", "Share your experience...")} />
               </div>
               <button type="submit" disabled={submittingReview} className="w-full bg-blue-600 text-white py-3 rounded-xl font-bold hover:bg-blue-700 transition disabled:opacity-50">
-                {submittingReview ? "Submitting..." : "Submit Review"}
+                {submittingReview ? (bn ? "জমা হচ্ছে..." : "Submitting...") : (bn ? "রিভিউ জমা দিন" : "Submit Review")}
               </button>
             </form>
           </div>

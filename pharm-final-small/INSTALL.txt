@@ -1,6 +1,0 @@
-unzip -o Tshastho_Pharmacy_Final_Small_Issues_Patch.zip -d pharm-final-small
-cp -r pharm-final-small/src/app/api/pharmacy/* src/app/api/pharmacy/
-cp -r pharm-final-small/src/app/pharmacy/* src/app/pharmacy/
-mkdir -p src/lib/pharmacy
-cp pharm-final-small/src/lib/pharmacy/*.ts src/lib/pharmacy/
-npm run dev

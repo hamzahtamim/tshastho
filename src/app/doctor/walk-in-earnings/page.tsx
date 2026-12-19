@@ -26,21 +26,19 @@ export default function WalkInEarningsPage() {
     description: "",
   });
 
-  const getDateRange = () => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    if (filter === "today") return { from: today.toISOString() };
+  // Asia/Dhaka date key — browser timezone jekhanei hok, hisab Dhaka din-e.
+  const getDateRange = (): { from?: string; to?: string } => {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date());
+    const add = (key: string, d: number) => {
+      const [y, m, dd] = key.split("-").map(Number);
+      return new Date(Date.UTC(y, m - 1, dd + d)).toISOString().slice(0, 10);
+    };
+    if (filter === "today") return { from: today, to: today };
     if (filter === "week") {
-      const w = new Date(today);
-      w.setDate(w.getDate() - 6);
-      return { from: w.toISOString() };
+      const dow = new Date(today + "T00:00:00Z").getUTCDay();
+      return { from: add(today, -((dow + 1) % 7)), to: today }; // Shonibar theke
     }
-    if (filter === "month") {
-      const m = new Date();
-      m.setDate(1);
-      m.setHours(0, 0, 0, 0);
-      return { from: m.toISOString() };
-    }
+    if (filter === "month") return { from: today.slice(0, 8) + "01", to: today };
     return {};
   };
 
@@ -49,6 +47,7 @@ export default function WalkInEarningsPage() {
     const range = getDateRange();
     const params = new URLSearchParams();
     if (range.from) params.set("from", range.from);
+    if (range.to) params.set("to", range.to);
     if (chamberFilter) params.set("chamberId", chamberFilter);
 
     const [eRes, cRes] = await Promise.all([
@@ -90,7 +89,6 @@ export default function WalkInEarningsPage() {
     const res = await fetch(`/api/doctor/walk-in-earnings?id=${id}`, { method: "DELETE", credentials: "include" });
     if (res.ok) load();
   };
-// PART2
 
   return (
     <div className="p-4 max-w-5xl mx-auto pb-24">
@@ -113,7 +111,7 @@ export default function WalkInEarningsPage() {
       <div className="bg-gradient-to-br from-green-600 to-emerald-700 rounded-2xl p-5 text-white mb-4 shadow-lg">
         <div className="text-xs text-green-100 mb-1">{tr("px.19f81bcb", "Total (")}{filter})</div>
         <div className="text-3xl font-bold mb-2">৳ {Number(summary.total).toFixed(2)}</div>
-        <div className="text-xs text-green-100">{summary.count}{" "}{tr("px.c2e311d6", "entries")}</div>
+        <div className="text-xs text-green-100">{summary.count}{" "}{tr("px.c2e311d6", "entries")}{summary.truncated ? ` · তালিকায় শেষ ${summary.shown}টি` : ""} · Asia/Dhaka</div>
       </div>
 
       {/* Filters */}
@@ -176,7 +174,7 @@ export default function WalkInEarningsPage() {
                 )}
                 <div className="text-[10px] text-slate-400 mt-1 flex items-center gap-1">
                   <Calendar size={10} />
-                  {new Date(e.earningDate).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}
+                  {new Date(e.earningDate).toLocaleString("en-BD", { timeZone: "Asia/Dhaka", dateStyle: "short", timeStyle: "short" })}
                 </div>
               </div>
               <div className="text-right">

@@ -26,18 +26,19 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const branchId = url.searchParams.get('branchId');
   const dp = url.searchParams.get('date');
   const date = dp && /^\d{4}-\d{2}-\d{2}$/.test(dp) ? dp : dhakaToday();
-
-  if (!branchId) return NextResponse.json({ branches, items: [], date });
-  if (!branches.some((b) => b.id === branchId)) {
-    return errorResponse(ErrorCodes.RESOURCE_NOT_FOUND, 'Not found', 404);
-  }
-
+  const fromP = url.searchParams.get('from'); const toP = url.searchParams.get('to');
+  const from = fromP && /^\d{4}-\d{2}-\d{2}$/.test(fromP) ? fromP : date;
+  const to = toP && /^\d{4}-\d{2}-\d{2}$/.test(toP) ? toP : from;
+  if (branchId && !branches.some((b) => b.id === branchId)) return errorResponse(ErrorCodes.RESOURCE_NOT_FOUND, 'Not found', 404);
+  const branchIds = branchId ? [branchId] : branches.map((b) => b.id);
   const rows = await prisma.hospitalAppointment.findMany({
-    where: { hospitalId: id, branchId, queueDate: date },
-    orderBy: [{ doctorId: 'asc' }, { tokenNo: 'asc' }],
-    take: 500,
+    where: { hospitalId: id, branchId: { in: branchIds }, queueDate: { gte: from, lte: to } },
+    orderBy: [{ queueDate: 'asc' }, { doctorId: 'asc' }, { tokenNo: 'asc' }],
+    take: 1000,
     select: {
       id: true,
+      branchId: true,
+      queueDate: true,
       doctorId: true,
       appointmentId: true,
       tokenNo: true,
@@ -63,6 +64,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     patientName: r.appointment.patient?.name ?? r.appointment.walkInName ?? 'Patient',
     walkIn: !r.appointment.patient,
     cancelled: ['CANCELLED', 'NO_SHOW'].includes(String(r.appointment.status)),
+    status: String(r.appointment.status),
+    date: r.queueDate,
+    branchId: r.branchId,
+    branchName: branches.find((b) => b.id === r.branchId)?.name ?? '',
     doctorId: r.doctorId,
     appointmentId: r.appointmentId,
     patientId: r.appointment.patientId ?? null,

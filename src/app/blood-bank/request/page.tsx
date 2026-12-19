@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation";
 import { Siren, Loader2 } from "lucide-react";
 import { GROUPS, DISTRICTS, divisionOf } from "@/lib/bd-locations";
 import { useAuth } from "@/hooks/useAuth";
+import AuthGateSkeleton from "@/components/blood-bank/AuthGateSkeleton";
 
 const inp = "w-full px-3 py-3 bg-white text-slate-900 placeholder:text-slate-400 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-red-400";
 
 export default function RequestPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [f, setF] = useState({ bloodGroup: "", component: "WHOLE_BLOOD", units: 1, urgency: "TODAY", hospital: "", district: "", upazila: "", patientName: "", contactPhone: "", note: "" });
   const [busy, setBusy] = useState(false);
@@ -75,6 +76,7 @@ export default function RequestPage() {
     } catch { setErr("Network error"); } finally { setBusy(false); }
   }
 
+  if (authLoading) return <AuthGateSkeleton title="Request Blood" />;
   if (!user) return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-3xl p-8 text-center shadow-xl max-w-sm w-full">
@@ -113,7 +115,7 @@ export default function RequestPage() {
         <div className="grid grid-cols-4 gap-2 mt-1 mb-4">
           {GROUPS.map((g) => (
             <button key={g.v} type="button" onClick={() => set("bloodGroup", g.v)}
-              className={`py-2.5 rounded-full font-bold ${f.bloodGroup === g.v ? "bg-red-600 text-white" : "bg-slate-50 border border-slate-200 text-slate-700"}`}>{g.l}</button>
+              className={`py-2.5 rounded-full font-bold ${f.bloodGroup === g.v ? "bg-red-600 text-white" : "bg-slate-50 border border-slate-200 text-slate-700"}`}><bdi dir="ltr">{g.l}</bdi></button>
           ))}
         </div>
 

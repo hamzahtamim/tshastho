@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { isUnlimited } from '@/lib/hospital-plans';
+import { DEFAULT_PLANS, isUnlimited } from '@/lib/hospital-plans';
 
 type Db = Pick<typeof prisma, 'hospitalSubscription' | 'hospitalPlan' | 'hospitalBranch' | 'hospitalDoctor' | 'hospitalMember'>;
 export const TRIAL_DAYS = 30;
@@ -9,7 +9,11 @@ export type LimitKind = 'branches' | 'doctors' | 'staff';
 export async function ensureSubscription(hospitalId: string, db: Db = prisma) {
   const existing = await db.hospitalSubscription.findUnique({ where: { hospitalId }, include: { plan: true } });
   if (existing) return existing;
-  const plans = await db.hospitalPlan.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } });
+  let plans = await db.hospitalPlan.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } });
+  if (plans.length === 0) {
+    for (const p of DEFAULT_PLANS) await (db.hospitalPlan as any).upsert({ where: { code: p.code }, update: {}, create: p });
+    plans = await db.hospitalPlan.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } });
+  }
   if (plans.length === 0) return null;
   const plan = plans.find((p) => p.code === 'GROWTH') ?? plans[0];
   const now = new Date();

@@ -89,7 +89,6 @@ export async function getPublicHospital(slug: string) {
       type: true,
       website: true,
       phone: true,
-      email: true,
       verifiedAt: true,
       isListing: true,
       branches: {

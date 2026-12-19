@@ -28,7 +28,7 @@ export default function BedsPage() {
   const [branch, setBranch] = useState("");
   const [wards, setWards] = useState<Ward[]>([]);
   const [summary, setSummary] = useState({ total: 0, available: 0, occupied: 0, cleaning: 0, maintenance: 0 });
-  const [canManage, setCanManage] = useState(false);
+  const [canManage, setCanManage] = useState(false); const [loading,setLoading]=useState(true);
   const [docs, setDocs] = useState<{ id: string; name: string }[]>([]);
   const [selId, setSelId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -64,10 +64,10 @@ export default function BedsPage() {
       setBranches(d.branches || []);
       setWards(d.wards || []);
       setSummary(d.summary);
-      setCanManage(!!d.canManage);
+      setCanManage(!!d.canManage); setLoading(false);
       if (!branch && d.branches?.length) setBranch(d.branches[0].id);
     } catch {
-      setError("Network error");
+      setError("Network error"); setLoading(false);
     }
   }, [id, branch]);
 
@@ -181,7 +181,7 @@ export default function BedsPage() {
 
       <div className={`${card} mt-4 flex flex-wrap items-center gap-2 p-4`}>
         <select value={branch} onChange={(e) => { setBranch(e.target.value); setSelId(""); }} className={`${input} !w-auto flex-1`}>
-          {branches.map((b) => (
+          {loading && <option value="">Loading branches…</option>}{branches.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
               {b.city ? `, ${b.city}` : ""}
@@ -204,16 +204,16 @@ export default function BedsPage() {
             ))}
           </select>
           <input value={wFloor} onChange={(e) => setWFloor(e.target.value)} placeholder="Floor (optional)" className={input} />
-          <button disabled={busy} onClick={addWard} className={`${btn} bg-blue-600 text-white sm:col-span-3`}>
+          <button disabled={busy || !branch || wName.trim().length<2} onClick={addWard} className={`${btn} bg-blue-600 text-white sm:col-span-3`}>
             Create ward
-          </button>
+          </button><button onClick={()=>setShowWard(false)} className={`${btn} bg-slate-100 text-slate-700 sm:col-span-3`}>Cancel</button>
         </div>
       )}
 
       <div className="mt-3 grid grid-cols-5 gap-2 text-center text-xs">
         {[["Total", summary.total], ["Free", summary.available], ["Occupied", summary.occupied], ["Cleaning", summary.cleaning], ["Repair", summary.maintenance]].map(([l, n]) => (
           <div key={String(l)} className={`${card} p-2`}>
-            <div className="text-lg font-bold text-slate-900">{n}</div>
+            <div className="text-lg font-bold text-slate-900">{loading ? "…" : n}</div>
             <div className="text-slate-600">{l}</div>
           </div>
         ))}
@@ -275,7 +275,7 @@ export default function BedsPage() {
               <input value={bFrom} inputMode="numeric" onChange={(e) => setBFrom(e.target.value)} placeholder="From no." className={input} />
               <input value={bCount} inputMode="numeric" onChange={(e) => setBCount(e.target.value)} placeholder="How many" className={input} />
               <input value={bRate} inputMode="decimal" onChange={(e) => setBRate(e.target.value)} placeholder="Rate/day" className={input} />
-              <button disabled={busy} onClick={addBeds} className={`${btn} bg-blue-600 text-white`}>
+              <button disabled={busy || !bedWard} onClick={addBeds} className={`${btn} bg-blue-600 text-white`}>
                 Add
               </button>
             </div>
@@ -338,7 +338,7 @@ export default function BedsPage() {
                 ))}
               </select>
               <input value={pDiag} onChange={(e) => setPDiag(e.target.value)} placeholder="Diagnosis / reason (optional)" className={`${input} sm:col-span-2`} />
-              <button disabled={busy} onClick={admit} className={`${btn} bg-blue-600 text-white sm:col-span-2`}>
+              <button disabled={busy || pName.trim().length<2} onClick={admit} className={`${btn} bg-blue-600 text-white sm:col-span-2`}>
                 {busy ? "Saving…" : "Admit patient"}
               </button>
             </div>

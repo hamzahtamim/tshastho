@@ -19,10 +19,10 @@ const schema = z.object({
   area: z.string().optional(),
   city: z.string().optional(),
   phone: z.string().optional(),
-  gpsLatitude: z.coerce.number().optional(),
-  gpsLongitude: z.coerce.number().optional(),
+  gpsLatitude: z.coerce.number().min(-90).max(90).optional(),
+  gpsLongitude: z.coerce.number().min(-180).max(180).optional(),
   mapUrl: z.string().optional(),
-  defaultFee: z.coerce.number().min(0).default(0),
+  defaultFee: z.coerce.number().finite().min(0).max(100000).default(0),
   isPrimary: z.boolean().default(false),
   operatingHours: z.string().optional(),
   notes: z.string().optional(),
@@ -39,6 +39,7 @@ export async function GET() {
   const chambers = await prisma.doctorChamber.findMany({
     where: { doctorId: doctor.id, isActive: true },
     orderBy: [{ isPrimary: 'desc' }, { name: 'asc' }],
+    include: { _count: { select: { schedules: { where: { isActive: true } } } } },
   });
 
   return NextResponse.json({ success: true, chambers });
@@ -55,19 +56,25 @@ export async function POST(req: Request) {
     const body = await req.json();
     const data = schema.parse(body);
 
-    // If setting primary, unset others
-    if (data.isPrimary) {
-      await prisma.doctorChamber.updateMany({
-        where: { doctorId: doctor.id },
-        data: { isPrimary: false },
-      });
-    }
-
-    const chamber = await prisma.doctorChamber.create({
-      data: {
-        doctorId: doctor.id,
-        ...data,
+    // Ek-i naam+thikana diye duplicate chamber na (conflict)
+    const dup = await prisma.doctorChamber.findFirst({
+      where: {
+        doctorId: doctor.id, isActive: true,
+        name: { equals: data.name.trim(), mode: 'insensitive' },
+        address: { equals: data.address.trim(), mode: 'insensitive' },
       },
+      select: { id: true },
+    });
+    if (dup) return errorResponse(ErrorCodes.CONFLICT, 'Ei naam o thikanay chamber agei ache. Oita edit korun, notun banaben na.', 409);
+
+    // Prothom chamber automatic primary; primary bodlano transaction-e
+    const existingCount = await prisma.doctorChamber.count({ where: { doctorId: doctor.id, isActive: true } });
+    const makePrimary = data.isPrimary || existingCount === 0;
+    const chamber = await prisma.$transaction(async (tx) => {
+      if (makePrimary) {
+        await tx.doctorChamber.updateMany({ where: { doctorId: doctor.id }, data: { isPrimary: false } });
+      }
+      return tx.doctorChamber.create({ data: { doctorId: doctor.id, ...data, isPrimary: makePrimary } });
     });
 
     return NextResponse.json({ success: true, chamber }, { status: 201 });

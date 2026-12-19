@@ -16,7 +16,17 @@ export function hoursText(b: { is24h?: boolean; openTime?: string | null; closeT
 }
 
 export function joinAddr(...p: (string | null | undefined)[]) {
-  return p.map((x) => (x || "").replace(/\s*,\s*/g, ", ").trim()).filter(Boolean).join(", ");
+  const seen = new Set<string>(); const out: string[] = [];
+  for (const part of p) for (const seg of String(part || "").split(",")) {
+    const t = seg.trim().replace(/\s+/g, " "); const k = t.toLowerCase();
+    if (t && !seen.has(k)) { seen.add(k); out.push(t); }
+  }
+  return out.join(", ");
+}
+export function stockStale(d?: string | null, days = 7) {
+  if (!d) return true;
+  const t = new Date(d).getTime();
+  return !Number.isFinite(t) || Date.now() - t > days * 86400000;
 }
 
 export const STATUS_DOT: Record<string, string> = { AVAILABLE: "bg-emerald-500", LOW: "bg-amber-500", OUT: "bg-slate-300" };

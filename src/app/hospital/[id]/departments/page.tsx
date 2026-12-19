@@ -163,8 +163,8 @@ export default function HospitalDepartmentsPage() {
               <input required minLength={2} maxLength={100} className={field} placeholder="Name (e.g. Cardiology) *" value={name} onChange={(e) => setName(e.target.value)} />
               <input maxLength={100} className={field} placeholder="বাংলা নাম (optional)" value={nameBn} onChange={(e) => setNameBn(e.target.value)} />
             </div>
-            <button type="submit" disabled={busy} className="w-full rounded-2xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
-              {busy ? 'Saving...' : 'Add department'}
+            <button type="submit" disabled={busy || name.trim().length < 2} className="w-full rounded-2xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
+              {busy ? 'Saving…' : 'Add department'}
             </button>
           </form>
 
@@ -190,7 +190,7 @@ export default function HospitalDepartmentsPage() {
         </>
       )}
 
-      {loading && <p className="mt-6 text-sm text-slate-500">Loading...</p>}
+      {loading && <p className="mt-6 text-sm text-slate-500">Loading…</p>}
       {!loading && branchId && depts.length === 0 && !error && (
         <p className="mt-6 text-sm text-slate-500">এই শাখায় এখনো কোনো department নেই।</p>
       )}

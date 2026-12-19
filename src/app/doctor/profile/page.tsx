@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { User, Award, FileText, Plus, X, Upload, Trash2, Save, CheckCircle, Briefcase, Building2, Star, MessageSquare } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
+import { profileStrength } from "@/lib/doctor-seo";
 
 const DOC_TYPES = ["LICENSE", "DEGREE", "CERTIFICATE", "NID", "PHOTO", "OTHER"];
 
 export default function DoctorProfilePage() {
   const { t: tr } = useLanguage();
   const { user } = useAuth();
-  if (user?.role === 'DOCTOR_STAFF') return <div className="p-8 text-center font-bold text-red-500">{tr("px.e166e90e", "Access Denied. You are a staff member. You cannot edit the doctor's profile.")}</div>;
   const [tab, setTab] = useState<"basic" | "specialties" | "qualifications" | "experience" | "awards" | "memberships" | "documents" | "reviews">("basic");
   const [profile, setProfile] = useState<any>(null);
   const [specialties, setSpecialties] = useState<any[]>([]);
@@ -26,7 +26,7 @@ export default function DoctorProfilePage() {
     specialty: "", licenseNumber: "", experience: 0, consultationFee: 0,
     bookingPhone: "", chamberAddress: "", bio: "", gender: "", languages: "",
     hospitalAffiliation: "", subSpecialties: "", onlineAvailable: true, inPersonAvailable: true,
-    onlineFee: "", offlineFee: "", videoIntroUrl: "", emergencyAvailable: false, services: "", insurances: "",
+    onlineFee: "", offlineFee: "", videoIntroUrl: "", emergencyAvailable: false, services: "", insurances: "", degrees: "", district: "",
   });
 
   const [newSpecialty, setNewSpecialty] = useState({ name: "", isPrimary: false });
@@ -78,6 +78,7 @@ export default function DoctorProfilePage() {
           onlineFee: p.doctor.onlineFee?.toString() || "", offlineFee: p.doctor.offlineFee?.toString() || "",
           videoIntroUrl: p.doctor.videoIntroUrl || "", emergencyAvailable: p.doctor.emergencyAvailable ?? false,
           services: p.doctor.services || "", insurances: p.doctor.insurances || "",
+          degrees: p.doctor.degrees || "", district: p.doctor.district || "",
         });
       }
       setSpecialties(s.specialties || []);
@@ -137,10 +138,12 @@ export default function DoctorProfilePage() {
     setSaving(true); setMessage("");
     const res = await fetch("/api/doctor/update-profile", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      credentials: "include", body: JSON.stringify(basicForm),
+      credentials: "include", body: JSON.stringify({ ...basicForm, consultationFee: Number(basicForm.offlineFee) || basicForm.consultationFee }),
     });
+    const saved = await res.json().catch(() => ({}));
     setSaving(false);
-    if (res.ok) setMessage(tr("px.9ef8cf47", "✅ Saved!"));
+    if (res.ok && saved.kyc?.message) { setMessage("⚠️ " + saved.kyc.message); load(); }
+    else if (res.ok) setMessage(tr("px.9ef8cf47", "✅ Saved!"));
     else setMessage(tr("px.23778b5f", "Failed to save"));
     setTimeout(() => setMessage(""), 3000);
   };
@@ -201,14 +204,19 @@ export default function DoctorProfilePage() {
   const saveDocument = async () => {
     if (!newDoc.fileUrl) { setMessage(tr("px.5f7db907", "Please upload a file first")); return; }
     setSaving(true);
-    await fetch("/api/doctor/documents", {
+    const res = await fetch("/api/doctor/documents", {
       method: "POST", headers: { "Content-Type": "application/json" },
       credentials: "include", body: JSON.stringify(newDoc),
     });
+    const data = await res.json().catch(() => ({}));
     setSaving(false);
     setNewDoc({ type: "LICENSE", title: "", fileUrl: "" });
     load();
-    setMessage(tr("px.203babcd", "✅ Document added"));
+    setMessage(
+      data.kyc?.status === "UNDER_REVIEW"
+        ? "✅ Document added — KYC ekhon Under Review. Admin approve na kora porjonto online booking bondho thakbe."
+        : tr("px.203babcd", "✅ Document added")
+    );
     setTimeout(() => setMessage(""), 3000);
   };
 
@@ -300,35 +308,42 @@ export default function DoctorProfilePage() {
   };
 
 
-  // Calculate Profile Completion Percentage
-  let totalPoints = 0;
-  let earnedPoints = 0;
-  
-  // Basic checks (10 points each)
-  if (avatarUrl) earnedPoints += 10;
-  totalPoints += 10;
-  if (signatureUrl) earnedPoints += 10;
-  totalPoints += 10;
-  if (basicForm.bio) earnedPoints += 10;
-  totalPoints += 10;
-  if (basicForm.chamberAddress) earnedPoints += 10;
-  totalPoints += 10;
-  if (basicForm.onlineFee || basicForm.offlineFee) earnedPoints += 10;
-  totalPoints += 10;
-  if (basicForm.services) earnedPoints += 10;
-  totalPoints += 10;
-  if (basicForm.hospitalAffiliation) earnedPoints += 10;
-  totalPoints += 10;
-  
-  // Relation checks (10 points each)
-  if (qualifications.length > 0) earnedPoints += 10;
-  totalPoints += 10;
-  if (experiences.length > 0) earnedPoints += 10;
-  totalPoints += 10;
-  if (documents.length > 0) earnedPoints += 10;
-  totalPoints += 10;
-  
-  const completionPercentage = Math.round((earnedPoints / totalPoints) * 100);
+  // Profile strength: shared weighted calc (lib/doctor-seo) — same % the
+  // API returns. "0" fee / whitespace bio / rejected document / pending
+  // KYC earn nothing; 100% needs KYC approval too.
+  const strength = profileStrength(
+    {
+      ...profile,
+      specialty: basicForm.specialty,
+      bio: basicForm.bio,
+      chamberAddress: basicForm.chamberAddress,
+      district: basicForm.district,
+      degrees: basicForm.degrees,
+      experience: basicForm.experience,
+      services: basicForm.services,
+      hospitalAffiliation: basicForm.hospitalAffiliation,
+      languages: basicForm.languages,
+      subSpecialties: basicForm.subSpecialties,
+      onlineFee: basicForm.onlineFee,
+      offlineFee: basicForm.offlineFee,
+      consultationFee: basicForm.consultationFee,
+      signatureUrl,
+      avatarUrl,
+    },
+    { qualifications: qualifications.length, specialties: specialties.length, documents }
+  );
+  const completionPercentage = strength.percent;
+  const headlineFee = Number(basicForm.offlineFee) || basicForm.consultationFee || 0;
+
+  if (user?.role === 'DOCTOR_STAFF') return <div className="p-8 text-center font-bold text-red-500">{tr("px.e166e90e", "Access Denied. You are a staff member. You cannot edit the doctor's profile.")}</div>;
+  if (loading && !profile) return (
+    <div className="p-4 md:p-6 max-w-4xl mx-auto space-y-4" aria-busy="true">
+      <div className="h-36 animate-pulse rounded-3xl bg-white border border-slate-100" />
+      <div className="h-24 animate-pulse rounded-3xl bg-white border border-slate-100" />
+      <div className="h-64 animate-pulse rounded-3xl bg-white border border-slate-100" />
+      <p className="text-center text-sm font-semibold text-slate-400">Profile লোড হচ্ছে…</p>
+    </div>
+  );
 
   return (
     <div className="p-4 md:p-6 max-w-4xl mx-auto min-h-[80vh] pb-20">
@@ -361,18 +376,22 @@ export default function DoctorProfilePage() {
           <p className="text-blue-600 font-medium">{basicForm.specialty || tr("px.30bca35a", "Specialist")}</p>
           
           <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 mt-3">
-            {/* Premium Status Badge */}
+            {/* KYC status badge (KYC != paid subscription) */}
             {profile?.verificationStatus === "VERIFIED" ? (
               <span className="px-3 py-1 rounded-full text-xs font-bold border bg-green-50 text-green-700 border-green-200 flex items-center gap-1">
-                <CheckCircle size={12} />{" "}{tr("px.aed3b8c6", "Verified")}
+                <CheckCircle size={12} />{" "}KYC Verified — Bookable
               </span>
             ) : profile?.verificationStatus === "REJECTED" ? (
               <span className="px-3 py-1 rounded-full text-xs font-bold border bg-red-50 text-red-700 border-red-200 flex items-center gap-1">
-                <X size={12} />{" "}{tr("px.27eeb7a2", "Rejected")}
+                <X size={12} />{" "}KYC Rejected — Booking Bondho
+              </span>
+            ) : profile?.verificationStatus === "UNDER_REVIEW" ? (
+              <span className="px-3 py-1 rounded-full text-xs font-bold border bg-blue-50 text-blue-700 border-blue-200 flex items-center gap-1">
+                <FileText size={12} />{" "}KYC Under Review
               </span>
             ) : (
               <span className="px-3 py-1 rounded-full text-xs font-bold border bg-amber-50 text-amber-700 border-amber-200 flex items-center gap-1" title={tr("px.ed13796b", "Your profile is under review by Admin")}>
-                <FileText size={12} />{" "}{tr("px.7ba0a4f0", "Pending Approval")}
+                <FileText size={12} />{" "}KYC Pending
               </span>
             )}
             
@@ -411,7 +430,43 @@ export default function DoctorProfilePage() {
           <div className="w-full bg-slate-100 h-2 rounded-full mt-2 overflow-hidden">
             <div className={`h-full rounded-full transition-all duration-1000 ${completionPercentage === 100 ? 'bg-green-500' : 'bg-blue-600'}`} style={{ width: `${completionPercentage}%` }}></div>
           </div>
+          {strength.missing.length > 0 && (
+            <p className="mt-2 flex flex-wrap gap-1.5">
+              {strength.missing.map((m) => (
+                <span key={m.key} className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                  {m.label} (+{m.points}%)
+                </span>
+              ))}
+            </p>
+          )}
         </div>
+      </div>
+
+      {profile && profile.verificationStatus !== "VERIFIED" && (
+        <div role="alert" className={`mb-6 rounded-2xl border p-4 text-sm ${profile.verificationStatus === "REJECTED" ? "border-red-200 bg-red-50 text-red-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}>
+          <p className="font-bold">
+            {profile.verificationStatus === "REJECTED"
+              ? "KYC Rejected — online booking bondho ache."
+              : profile.verificationStatus === "UNDER_REVIEW"
+                ? "KYC Under Review — admin approve na kora porjonto online booking bondho thakbe."
+                : "KYC Pending — approve na hole online booking chalu hobe na."}
+          </p>
+          {profile.adminNote && <p className="mt-1 text-xs font-medium opacity-80">Admin note: {profile.adminNote}</p>}
+          <button onClick={() => setTab("documents")} className="mt-2 rounded-xl bg-slate-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-900">
+            BMDC License / NID upload korun
+          </button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6">
+        {[
+          { href: "/doctor/chambers", label: "🏥 Chamber" },
+          { href: "/doctor/schedule", label: "🗓️ Schedule ও Slot" },
+          { href: "/doctor/reviews", label: "⭐ Review" },
+          { href: "/doctor/settings", label: "⚙️ সব Settings" },
+        ].map((l) => (
+          <a key={l.href} href={l.href} className="bg-white border border-slate-200 hover:border-blue-300 hover:text-blue-700 rounded-2xl px-3 py-3 text-center text-xs font-bold text-slate-700 shadow-sm transition">{l.label}</a>
+        ))}
       </div>
 
       <div className="flex overflow-x-auto gap-2 pb-2 mb-6 scrollbar-hide">
@@ -449,14 +504,26 @@ export default function DoctorProfilePage() {
                 className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder={tr("px.4f8a3170", "BMDC-XXXXX")} />
             </div>
             <div>
+              <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase">Degrees (MBBS, FCPS…)</label>
+              <input value={basicForm.degrees} onChange={(e) => setBasicForm({ ...basicForm, degrees: e.target.value })}
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="MBBS, FCPS (Medicine)" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase">District / জেলা</label>
+              <input value={basicForm.district} onChange={(e) => setBasicForm({ ...basicForm, district: e.target.value })}
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="Dhaka" />
+            </div>
+            <div>
               <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase">{tr("px.d28199d5", "Experience (Years)")}</label>
               <input type="number" value={basicForm.experience} onChange={(e) => setBasicForm({ ...basicForm, experience: Number(e.target.value) })}
                 className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase">{tr("px.747e5765", "Consultation Fee (৳)")}</label>
-              <input type="number" value={basicForm.consultationFee} onChange={(e) => setBasicForm({ ...basicForm, consultationFee: Number(e.target.value) })}
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+              <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase">রোগী list-এ যে fee দেখবে (৳)</label>
+              <div className="w-full px-4 py-3 bg-blue-50 border border-blue-100 rounded-xl text-sm font-black text-blue-700">
+                ৳{headlineFee || "—"} <span className="text-[11px] font-semibold text-blue-500">= নিচের চেম্বার (offline) fee</span>
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">আলাদা করে বসাতে হয় না — offline fee বদলালেই list, profile ও booking-এর fee একসাথে বদলাবে।</p>
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase">{tr("px.d91bbf1b", "Booking Phone")}</label>
@@ -504,12 +571,12 @@ export default function DoctorProfilePage() {
             <div>
               <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase">{tr("px.7dbe622f", "Online Fee (৳)")}</label>
               <input type="number" value={basicForm.onlineFee} onChange={(e) => setBasicForm({ ...basicForm, onlineFee: e.target.value })}
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="e.g. 300" />
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="e.g. 500 — video consultation" min="0" />
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase">{tr("px.966c608b", "Offline Fee (৳)")}</label>
               <input type="number" value={basicForm.offlineFee} onChange={(e) => setBasicForm({ ...basicForm, offlineFee: e.target.value })}
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="e.g. 500" />
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="e.g. 700 — chamber-e boshe dekha" min="0" />
             </div>
             <div className="md:col-span-2">
               <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase">{tr("px.cd7657a9", "Video Intro URL (YouTube)")}</label>
@@ -799,6 +866,9 @@ export default function DoctorProfilePage() {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-bold text-slate-800 truncate">{d.title || d.type}</p>
                   <p className="text-xs text-slate-500">{d.type}</p>
+                  {d.status === "REJECTED" && (d.rejectionReason || d.notes) && (
+                    <p className="text-xs font-semibold text-red-600">Admin note: {d.rejectionReason || d.notes}</p>
+                  )}
                 </div>
                 <span className={`px-2 py-1 rounded-full text-[10px] font-bold border ${verifColor(d.status)}`}>{d.status}</span>
                 <button onClick={() => deleteDocument(d.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition"><Trash2 size={18} /></button>

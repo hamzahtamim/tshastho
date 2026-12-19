@@ -38,7 +38,7 @@ function MCard({ c }: { c: DiagCard }) {
             {c.badge && <span className="inline-flex items-center gap-1 h-[22px] px-2 rounded-full bg-emerald-100 text-emerald-700 text-[10.5px] font-extrabold">{c.badge === "Top Rated" ? <Trophy size={11} /> : c.badge === "Popular" ? <Flame size={11} /> : <ShieldCheck size={11} />}{c.badge}</span>}
             {c.international && <span className="inline-flex items-center gap-1 h-[22px] px-2 rounded-full bg-indigo-100 text-indigo-700 text-[10.5px] font-extrabold"><Globe size={11} />{t("dg.intl", "International")}</span>}
           </p>
-          <p className="mt-1 flex items-start gap-1.5 text-[12.5px] text-slate-700 leading-snug"><MapPin size={13} className="text-blue-600 shrink-0 mt-0.5" /><span className="line-clamp-2">{[c.address, c.city].filter(Boolean).join(", ")}</span></p>
+          <p className="mt-1 flex items-start gap-1.5 text-[12.5px] text-slate-700 leading-snug"><MapPin size={13} className="text-blue-600 shrink-0 mt-0.5" /><span className="line-clamp-2">{c.address || c.city}</span></p>
         </div>
       </div>
       {(cats.length > 0 || c.certs.length > 0) && <div className="mt-2 flex gap-1.5 overflow-hidden">

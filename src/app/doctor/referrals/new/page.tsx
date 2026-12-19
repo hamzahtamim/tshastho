@@ -32,9 +32,19 @@ export default function NewReferralPage() {
 
   useEffect(() => {
     if (!user) return;
-    fetch("/api/doctors?limit=200", { credentials: "include" })
-      .then(r => r.json())
-      .then(d => setDoctors(d.doctors || []));
+    // Server search: mot doctor onek, prothom 200 diye khujle baki pawa jeto na.
+    const t = setTimeout(() => {
+      const q = doctorSearch.trim();
+      fetch("/api/doctors?limit=50" + (q ? "&q=" + encodeURIComponent(q) : ""), { credentials: "include" })
+        .then(r => r.json())
+        .then(d => setDoctors(d.doctors || []))
+        .catch(() => {});
+    }, 300);
+    return () => clearTimeout(t);
+  }, [user, doctorSearch]);
+
+  useEffect(() => {
+    if (!user) return;
 
     // Load local patients for this doctor
     fetch("/api/doctor/local-patients", { credentials: "include" })
@@ -64,19 +74,16 @@ export default function NewReferralPage() {
     if (res.ok) {
       router.push("/doctor/referrals");
     } else {
-      setMessage(data.message || tr("px.09fef5d8", "Failed"));
+      setMessage(data.message || data.error || tr("px.09fef5d8", "Failed"));
     }
   };
 
-  const filteredDoctors = doctors.filter(d =>
-    !doctorSearch || d.user?.name?.toLowerCase().includes(doctorSearch.toLowerCase()) ||
-    d.specialty?.toLowerCase().includes(doctorSearch.toLowerCase())
-  );
+  // Nijeke refer kora jabe na; account-charha directory doctor-o na (user thakte hobe).
+  const filteredDoctors = doctors.filter(d => d.user?.id && d.user.id !== user?.id);
 
   const filteredPatients = patients.filter(p =>
     !patientSearch || p.name?.toLowerCase().includes(patientSearch.toLowerCase())
   );
-// PART2
 
   return (
     <div className="min-h-screen bg-slate-50 pb-32">
@@ -99,7 +106,7 @@ export default function NewReferralPage() {
                 <Stethoscope className="text-white" size={18} />
               </div>
               <div className="flex-1">
-                <div className="font-medium text-slate-800">{tr("px.ff9676a8", "Dr.")}{" "}{selectedDoctor.user?.name}</div>
+                <div className="font-medium text-slate-800">{tr("px.ff9676a8", "Dr.")}{" "}{selectedDoctor.displayName || selectedDoctor.user?.name}</div>
                 <div className="text-xs text-slate-500">{selectedDoctor.specialty}</div>
               </div>
               <button type="button" onClick={() => setSelectedDoctor(null)} className="text-xs text-blue-600 font-medium">{tr("px.64fbd995", "Change")}</button>
@@ -209,7 +216,7 @@ export default function NewReferralPage() {
                       <Stethoscope className="text-blue-600" size={14} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium truncate">{tr("px.ff9676a8", "Dr.")}{" "}{d.user?.name}</div>
+                      <div className="text-sm font-medium truncate">{tr("px.ff9676a8", "Dr.")}{" "}{d.displayName || d.user?.name}</div>
                       <div className="text-xs text-slate-500 truncate">{d.specialty}</div>
                     </div>
                   </button>

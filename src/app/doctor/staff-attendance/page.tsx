@@ -28,7 +28,7 @@ export default function StaffAttendanceDashboard() {
   }, [user]);
 
   if (loading) return <div className="p-6 text-center text-slate-500">{tr("px.b04ba49f", "Loading...")}</div>;
-  if (!data) return <div className="p-6 text-center text-slate-500">{tr("px.d802d232", "No data")}</div>;
+  if (!data || !Array.isArray(data.staff)) return <div className="p-6 text-center text-slate-500">{data?.message || data?.error || tr("px.d802d232", "No data")} <button onClick={load} className="text-blue-600 font-bold underline">Retry</button></div>;
 
   const presentCount = data.staff.filter((s: any) => s.attendance?.isPresent).length;
   const totalCount = data.staff.length;
@@ -75,7 +75,7 @@ export default function StaffAttendanceDashboard() {
       </div>
 
       {/* Live Staff List */}
-      <h2 className="text-sm font-bold text-slate-600 mb-2">{tr("px.9423e5be", "Today —")}{" "}{new Date(data.today).toLocaleDateString()}</h2>
+      <h2 className="text-sm font-bold text-slate-600 mb-2">{tr("px.9423e5be", "Today —")}{" "}{data.today}</h2>
 
       {data.staff.length === 0 ? (
         <div className="bg-white p-8 text-center rounded-2xl">
@@ -142,7 +142,7 @@ export default function StaffAttendanceDashboard() {
                     <div className="bg-green-50 p-2 rounded-lg">
                       <div className="text-green-700 text-[10px]">{tr("px.aef36502", "In")}</div>
                       <div className="font-bold text-slate-800">
-                        {new Date(att.checkInAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        {new Date(att.checkInAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" })}
                       </div>
                       {att.chamber && (
                         <div className="text-[9px] text-slate-500 truncate">{att.chamber}</div>
@@ -152,7 +152,7 @@ export default function StaffAttendanceDashboard() {
                       <div className="text-slate-500 text-[10px]">{tr("px.220e06ba", "Out")}</div>
                       <div className="font-bold text-slate-800">
                         {att.checkOutAt
-                          ? new Date(att.checkOutAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                          ? new Date(att.checkOutAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" })
                           : "—"}
                       </div>
                     </div>

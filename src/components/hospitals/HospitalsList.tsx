@@ -8,7 +8,7 @@ import MobileTopBar from "@/components/doctors/MobileTopBar";
 import PatientBottomNav from "@/components/doctors/PatientBottomNav";
 import { Art } from "@/components/doctors/art";
 import type { HospitalCardData } from "@/lib/hospital-view";
-import { BADGE_STYLE, BuildingArt, Cover, HospitalNav, TrustStrip, deptIcon, typeLabel, useSavedHospitals } from "./shared";
+import { BADGE_STYLE, BuildingArt, Cover, TrustStrip, deptIcon, typeLabel, useSavedHospitals } from "./shared";
 
 type Props = {
   items: HospitalCardData[]; total: number; page: number; pages: number; pageSize: number;
@@ -22,14 +22,15 @@ const panel = "rounded-[24px] bg-white border border-slate-100 shadow-[0_8px_30p
 /* ---------------- one hospital card ---------------- */
 function HCardView({ h, saved, onSave, row = false }: { h: HospitalCardData; saved: boolean; onSave: () => void; row?: boolean }) {
   const { t } = useLanguage();
-  const bs = h.badge ? BADGE_STYLE[h.badge] : null;
+  const showBadge = h.badge && (h.badge !== "Top Rated" || h.reviews > 0);
+  const bs = showBadge ? BADGE_STYLE[h.badge as keyof typeof BADGE_STYLE] : null;
   const icons = (h.departments.length > 0 ? h.departments : h.services).slice(0, 5);
   const extra = (h.departments.length > 0 ? h.departments.length : h.services.length) - icons.length;
   return (
     <article className={`group relative overflow-hidden ${panel} transition hover:shadow-[0_16px_44px_rgba(30,64,175,0.16)] hover:-translate-y-0.5 ${row ? "flex flex-row" : "flex flex-col"}`}>
       <Link href={`/hospitals/${h.slug}`} className="absolute inset-0 z-[1]" aria-label={h.name} />
       <Cover src={h.cover} className={row ? "w-[300px] shrink-0" : "h-[168px]"}>
-        {bs && h.badge && <span className={`absolute top-3 start-3 inline-flex items-center gap-1.5 h-8 px-3 rounded-full ${bs.cls} text-white text-[12.5px] font-extrabold shadow-md`}><bs.Icon size={14} className={h.badge === "Top Rated" ? "fill-white" : ""} />{h.badge}</span>}
+        {bs && showBadge && <span className={`absolute top-3 start-3 inline-flex items-center gap-1.5 h-8 px-3 rounded-full ${bs.cls} text-white text-[12.5px] font-extrabold shadow-md`}><bs.Icon size={14} className={h.badge === "Top Rated" ? "fill-white" : ""} />{h.badge}</span>}
         <button type="button" onClick={onSave} aria-pressed={saved} aria-label={saved ? t("hp.unsave", "Remove from saved hospitals") : t("hp.save", "Save hospital")}
           className="absolute z-[2] top-2.5 end-2.5 h-10 w-10 rounded-full bg-white/95 shadow flex items-center justify-center active:scale-90 transition"><Heart size={21} className={saved ? "text-red-500 fill-red-500" : "text-slate-500"} /></button>
         {h.logo && <img src={h.logo} alt="" className="absolute bottom-3 start-3 h-12 w-12 rounded-2xl object-cover bg-white ring-2 ring-white shadow-md" />}
@@ -60,7 +61,8 @@ function HCardView({ h, saved, onSave, row = false }: { h: HospitalCardData; sav
 /* ---------------- compact phone card ---------------- */
 function MCard({ h, saved, onSave }: { h: HospitalCardData; saved: boolean; onSave: () => void }) {
   const { t } = useLanguage();
-  const bs = h.badge ? BADGE_STYLE[h.badge] : null;
+  const showBadge = h.badge && (h.badge !== "Top Rated" || h.reviews > 0);
+  const bs = showBadge ? BADGE_STYLE[h.badge as keyof typeof BADGE_STYLE] : null;
   const chips = (h.departments.length > 0 ? h.departments : h.services).slice(0, 3);
   const status = h.is24x7 ? { l: t("hp.open247", "Open 24/7"), c: "text-emerald-700", I: Clock } : h.emergency ? { l: t("hp.emergencyAvail", "Emergency available"), c: "text-red-600", I: Siren } : h.doctors > 0 ? { l: `${h.doctors} ${t("hp.doctorsShort", "Doctors")}`, c: "text-blue-700", I: Stethoscope } : null;
   return (
@@ -79,7 +81,7 @@ function MCard({ h, saved, onSave }: { h: HospitalCardData; saved: boolean; onSa
           <p className="mt-1 flex items-center gap-1.5 text-[12.5px] flex-wrap">
             {h.reviews > 0 ? (<><Star size={14} className="text-amber-400 fill-amber-400" /><b className="text-slate-900">{h.rating.toFixed(1)}</b><span className="text-slate-600">({h.reviews >= 1000 ? `${(h.reviews / 1000).toFixed(1)}k` : h.reviews} {t("hp.reviews", "reviews")})</span></>)
               : <span className="text-slate-500">{t("hp.noReviews", "No reviews yet")}</span>}
-            {bs && h.badge && <span className={`inline-flex items-center gap-1 h-[22px] px-2 rounded-full text-[10.5px] font-extrabold text-white ${bs.cls}`}><bs.Icon size={11} className={h.badge === "Top Rated" ? "fill-white" : ""} />{h.badge}</span>}
+            {bs && showBadge && <span className={`inline-flex items-center gap-1 h-[22px] px-2 rounded-full text-[10.5px] font-extrabold text-white ${bs.cls}`}><bs.Icon size={11} className={h.badge === "Top Rated" ? "fill-white" : ""} />{h.badge}</span>}
           </p>
           {(h.city || h.address) && <p className="mt-1 flex items-center gap-1 text-[12.5px] text-slate-700"><MapPin size={13} className="text-blue-600 shrink-0" /><span className="truncate">{h.address && h.city ? `${h.address.split(",")[0]}, ${h.city}` : h.city || h.address}</span></p>}
           {chips.length > 0 && <div className="mt-1.5 flex gap-1.5 overflow-hidden">{chips.map((n) => <span key={n} className="shrink-0 max-w-[96px] truncate h-6 px-2.5 rounded-full bg-blue-50 border border-blue-100 text-blue-800 text-[11px] font-semibold flex items-center">{n}</span>)}</div>}
@@ -144,7 +146,9 @@ export default function HospitalsList(p: Props) {
   const areas = p.area && !p.areas.includes(p.area) ? [p.area, ...p.areas] : p.areas;
   const field = "w-full h-12 rounded-2xl border border-slate-200 bg-white px-4 text-[15px] text-slate-800 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500";
   const chip = (on: boolean) => `h-10 px-4 rounded-full text-[13px] font-bold border whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer select-none transition ${on ? "bg-blue-600 border-blue-600 text-white" : "bg-white border-slate-200 text-slate-700"} has-[:checked]:bg-blue-600 has-[:checked]:border-blue-600 has-[:checked]:text-white`;
-  const sortLabel: Record<string, string> = { popular: t("hp.sortPopular", "Most Popular"), rating: t("hp.sortRating", "Top Rated"), doctors: t("hp.sortDoctors", "Most doctors"), name: t("hp.sortName", "Name A–Z") };
+  const anyReviews = p.items.some((h: any) => h.reviews > 0);
+  const sortLabel: Record<string, string> = { popular: t("hp.sortPopular", "Most Popular"), ...(anyReviews ? { rating: t("hp.sortRating", "Top Rated") } : {}), doctors: t("hp.sortDoctors", "Most doctors"), name: t("hp.sortName", "Name A–Z") };
+  const hasReviews = p.items.some((h: any) => h.reviews > 0) || p.minRating > 0;
   const ratings: [string, number][] = [[t("hp.allRatings", "All Ratings"), 0], ["4.5+ " + t("hp.stars", "Stars"), 4.5], ["4.0+ " + t("hp.stars", "Stars"), 4], ["3.5+ " + t("hp.stars", "Stars"), 3.5]];
   const shownDepts = moreDepts ? p.deptOptions : p.deptOptions.filter((x, i) => i < 4 || p.depts.includes(x));
   const empty = (
@@ -160,7 +164,6 @@ export default function HospitalsList(p: Props) {
   return (<>
     {/* ================= DESKTOP ================= */}
     <div className="hidden min-[960px]:block min-h-screen" style={bg}>
-      <HospitalNav onSearch={focusSearch} />
       <main className="max-w-[1680px] mx-auto px-6 xl:px-8 pt-5 pb-10">
         {/* banner */}
         <section className="relative overflow-hidden rounded-[30px] min-h-[270px] bg-gradient-to-r from-blue-950 via-blue-800 to-blue-600 shadow-[0_18px_50px_rgba(30,64,175,0.28)]">
@@ -192,8 +195,8 @@ export default function HospitalsList(p: Props) {
               <label className="relative block"><select form="hf-d" name="area" defaultValue={p.area} className="w-full h-11 rounded-2xl border border-slate-200 bg-white ps-4 pe-9 text-[14px] font-semibold text-slate-800 appearance-none"><option value="">{t("hp.allAreas", "All Areas")}</option>{areas.map((c) => <option key={c} value={c}>{c}</option>)}</select><ChevronDown size={16} className="absolute end-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" /></label></fieldset>}
             {p.typeOptions.length > 0 && <fieldset><legend className={legend}><Building2 size={16} className="text-blue-600" />{t("hp.type", "Hospital Type")}</legend>
               <div className="space-y-2">{p.typeOptions.map((x) => <label key={x} className="flex items-center gap-2.5 text-[14px] text-slate-700 cursor-pointer"><input form="hf-d" type="checkbox" name="type" value={x} defaultChecked={p.types.includes(x)} className="h-4 w-4 rounded border-slate-300 accent-blue-600" />{typeLabel(x)}</label>)}</div></fieldset>}
-            <fieldset><legend className={legend}><Star size={16} className="text-amber-400 fill-amber-400" />{t("hp.rating", "Rating")}</legend>
-              <div className="space-y-2">{ratings.map(([l, v]) => <label key={v} className="flex items-center gap-2.5 text-[14px] text-slate-700 cursor-pointer"><input form="hf-d" type="radio" name="rating" value={v || ""} defaultChecked={p.minRating === v} className="h-4 w-4 accent-blue-600" />{l}</label>)}</div></fieldset>
+            {hasReviews && <fieldset><legend className={legend}><Star size={16} className="text-amber-400 fill-amber-400" />{t("hp.rating", "Rating")}</legend>
+              <div className="space-y-2">{ratings.map(([l, v]) => <label key={v} className="flex items-center gap-2.5 text-[14px] text-slate-700 cursor-pointer"><input form="hf-d" type="radio" name="rating" value={v || ""} defaultChecked={p.minRating === v} className="h-4 w-4 accent-blue-600" />{l}</label>)}</div></fieldset>}
             <fieldset><legend className={legend}><Siren size={16} className="text-blue-600" />{t("hp.availability", "Availability")}</legend>
               <div className="space-y-2">
                 <label className="flex items-center gap-2.5 text-[14px] text-slate-700 cursor-pointer"><input form="hf-d" type="checkbox" name="emergency" value="1" defaultChecked={p.emergency} className="h-4 w-4 rounded accent-blue-600" />{t("hp.emergency", "Emergency")}</label>
@@ -285,7 +288,7 @@ export default function HospitalsList(p: Props) {
           {areas.length > 0 && <label className="relative block"><span className="flex items-center gap-2.5 h-12 px-3.5 rounded-2xl border border-slate-200 bg-white text-[15px] text-slate-800"><MapPin size={18} className="text-slate-400 shrink-0" /><span className="flex-1 truncate font-semibold">{p.area || t("hp.allAreas", "All Areas")}</span><ChevronDown size={17} className="text-slate-500" /></span>
             <select name="area" defaultValue={p.area} className={sel}><option value="">{t("hp.allAreas", "All Areas")}</option>{areas.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>}
           {p.typeOptions.length > 0 && <div><p className="text-[12.5px] font-extrabold text-slate-800 mb-1.5">{t("hp.type", "Hospital Type")}</p><div className="flex flex-wrap gap-2">{p.typeOptions.map((x) => <label key={x} className={chip(p.types.includes(x))}><input type="checkbox" name="type" value={x} defaultChecked={p.types.includes(x)} className="sr-only" />{typeLabel(x)}</label>)}</div></div>}
-          <div><p className="text-[12.5px] font-extrabold text-slate-800 mb-1.5">{t("hp.rating", "Rating")}</p><div className="flex flex-wrap gap-2">{ratings.map(([l, v]) => <label key={v} className={chip(p.minRating === v)}><input type="radio" name="rating" value={v || ""} defaultChecked={p.minRating === v} className="sr-only" />{l}</label>)}</div></div>
+          {hasReviews && <div><p className="text-[12.5px] font-extrabold text-slate-800 mb-1.5">{t("hp.rating", "Rating")}</p><div className="flex flex-wrap gap-2">{ratings.map(([l, v]) => <label key={v} className={chip(p.minRating === v)}><input type="radio" name="rating" value={v || ""} defaultChecked={p.minRating === v} className="sr-only" />{l}</label>)}</div></div>}
           <div><p className="text-[12.5px] font-extrabold text-slate-800 mb-1.5">{t("hp.availability", "Availability")}</p><div className="flex flex-wrap gap-2">
             <label className={chip(p.emergency)}><input type="checkbox" name="emergency" value="1" defaultChecked={p.emergency} className="sr-only" />{t("hp.emergency", "Emergency")}</label>
             <label className={chip(p.is24x7)}><input type="checkbox" name="is24x7" value="1" defaultChecked={p.is24x7} className="sr-only" />{t("hp.open247", "Open 24/7")}</label></div></div>
@@ -304,7 +307,7 @@ export default function HospitalsList(p: Props) {
           [t("hp.topRated", "Top Rated"), href(1, { rating: p.minRating >= 4.5 ? null : "4.5" }), p.minRating >= 4.5, Star, ""],
           [t("hp.emergency", "Emergency"), href(1, { emergency: p.emergency ? null : "1" }), p.emergency, Siren, ""],
           [t("hp.open247", "Open 24/7"), href(1, { is24x7: p.is24x7 ? null : "1" }), p.is24x7, Clock, ""],
-        ] as [string, string, boolean, LucideIcon, string][]).map(([l, h, on, I, c], i) => (
+        ] as [string, string, boolean, LucideIcon, string][]).filter((_, i) => i !== 1 || hasReviews).map(([l, h, on, I, c], i) => (
           <Link key={i} href={h} aria-current={on ? "true" : undefined} className={`h-[70px] rounded-2xl flex flex-col items-center justify-center gap-1 text-center border transition active:scale-95 ${on ? "bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-600/30" : "bg-white border-white text-slate-800 shadow-[0_4px_16px_rgba(30,64,175,0.10)]"}`}>
             <I size={22} className={on ? "text-white" : i === 1 ? "text-amber-500 fill-amber-400" : i === 2 ? "text-red-500" : "text-blue-600"} />
             <span className="text-[12px] font-bold leading-none whitespace-nowrap">{l}{c && <span className="font-semibold opacity-90"> {c}</span>}</span>

@@ -156,7 +156,7 @@ export function BranchForm({
       </div>
       <div className="flex gap-2">
         <button type="submit" disabled={busy} className="flex-1 rounded-2xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
-          {busy ? 'Saving...' : submitLabel}
+          {busy ? 'Saving…' : submitLabel}
         </button>
         <button type="button" onClick={onCancel} className="rounded-2xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700">
           Cancel

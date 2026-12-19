@@ -10,6 +10,7 @@ export default function ReferralsPage() {
   const { t: tr } = useLanguage();
   const { user } = useAuth();
   const [cases, setCases] = useState<any[]>([]);
+  const [counts, setCounts] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [dir, setDir] = useState<"sent" | "received">("sent");
   const [selected, setSelected] = useState<any>(null);
@@ -22,7 +23,7 @@ export default function ReferralsPage() {
     setLoading(true);
     const res = await fetch(`/api/doctor/referrals?dir=${dir}`, { credentials: "include" });
     const data = await res.json();
-    setCases(data.cases || []);
+    setCases(data.cases || []); setCounts(data.counts || null);
     setLoading(false);
   };
 
@@ -43,7 +44,7 @@ export default function ReferralsPage() {
     });
     setProcessing(false);
     if (res.ok) { setSelected(null); setNotes(""); setReason(""); setAction(""); load(); }
-    else alert(tr("px.09fef5d8", "Failed"));
+    else { const d = await res.json().catch(() => ({})); alert(d.message || d.error || tr("px.09fef5d8", "Failed")); }
   };
 
   const statusColor = (s: string) => {
@@ -81,11 +82,11 @@ export default function ReferralsPage() {
         <button onClick={() => setDir("sent")}
           className={`flex-1 py-2 rounded-xl text-sm font-medium ${
             dir === "sent" ? "bg-blue-600 text-white" : "bg-white border border-slate-200"
-          }`}>{tr("px.35f49dcf", "Sent")}</button>
+          }`}>{tr("px.35f49dcf", "Sent")}{counts ? ` (${counts.sent})` : ""}</button>
         <button onClick={() => setDir("received")}
           className={`flex-1 py-2 rounded-xl text-sm font-medium ${
             dir === "received" ? "bg-blue-600 text-white" : "bg-white border border-slate-200"
-          }`}>{tr("px.27548c4f", "Received")}</button>
+          }`}>{tr("px.27548c4f", "Received")}{counts ? ` (${counts.received})` : ""}</button>
       </div>
 
       {loading ? (
@@ -126,7 +127,7 @@ export default function ReferralsPage() {
               )}
 
               <div className="text-[10px] text-slate-400 mb-2">
-                {new Date(c.createdAt).toLocaleString()}
+                {new Date(c.createdAt).toLocaleString("en-BD", { timeZone: "Asia/Dhaka" })}
               </div>
 
               {/* Actions */}

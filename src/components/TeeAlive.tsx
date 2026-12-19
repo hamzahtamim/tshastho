@@ -54,7 +54,7 @@ const ALT: Partial<Record<TeeMode, TeeMode>> = {
 const animOf = (m: TeeMode) => CLIP[m].replace(".webm", ".webp");
 
 export default function TeeAlive({ mode, facing = 1 }: { mode: TeeMode; facing?: number }) {
-  const [layers, setLayers] = useState<[string, string]>(["", ""]);
+  const [layers, setLayers] = useState<[string, string]>([FALLBACK[mode], ""]);
   const [front, setFront] = useState(0);
   const frontRef = useRef(0);
   const cur = useRef("");
@@ -98,6 +98,5 @@ export default function TeeAlive({ mode, facing = 1 }: { mode: TeeMode; facing?:
           pointerEvents: "none", userSelect: "none",
         }} />
       ))}
-    </div>
-  );
+    </div>  );
 }

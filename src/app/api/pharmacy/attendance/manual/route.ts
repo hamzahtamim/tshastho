@@ -19,8 +19,13 @@ export async function POST(req: Request) {
     const user = await prisma.user.findFirst({ where: { email } });
     if (!user) return NextResponse.json({ message: "User not found" }, { status: 404 });
 
-    const pharmacy = await prisma.pharmacy.findFirst({ where: { userId: user.id } });
-    if (!pharmacy) return NextResponse.json({ message: "Pharmacy not found" }, { status: 404 });
+    let pharmacyId = (user as any).parentPharmacyId || null;
+    if (!pharmacyId) {
+      const found = await prisma.pharmacy.findFirst({ where: { userId: user.id } });
+      pharmacyId = found?.id || null;
+    }
+    if (!pharmacyId) return NextResponse.json({ message: "Pharmacy not found" }, { status: 404 });
+    const pharmacy = { id: pharmacyId };
 
     // Check duplicate
     const existing = await prisma.attendance.findFirst({
@@ -30,13 +35,15 @@ export async function POST(req: Request) {
       await prisma.attendance.delete({ where: { id: existing.id } });
     }
 
-    // Combine date + time
-    const checkInDateTime = new Date(date + "T" + checkInTime + ":00");
+    // Combine date + time as Dhaka wall clock (+06:00); a bare local-time
+    // parse on a UTC server stored 09:00 as 15:00 Dhaka.
+    const hhmm = (t: string) => String(t).slice(0, 5);
+    const checkInDateTime = new Date(`${date}T${hhmm(checkInTime)}:00+06:00`);
     let checkOutDateTime = null;
     let totalHours: any = null;
 
     if (checkOutTime) {
-      checkOutDateTime = new Date(date + "T" + checkOutTime + ":00");
+      checkOutDateTime = new Date(`${date}T${hhmm(checkOutTime)}:00+06:00`);
       const hrs = (checkOutDateTime.getTime() - checkInDateTime.getTime()) / (1000 * 60 * 60);
       totalHours = hrs.toFixed(2);
     }

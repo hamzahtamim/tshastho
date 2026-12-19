@@ -34,7 +34,13 @@ export default function DoctorPatientsPage() {
   );
 
   if (loading) {
-    return <div className="p-10 text-center text-slate-500">{tr("px.f6609077", "Loading patients...")}</div>;
+    return (<div className="p-4 md:p-6 max-w-5xl mx-auto min-h-[80vh]" aria-busy="true">
+      <div className="h-8 w-48 animate-pulse rounded-lg bg-slate-200 mb-2" />
+      <div className="h-4 w-72 animate-pulse rounded bg-slate-100 mb-6" />
+      <div className="h-24 animate-pulse rounded-2xl bg-slate-200 mb-6" />
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {[1,2,3,4,5,6].map((i)=>(<div key={i} className="h-52 animate-pulse rounded-2xl bg-slate-100" />))}
+      </div></div>);
   }
 
   return (
@@ -56,6 +62,10 @@ export default function DoctorPatientsPage() {
         </div>
       </div>
 
+      <div className="mb-4 flex gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <span aria-hidden>⚠</span>
+        <p>রোগীর ইতিহাস/রিপোর্ট দেখতে রোগীর সম্মতি (consent) লাগবে — consent না থাকলে শুধু appointment-এর তথ্য দেখা যাবে। Patient history needs patient consent.</p>
+      </div>
       {/* Stats Card */}
       <div className="bg-gradient-to-r from-blue-600 to-cyan-600 rounded-2xl p-6 text-white mb-6 shadow-md flex items-center justify-between">
         <div className="flex items-center gap-4">

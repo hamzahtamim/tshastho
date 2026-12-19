@@ -1,4 +1,3 @@
-// The public diagnostic pages draw their own top bar.
-export default function DiagnosticsLayout({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-screen text-slate-900">{children}</div>;
-}
+import type { Metadata } from "next";
+export const metadata: Metadata = { title: "Diagnostic Centres", description: "Find diagnostic centres in Bangladesh, compare tests and book online." };
+export default function Layout({children}:{children:React.ReactNode}){return <>{children}</>}

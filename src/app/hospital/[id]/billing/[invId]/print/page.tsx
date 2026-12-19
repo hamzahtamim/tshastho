@@ -24,7 +24,7 @@ export default function InvoicePrintPage() {
   }, [id, invId]);
 
   if (error) return <p className="p-6 text-sm font-semibold text-red-600">{error}</p>;
-  if (!inv) return <p className="p-6 text-sm text-slate-500">Loading...</p>;
+  if (!inv) return <p className="p-6 text-sm text-slate-500">Loading…</p>;
 
   const items: any[] = inv.items || [];
   const pays: any[] = inv.payments || [];

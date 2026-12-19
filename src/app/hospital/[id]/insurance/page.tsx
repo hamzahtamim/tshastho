@@ -25,6 +25,7 @@ export default function InsurancePage() {
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const [loading,setLoading]=useState(true);
 
   const load = useCallback(async () => {
     try {
@@ -41,7 +42,7 @@ export default function InsurancePage() {
       setPolicies(p.policies || []);
     } catch {
       setError("Network error");
-    }
+    } finally { setLoading(false); }
   }, [id, status, q]);
 
   useEffect(() => { load(); }, [load]);
@@ -82,7 +83,7 @@ export default function InsurancePage() {
   }
 
   const tabs = [["claims", "Claims"], ["companies", "Companies"], ["policies", "Policies"]] as const;
-  const canAdd = tab === "claims" || tab === "policies" || (tab === "companies" && canManage);
+  const canAdd = true;
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-6 pb-20">
@@ -144,7 +145,7 @@ export default function InsurancePage() {
 
       {tab === "companies" && (
         <div className="mt-4 space-y-3">
-          {insurers.length === 0 && <p className="text-sm text-slate-500">No companies yet.</p>}
+          {loading && <div className={`${card} animate-pulse p-6 text-sm text-slate-500`}>Loading companies…</div>}{!loading && insurers.length === 0 && <div className={`${card} p-6 text-center`}><p className="text-sm text-slate-600">No insurance / corporate companies yet. Add the first company to create policies and claims.</p>{<button onClick={()=>setShow(true)} className="mt-3 rounded-2xl bg-blue-600 px-4 py-2 text-sm font-bold text-white">+ Add company</button>}</div>}
           {insurers.map((i) => (
             <div key={i.id} className={`${card} p-4 ${i.isActive ? "" : "opacity-60"}`}>
               <div className="flex items-start justify-between gap-2">

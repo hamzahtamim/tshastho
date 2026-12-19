@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import PublicHeader from "@/components/PublicHeader";
 import PageTitleBar from "@/components/PageTitleBar";
 import { useLanguage } from "@/i18n/LanguageProvider";
+import { needsRx, cleanText, rxLabel } from "@/lib/public-premium";
 
 export default function CartPage() {
   const { user, loading: authLoading } = useAuth();
@@ -16,6 +17,10 @@ export default function CartPage() {
   const { t: tr } = useLanguage();
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState("");
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [undoItem, setUndoItem] = useState<any | null>(null);
+  const undoTimer = useRef<any>(null);
 
   const loadCart = () => {
     const email = user?.email;
@@ -52,17 +57,33 @@ export default function CartPage() {
     loadCart();
   };
 
-  const removeItem = async (cartItemId: string) => {
-    if (!confirm(tr("cart.remove", "Remove this item from your cart?"))) return;
+  const removeItem = (cartItemId: string) => {
+    if (removing) return;
+    const removed = items.find((i:any)=>i.id===cartItemId);
+    if (!removed) return;
+    setRemoving(cartItemId);
     setItems(prev => prev.filter(item => item.id !== cartItemId));
-    await fetch("/api/cart/remove", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cartItemId }),
-    });
-    loadCart();
+    setUndoItem(removed);
+    setToast(tr("cart.removed", "Removed from cart"));
+    clearTimeout(undoTimer.current);
+    undoTimer.current = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/cart/remove", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ cartItemId, email: user?.email }) });
+        const data = await res.json().catch(()=>({}));
+        if (!res.ok || data.success===false || data.error) throw new Error("remove failed");
+      } catch {
+        setItems(prev => prev.some((i:any)=>i.id===removed.id) ? prev : [removed, ...prev]);
+        setToast(tr("cart.removeFail", "Could not remove. Please try again."));
+        setTimeout(()=>setToast(""),3000);
+      } finally { setRemoving(null); setUndoItem(null); }
+    }, 5000);
   };
-
+  const undoRemove = () => {
+    if (!undoItem) return;
+    clearTimeout(undoTimer.current);
+    setItems(prev => prev.some((i:any)=>i.id===undoItem.id) ? prev : [undoItem, ...prev]);
+    setUndoItem(null); setRemoving(null); setToast("");
+  };
   const getUnitPrice = (medicine: any, unitType: string) => {
     const selling = parseFloat(medicine.sellingPrice);
     const discount = parseFloat(medicine.discountPercent) || 0;
@@ -101,6 +122,7 @@ export default function CartPage() {
       <PublicHeader />
       <PageTitleBar title={tr("cart.title", "My Cart") + (items.length > 0 ? " (" + items.length + ")" : "")} />
 
+      {toast && <div role="status" className="fixed left-1/2 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom,0px)+170px)] z-[70] rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-lg flex items-center gap-3">{toast}{undoItem && <button type="button" onClick={undoRemove} className="text-teal-300 font-extrabold underline">{tr("cart.undo","Undo")}</button>}</div>}
       <div className="max-w-3xl mx-auto px-4 pt-4 space-y-4">
         {!user ? (
           <div className={cardCls + " p-10 text-center"}>
@@ -135,7 +157,7 @@ export default function CartPage() {
 
               return (
                 <div key={item.id} className={cardCls + " p-4 flex gap-4 relative overflow-hidden"}>
-                  <button onClick={() => removeItem(item.id)} aria-label="Remove" className="absolute top-3 end-3 w-9 h-9 flex items-center justify-center bg-slate-50 text-slate-400 rounded-full hover:bg-red-50 hover:text-red-500 transition-colors z-10">
+                  <button type="button" disabled={removing === item.id} onClick={() => removeItem(item.id)} aria-label={`${tr("cart.removeBtn", "Remove")} ${cleanText(med.name)}`} className="absolute top-3 end-3 w-9 h-9 flex items-center justify-center bg-slate-50 text-slate-400 rounded-full hover:bg-red-50 hover:text-red-500 transition-colors z-10">
                     <X size={16} strokeWidth={3} />
                   </button>
 
@@ -149,10 +171,11 @@ export default function CartPage() {
 
                   <div className="flex-1 min-w-0 flex flex-col justify-between pe-9">
                     <div>
-                      <h3 className="font-extrabold text-slate-900 text-[17px] leading-tight">{med.name}</h3>
-                      <p className="text-[13px] text-slate-500 font-medium mt-0.5 truncate">{med.brand} <span className="text-slate-300 mx-1">•</span> {med.genericName}</p>
+                      <h3 className="font-extrabold text-slate-900 text-[17px] leading-tight">{cleanText(med.name)}</h3>
+                      <p className="text-[13px] text-slate-500 font-medium mt-0.5 truncate">{cleanText(med.brand)} <span className="text-slate-300 mx-1">•</span> {cleanText(med.genericName)}</p>
                       <div className="flex flex-wrap items-center gap-1.5 mt-2">
                         <span className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md">{tr("med.form." + formSlug, formRaw)}</span>
+                        {needsRx(med.name, med.genericName, med.requiresPrescription ?? med.rxRequired) && <span className="text-[11px] font-black text-white bg-red-600 px-2 py-0.5 rounded-md uppercase">{rxLabel()}</span>}
                         {showStrength && <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">{med.strength}</span>}
                         <span className="text-[11px] font-bold text-slate-500 bg-slate-50 border border-slate-100 px-2 py-0.5 rounded-md">{unitText}</span>
                       </div>
@@ -196,6 +219,9 @@ export default function CartPage() {
                 <span className="font-black text-blue-600 text-2xl">৳{grandTotal.toFixed(2)}</span>
               </div>
             </div>
+            {items.some((i: any) => needsRx(i.medicine?.name, i.medicine?.genericName, i.medicine?.requiresPrescription ?? i.medicine?.rxRequired)) && (
+              <p className="mb-3 text-[13px] font-bold text-red-700 bg-red-50 border border-red-100 rounded-xl px-3 py-2">{tr("cart.rxNote", "Rx medicine ache — checkout-e prescription upload lagbe.")}</p>
+            )}
             <button
               onClick={() => router.push("/checkout")}
               className="w-full h-14 rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-500 text-white font-bold text-base shadow-lg shadow-blue-500/25 active:scale-[0.98] transition-all flex items-center justify-between px-6"

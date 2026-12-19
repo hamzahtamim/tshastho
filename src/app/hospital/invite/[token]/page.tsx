@@ -68,7 +68,7 @@ export default function InviteAcceptPage() {
       <div className={`${card} p-6 text-center`}>
         <h1 className="text-xl font-bold text-slate-900">Hospital invitation</h1>
 
-        {loading && <p className="mt-4 text-sm text-slate-500">Loading...</p>}
+        {loading && <p className="mt-4 text-sm text-slate-500">Loading…</p>}
         {error && <p className="mt-4 rounded-2xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
         {preview && (

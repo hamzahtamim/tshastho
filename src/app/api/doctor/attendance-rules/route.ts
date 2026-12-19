@@ -39,10 +39,19 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await requireRole(['DOCTOR', 'SUPER_ADMIN', 'DOCTOR_STAFF']);
   if (auth.error) return auth.error;
+  const doctor = await getDoctorContext(auth.user!);
+  if (!doctor) return errorResponse(ErrorCodes.RESOURCE_NOT_FOUND, 'Doctor not found', 404);
 
   try {
     const body = await req.json();
     const data = schema.parse(body);
+    if (data.workingHoursEnd <= data.workingHoursStart) {
+      return errorResponse(ErrorCodes.VALIDATION_ERROR, 'End time start time-er pore hote hobe', 400);
+    }
+    const chamber = await prisma.doctorChamber.findUnique({ where: { id: data.chamberId }, select: { doctorId: true } });
+    if (!chamber || chamber.doctorId !== doctor.id) {
+      return errorResponse(ErrorCodes.FORBIDDEN, 'Ei chamber apnar na', 403);
+    }
 
     const rule = await prisma.staffAttendanceRule.upsert({
       where: { chamberId: data.chamberId },

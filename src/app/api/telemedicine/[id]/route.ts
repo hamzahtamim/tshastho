@@ -59,6 +59,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       return errorResponse(ErrorCodes.FORBIDDEN, 'Not authorized', 403);
     }
 
+    // Shesh hoye jawa session abar join/start/end hobe na.
+    if (['COMPLETED', 'CANCELLED', 'MISSED'].includes(session.status)) {
+      return errorResponse(ErrorCodes.VALIDATION_ERROR, 'Session already ' + session.status.toLowerCase(), 400);
+    }
     const update: any = {};
 
     if (data.action === 'JOIN') {
@@ -72,10 +76,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       if (session.status === 'SCHEDULED') update.status = 'WAITING';
     } else if (data.action === 'START') {
       if (!isDoctor) return errorResponse(ErrorCodes.FORBIDDEN, 'Only doctor can start', 403);
+      if (session.status === 'ACTIVE') return NextResponse.json({ success: true, session });
       update.status = 'ACTIVE';
       update.startedAt = new Date();
     } else if (data.action === 'END') {
       if (!isDoctor) return errorResponse(ErrorCodes.FORBIDDEN, 'Only doctor can end', 403);
+      if (session.status !== 'ACTIVE' && session.status !== 'WAITING') {
+        return errorResponse(ErrorCodes.VALIDATION_ERROR, 'Session shuru-i hoyni — end kora jabe na, cancel korun', 400);
+      }
       update.status = 'COMPLETED';
       update.endedAt = new Date();
       if (session.startedAt) {

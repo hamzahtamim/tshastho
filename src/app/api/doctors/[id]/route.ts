@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { PUBLIC_CACHE } from "@/lib/cache";
+import { withConsistentFees } from "@/lib/doctor-seo";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -24,11 +25,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       },
     });
     if (!doctor) return NextResponse.json({ success: false, error: "Doctor not found" }, { status: 404 });
-    const isClaimed = doctor.claimStatus === "CLAIMED" && !!doctor.userId;
-    const out: any = { ...doctor, isClaimed, displayName: doctor.user?.name || doctor.fullName || "Doctor" };
-    if (!isClaimed) {
+    const out: any = withConsistentFees({ ...doctor, displayName: doctor.user?.name || doctor.fullName || "Doctor" });
+    if (!out.isBookable) {
       delete out.bookingPhone;
       delete out.userId;
+      delete out.licenseNumber;
     }
     return NextResponse.json({ success: true, doctor: out }, { headers: PUBLIC_CACHE });
   } catch (e) {

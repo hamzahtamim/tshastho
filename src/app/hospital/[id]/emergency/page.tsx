@@ -105,7 +105,7 @@ export default function EmergencyPage() {
         )}
       </div>
       {error && <p className="mt-3 text-sm font-semibold text-red-600">{error}</p>}
-      {loading && <p className="mt-6 text-sm text-slate-500">Loading...</p>}
+      {loading && <p className="mt-6 text-sm text-slate-500">Loading…</p>}
       {!loading && cases.length === 0 && <p className="mt-6 text-sm text-slate-500">No cases.</p>}
       <div className="mt-4 space-y-3">
         {cases.map((c) => {

@@ -11,7 +11,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const { member, user } = access;
 
   const q = (new URL(req.url).searchParams.get('q') || '').trim();
-  if (q.length < 3) return errorResponse(ErrorCodes.VALIDATION_ERROR, 'Type at least 3 characters', 400);
+  const recent = q.length < 3;
 
   const all = await prisma.hospitalBranch.findMany({
     where: { hospitalId: id, deletedAt: null },
@@ -26,12 +26,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     prisma.hospitalAppointment.findMany({
       where: {
         ...scope,
-        OR: [
+        ...(recent ? {} : { OR: [
           { appointment: { walkInName: ci } },
           { appointment: { walkInPhone: { contains: q } } },
           { appointment: { patient: { name: ci } } },
           { appointment: { patient: { phone: { contains: q } } } },
-        ],
+        ] }),
       },
       orderBy: { createdAt: 'desc' },
       take: 30,
@@ -46,13 +46,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       },
     }),
     prisma.hospitalInvoice.findMany({
-      where: { ...scope, OR: [{ patientName: ci }, { patientPhone: { contains: q } }, { invoiceNo: ci }] },
+      where: { ...scope, ...(recent ? {} : { OR: [{ patientName: ci }, { patientPhone: { contains: q } }, { invoiceNo: ci }] }) },
       orderBy: { createdAt: 'desc' },
       take: 30,
       select: { id: true, invoiceNo: true, patientName: true, patientPhone: true, total: true, paidAmount: true, status: true, createdAt: true, branchId: true },
     }),
     prisma.hospitalAdmission.findMany({
-      where: { ...scope, OR: [{ patientName: ci }, { patientPhone: { contains: q } }] },
+      where: { ...scope, ...(recent ? {} : { OR: [{ patientName: ci }, { patientPhone: { contains: q } }] }) },
       orderBy: { admittedAt: 'desc' },
       take: 30,
       select: {
@@ -112,7 +112,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     action: 'PATIENT_HISTORY_SEARCH',
     resource: 'Patient',
     ipAddress: getClientIp(req),
-    details: { queryLength: q.length, results: entries.length },
+    details: { queryLength: q.length, results: entries.length, recent },
   });
   return NextResponse.json({ entries });
 }

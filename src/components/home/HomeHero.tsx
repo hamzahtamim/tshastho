@@ -18,7 +18,8 @@ const CITIES = ["Dhaka", "Chattogram", "Rajshahi", "Khulna", "Barishal", "Sylhet
 type Props = { query: string; setQuery: (v: string) => void; go: () => void };
 
 export default function HomeHero({ query, setQuery, go }: Props) {
-  const { t } = useLanguage();
+  const { t, dir } = useLanguage();
+  const rtl = dir === "rtl";
   const router = useRouter();
   const [city, setCity] = useState("");
   // chhoto screen e chhoto lekha, jate kete na jay
@@ -37,13 +38,13 @@ export default function HomeHero({ query, setQuery, go }: Props) {
     router.push("/doctors?" + params.toString());
   };
   return (
-    <section className="relative bg-sky-50 pt-16 md:pt-20 md:pb-4">
+    <section className="relative bg-sky-50 md:pb-4">
       <div className="relative overflow-hidden bg-gradient-to-br from-sky-100 via-sky-100 to-sky-300 md:via-white md:to-sky-200">
         <div aria-hidden="true" className="hidden md:block absolute inset-0 bg-cover bg-[position:55%_top]" style={{ backgroundImage: "url('/images/hero-bg.webp')" }} />
-        <div aria-hidden="true" className="hidden md:block absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-white via-white/80 to-transparent" />
+        <div aria-hidden="true" className={`hidden md:block absolute inset-y-0 w-1/2 ${rtl ? "right-0 bg-gradient-to-l" : "left-0 bg-gradient-to-r"} from-white via-white/80 to-transparent`} />
         {/* mobile: doctor dan pashe */}
         <img src="/images/hero-bg.webp" alt="" aria-hidden="true" className="md:hidden absolute bottom-0 left-[69%] h-[90%] [mask-image:linear-gradient(to_bottom,transparent,black_6%)] w-auto max-w-none -translate-x-[67.2%]" />
-        <div aria-hidden="true" className="md:hidden absolute inset-y-0 left-0 w-3/4 bg-gradient-to-r from-white via-white/70 to-transparent" />
+        <div aria-hidden="true" className={`md:hidden absolute inset-y-0 w-3/4 ${rtl ? "right-0 bg-gradient-to-l" : "left-0 bg-gradient-to-r"} from-white via-white/70 to-transparent`} />
         <svg aria-hidden="true" className="absolute bottom-0 left-0 w-full h-10 md:h-52" viewBox="0 0 1440 120" preserveAspectRatio="none">
           <path d="M0 5C110 85 420 125 720 108C1040 90 1300 75 1440 15V120H0Z" className="fill-emerald-400/50" />
           <path d="M0 55C220 125 560 98 820 116C1100 130 1320 100 1440 55V120H0Z" className="fill-blue-500/40" />
@@ -54,15 +55,15 @@ export default function HomeHero({ query, setQuery, go }: Props) {
             <h1 className="text-[clamp(23px,6.8vw,30px)] leading-[1.12] md:text-5xl md:leading-tight lg:text-6xl lg:leading-tight font-black text-blue-950 mb-2 md:mb-5">
               {t("w.Your Complete", "Your Complete")} <span className="block">{t("w.Healthcare", "Healthcare")}</span> <span className="block text-emerald-600">{t("w.Platform", "Platform")}</span>
             </h1>
-            <p className="text-xs md:text-lg font-semibold text-blue-950/90 md:text-blue-950/80 max-w-[178px] md:max-w-md">{t("w.hero.sub2", "Doctors, Hospitals, Pharmacy, Blood Bank, Telemedicine and more — all in one place.")}</p>
+            <p className={`text-xs md:text-lg font-semibold text-blue-950/90 md:text-blue-950/80 md:max-w-md ${rtl ? "max-w-[210px] leading-relaxed" : "max-w-[178px]"}`}>{t("w.hero.sub2", "Doctors, Hospitals, Pharmacy, Blood Bank, Telemedicine and more — all in one place.")}</p>
             <div className="flex gap-2 md:gap-4 mt-3 md:mt-8">
               <Link href="/doctors" className="whitespace-nowrap inline-flex items-center gap-1.5 md:gap-2 px-3.5 py-2.5 text-xs md:px-7 md:py-3.5 md:text-base rounded-full bg-blue-600 text-white font-bold shadow-lg shadow-blue-600/30 hover:bg-blue-700">
-                {t("w.Book Appointment", "Book Appointment")} <ArrowRight size={18} />
+                {t("w.Book Appointment", "Book Appointment")} <ArrowRight data-rtl-flip="" size={18} />
               </Link>
               <a href="#services" className="whitespace-nowrap inline-flex items-center gap-1.5 md:gap-2 px-3 py-1.5 text-xs md:px-7 md:py-3.5 md:text-base rounded-full bg-white text-blue-950 font-bold shadow-lg hover:bg-blue-50"><span className="w-5 h-5 md:w-7 md:h-7 rounded-full bg-blue-600 text-white flex items-center justify-center"><Play size={13} className="fill-white" /></span>{t("w.Explore Services", "Explore Services")}</a>
             </div>
           </div>
-          <div className="absolute top-2 right-0.5 max-w-[100px] md:top-6 md:right-4 md:max-w-44 -rotate-6 text-center text-blue-800">
+          <div className={`absolute top-2 max-w-[100px] md:top-6 md:max-w-44 text-center text-blue-800 pointer-events-none ${rtl ? "left-0.5 md:left-4 rotate-6" : "right-0.5 md:right-4 -rotate-6"}`}>
             <p className={`${script.className} text-[15px] md:text-3xl leading-none`}>{t("foot.slogan")}</p>
             <svg aria-hidden="true" viewBox="0 0 160 16" className="w-full h-2.5 md:h-4"><path d="M6 12C50 4 110 2 154 6" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg>
           </div>

@@ -13,11 +13,15 @@ export default function DoctorTelemedicinePage() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<"active" | "all">("active");
 
+  const [error, setError] = useState("");
   const load = async () => {
     setLoading(true);
-    const res = await fetch("/api/telemedicine", { credentials: "include" });
-    const data = await res.json();
-    setSessions(data.sessions || []);
+    try {
+      const res = await fetch("/api/telemedicine", { credentials: "include" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(data.message || data.error || "Session load hoyni"); setSessions([]); }
+      else { setError(""); setSessions(data.sessions || []); }
+    } catch { setError("Internet lagbe — abar chesta korun"); }
     setLoading(false);
   };
 
@@ -67,6 +71,7 @@ export default function DoctorTelemedicinePage() {
         </button>
       </div>
 
+      {error && <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-100 text-red-700 text-sm font-medium">{error} <button onClick={load} className="underline font-bold">Retry</button></div>}
       {loading ? (
         <div className="text-center text-slate-500 p-8">{tr("px.b04ba49f", "Loading...")}</div>
       ) : filtered.length === 0 ? (
@@ -104,8 +109,8 @@ export default function DoctorTelemedicinePage() {
                   <div className="flex items-center gap-1">
                     <Calendar size={10} />
                     {s.scheduledAt
-                      ? new Date(s.scheduledAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" })
-                      : new Date(s.createdAt).toLocaleDateString()}
+                      ? new Date(s.scheduledAt).toLocaleString([], { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Dhaka" })
+                      : new Date(s.createdAt).toLocaleDateString([], { timeZone: "Asia/Dhaka" })}
                   </div>
                   {s.duration && (
                     <div className="flex items-center gap-1">

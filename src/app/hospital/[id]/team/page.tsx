@@ -31,6 +31,7 @@ export default function HospitalTeamPage() {
   const [eRole, setERole] = useState('');
   const [eBranches, setEBranches] = useState<string[]>([]);
 
+  const activeOwners = members.filter((m) => m.role === "OWNER" && m.status === "ACTIVE").length;
   const branchName = (bid: string) => branches.find((b) => b.id === bid)?.name ?? 'Unknown';
 
   const load = useCallback(async () => {
@@ -50,7 +51,7 @@ export default function HospitalTeamPage() {
       setAssignable(mJson.assignable ?? []);
       setMyRole(mJson.myRole ?? '');
       setMyUserId(mJson.myUserId ?? '');
-      setIRole((r) => r || mJson.assignable?.[0] || '');
+      setIRole((r) => r || (mJson.assignable?.includes('RECEPTIONIST') ? 'RECEPTIONIST' : mJson.assignable?.filter((x:string)=>x!=='OWNER').pop() || ''));
       const iJson = await iRes.json().catch(() => ({}));
       setInvites(iRes.ok ? iJson.invites ?? [] : []);
     } catch {
@@ -183,11 +184,11 @@ export default function HospitalTeamPage() {
     <main className="mx-auto max-w-3xl px-4 py-6">
       <Link href="/hospital" className="text-sm text-blue-600">← Dashboard</Link>
       <h1 className="mt-2 text-2xl font-bold text-slate-900">Team</h1>
-      <p className="mt-1 text-sm text-slate-600">Owner, admin ও staff দের এখান থেকে manage করুন।</p>
+      <p className="mt-1 text-sm text-slate-600">Manage owners, admins and staff from here.</p>
 
       {error && <p className="mt-4 rounded-2xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {ok && <p className="mt-4 rounded-2xl bg-green-50 px-3 py-2 text-sm text-green-800">{ok}</p>}
-      {loading && <p className="mt-6 text-sm text-slate-500">Loading...</p>}
+      {loading && <p className="mt-6 text-sm text-slate-500">Loading…</p>}
 
       {assignable.length > 0 && (
         <form onSubmit={sendInvite} className={`${card} mt-5 space-y-3 p-4`}>
@@ -205,12 +206,13 @@ export default function HospitalTeamPage() {
               <option key={r} value={r}>{label(r)}</option>
             ))}
           </select>
+          {iRole === "OWNER" && <p className="rounded-2xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">Owner = full access. Only invite a trusted co-owner; a confirmation code will be required.</p>}
           {needsBranchesUi(iRole) && <BranchPicker branches={branches} value={iBranches} onChange={setIBranches} />}
-          <button type="submit" disabled={busy} className="w-full rounded-2xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
-            {busy ? 'Sending...' : 'Send invitation'}
+          <button type="submit" disabled={busy || !iEmail.trim() || !iRole || (needsBranchesUi(iRole) && iBranches.length===0)} className="w-full rounded-2xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
+            {busy ? 'Sending…' : 'Send invitation'}
           </button>
           <p className="text-xs text-slate-500">
-            Invite email এ যাবে, link একবারই কাজ করবে ও ৭ দিনে expire হবে। যাকে invite করছেন তাকে ওই email দিয়েই login করতে হবে।
+            The invite goes by email, works once and expires in 7 days. They must log in with that email.
           </p>
         </form>
       )}
@@ -243,7 +245,7 @@ export default function HospitalTeamPage() {
       <h2 className="mt-6 text-sm font-semibold text-slate-700">Members ({members.length})</h2>
       <div className="mt-2 space-y-3">
         {members.map((m) => {
-          const manageable = canManageTargetUi(myRole, m.role);
+          const isSelf = m.user.id === myUserId; const lastOwner = m.role === "OWNER" && m.status === "ACTIVE" && activeOwners <= 1; const manageable = canManageTargetUi(myRole, m.role) && !isSelf && !lastOwner;
           const editing = editId === m.id;
           return (
             <div key={m.id} className={`${card} p-4`}>
@@ -268,6 +270,7 @@ export default function HospitalTeamPage() {
                 </div>
               </div>
 
+              {(isSelf || lastOwner) && <p className="mt-3 rounded-2xl bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800">{lastOwner ? "Sole active owner — suspend/remove/demote is blocked so the hospital is never locked out. Add another owner first." : "You cannot suspend, remove or demote yourself. Another owner must do it."}</p>}
               {manageable && !editing && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button onClick={() => startEdit(m)} className="rounded-2xl border border-blue-200 px-4 py-2 text-sm font-semibold text-blue-700">

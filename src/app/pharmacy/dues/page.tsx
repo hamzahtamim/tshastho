@@ -1,7 +1,7 @@
 "use client";
 import PharmacyNav from "@/components/pharmacy/PharmacyNav";
 import PermissionGuard from "@/components/staff/PermissionGuard";
-import { useEffect, useState } from "react";
+import { useEffect, useState, Fragment } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, DollarSign, Phone, User, CheckCircle, Clock, AlertCircle, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -61,9 +61,19 @@ function PharmacyDuesPageInner() {
     loadDues();
   };
 
+  // Payment state derives from remaining money, not the stored status:
+  // PO status PARTIAL means partially RECEIVED, and a paid order's stored
+  // status can lag its payment. Either one used to render a Partial/Due
+  // warning on orders that were already paid.
+  const remainingOf = (d: any) => d.remaining != null
+    ? Math.max(0, Number(d.remaining))
+    : Math.max(0, Number(d.amount || 0) - Number(d.paidAmount || 0));
+  const payStatusOf = (d: any) => remainingOf(d) <= 0.005 ? "PAID" : Number(d.paidAmount || 0) > 0 ? "PARTIAL" : "DUE";
+  const poStatusLabel = (st: string) => st === "PARTIAL" ? "Partially received" : st === "RECEIVED" ? "Received" : st === "ORDERED" ? "Ordered" : st;
+
   const filtered = dues.filter(d => {
-    if (filter === "UNPAID") return d.status !== "PAID";
-    if (filter === "PAID") return d.status === "PAID";
+    if (filter === "UNPAID") return remainingOf(d) > 0.005;
+    if (filter === "PAID") return remainingOf(d) <= 0.005;
     return true;
   });
 
@@ -86,7 +96,7 @@ function PharmacyDuesPageInner() {
         <div className="bg-gradient-to-br from-red-500 to-pink-500 text-white rounded-2xl p-5 mb-6">
           <p className="text-sm text-red-100 mb-1">Customer Due</p>
           <p className="text-3xl font-bold">৳{customerDue.toFixed(2)}</p><p className="text-sm text-red-100 mt-2">Supplier Purchase Due (payable): ৳{purchaseDue.toFixed(2)}</p>{draftAmount > 0 && <p className="text-xs text-red-100 mt-1">Draft PO (not ordered, not payable): ৳{draftAmount.toFixed(2)}</p>}
-          <p className="text-xs text-red-100 mt-2">{dues.filter(d => d.type !== "PURCHASE" && d.status !== "PAID").length} customers owe you</p>
+          <p className="text-xs text-red-100 mt-2">{dues.filter(d => d.type !== "PURCHASE" && remainingOf(d) > 0.005).length} customers owe you</p>
         </div>
 
         {draftDues.length > 0 && (<div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-4">
@@ -120,14 +130,16 @@ function PharmacyDuesPageInner() {
         ) : (
           <div className="space-y-3">
             {[...filtered].sort((a,b)=>(a.type==="PURCHASE"?1:0)-(b.type==="PURCHASE"?1:0)).map((due, idx, arr) => { const showHead = idx===0 || (arr[idx-1].type==="PURCHASE") !== (due.type==="PURCHASE");
-              const remaining = parseFloat(due.amount.toString()) - parseFloat(due.paidAmount.toString());
-              return (<>
+              const remaining = remainingOf(due);
+              const payStatus = payStatusOf(due);
+              const isPaid = payStatus === "PAID";
+              return (<Fragment key={due.id}>
                 {showHead && <h2 className="font-bold text-slate-800 pt-2">{due.type === "PURCHASE" ? "Supplier Purchase Due" : "Customer Due"}</h2>}
-                <div key={due.id} className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${due.status === "PAID" ? "bg-green-100 text-green-600" : "bg-red-100 text-red-600"}`}>
-                        {due.status === "PAID" ? <CheckCircle size={20} /> : <AlertCircle size={20} />}
+                      <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${isPaid ? "bg-green-100 text-green-600" : payStatus === "PARTIAL" ? "bg-yellow-100 text-yellow-600" : "bg-red-100 text-red-600"}`}>
+                        {isPaid ? <CheckCircle size={20} /> : <AlertCircle size={20} />}
                       </div>
                       <div className="min-w-0">
                         <p className="font-semibold text-slate-800 text-sm truncate">{due.type === "PURCHASE" ? `Supplier: ${due.supplierName}` : due.patientName}</p>
@@ -138,21 +150,21 @@ function PharmacyDuesPageInner() {
                         ) : (
                           <span className="text-xs text-slate-500">Purchase due{due.reference ? ` - ${due.reference}` : ""}</span>
                         )}
-                        <p className="text-[10px] text-slate-400 mt-0.5">{formatDate(due.createdAt)}</p>
+                        <p className="text-[10px] text-slate-400 mt-0.5">{formatDate(due.createdAt)}{due.type === "PURCHASE" && due.poStatus ? ` · PO: ${poStatusLabel(due.poStatus)}` : ""}</p>
                       </div>
                     </div>
                     <div className="text-right flex-shrink-0">
-                      <p className={`font-bold text-sm ${due.status === "PAID" ? "text-green-600 line-through" : "text-red-600"}`}>
-                        ৳{parseFloat(due.amount.toString()).toFixed(2)}
+                      <p className={`font-bold text-sm ${isPaid ? "text-green-600 line-through" : "text-red-600"}`}>
+                        ৳{Number(due.amount || 0).toFixed(2)}
                       </p>
-                      {due.status !== "PAID" && (
+                      {!isPaid && (
                         <p className="text-xs text-slate-500">{tr("px.1e04df53", "Due: ৳")}{remaining.toFixed(2)}</p>
                       )}
                       <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                        due.status === "PAID" ? "bg-green-100 text-green-600" :
-                        due.status === "PARTIAL" ? "bg-yellow-100 text-yellow-600" :
+                        isPaid ? "bg-green-100 text-green-600" :
+                        payStatus === "PARTIAL" ? "bg-yellow-100 text-yellow-600" :
                         "bg-red-100 text-red-600"
-                      }`}>{due.status}</span>
+                      }`}>{payStatus}</span>
                     </div>
                   </div>
 
@@ -160,13 +172,13 @@ function PharmacyDuesPageInner() {
                     <p className="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg mb-3">{due.note}</p>
                   )}
 
-                  {due.type !== "PURCHASE" && due.status !== "PAID" && (
+                  {due.type !== "PURCHASE" && !isPaid && (
                     <Button onClick={() => { setShowPayModal(due); setPayAmount(remaining.toString()); }} className="w-full" size="sm">
                       <Plus size={14} className="mr-1" />{" "}{tr("px.6577ced3", "Record Payment")}
                     </Button>
                   )}
                 </div>
-              </>);
+              </Fragment>);
             })}
           </div>
         )}
@@ -174,12 +186,12 @@ function PharmacyDuesPageInner() {
 
       {/* Pay Modal */}
       {showPayModal && (
-        <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/50 z-[10050] flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-md p-5">
             <h2 className="font-bold text-slate-800 mb-3">{tr("px.6577ced3", "Record Payment")}</h2>
             <p className="text-sm text-slate-600 mb-1">{tr("px.5e0d7363", "Customer:")}{" "}<strong>{showPayModal.patientName}</strong></p>
             <p className="text-sm text-slate-600 mb-4">
-              {tr("px.30ad4167", "Remaining:")}{" "}<strong className="text-red-600">৳{(parseFloat(showPayModal.amount.toString()) - parseFloat(showPayModal.paidAmount.toString())).toFixed(2)}</strong>
+              {tr("px.30ad4167", "Remaining:")}{" "}<strong className="text-red-600">৳{remainingOf(showPayModal).toFixed(2)}</strong>
             </p>
 
             <label className="block text-xs font-medium text-slate-700 mb-1">{tr("px.34f0fb62", "Payment Amount (৳)")}</label>

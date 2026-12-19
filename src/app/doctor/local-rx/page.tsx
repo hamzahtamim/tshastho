@@ -43,7 +43,10 @@ export default function LocalRxListPage() {
   }, []);
 
   const inRange = (d: string) => {
-    if (range === "today") return new Date(d).toDateString() === new Date().toDateString();
+    if (range === "today") {
+      const fmt = (x: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(x);
+      return fmt(new Date(d)) === fmt(new Date());
+    }
     if (range === "week") return Date.now() - new Date(d).getTime() < 7 * 86400000;
     return true;
   };

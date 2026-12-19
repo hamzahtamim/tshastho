@@ -6,6 +6,7 @@ import { BadgeCheck, Loader2, Phone, HeartHandshake, Droplet } from "lucide-reac
 import BackHeader from "@/components/BackHeader";
 import { groupLabel } from "@/lib/bd-locations";
 import { useAuth } from "@/hooks/useAuth";
+import AuthGateSkeleton from "@/components/blood-bank/AuthGateSkeleton";
 import NidUpload from "@/components/blood/NidUpload";
 import { badgeFor, nextEligibleDate } from "@/lib/blood-milestones";
 
@@ -18,7 +19,7 @@ const ST: Record<string, string> = {
 };
 
 export default function MyBloodPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const push = usePushNotifications();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -67,9 +68,10 @@ export default function MyBloodPage() {
   }, []);
 
   useEffect(() => {
+    if (authLoading) return;
     if (user) load();
     else setLoading(false);
-  }, [user, load]);
+  }, [user, authLoading, load]);
 
   async function patchMe(body: any) {
     setBusy("me");
@@ -123,6 +125,7 @@ export default function MyBloodPage() {
     }
   }
 
+  if (authLoading) return <AuthGateSkeleton title="My Blood Profile" />;
   if (!user) return (
     <div className="min-h-screen bg-slate-50">
       <BackHeader title="My Blood Profile" />
@@ -178,7 +181,7 @@ export default function MyBloodPage() {
             ) : (
               <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
                 <div className="flex items-center gap-3">
-                  <div className="w-16 h-16 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center text-2xl font-extrabold">{groupLabel(donor.bloodGroup)}</div>
+                  <div className="w-16 h-16 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center text-2xl font-extrabold"><bdi dir="ltr">{groupLabel(donor.bloodGroup)}</bdi></div>
                   <div className="flex-1">
                     <p className="font-bold text-slate-900 flex items-center gap-1">
                       Donor {donor.verified && <BadgeCheck size={16} className="text-blue-500" />}
@@ -255,7 +258,7 @@ export default function MyBloodPage() {
                 {forMe.map((r: any) => (
                   <div key={r.id} className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-red-50 text-red-600 flex items-center justify-center font-extrabold">{groupLabel(r.bloodGroup)}</div>
+                      <div className="w-12 h-12 rounded-xl bg-red-50 text-red-600 flex items-center justify-center font-extrabold"><bdi dir="ltr">{groupLabel(r.bloodGroup)}</bdi></div>
                       <div className="flex-1 min-w-0">
                         <p className="font-bold text-slate-900 truncate">{r.hospital}</p>
                         <p className="text-sm text-slate-500">{[r.upazila, r.district].filter(Boolean).join(", ")} · {r.units} bag{r.units > 1 ? "s" : ""}</p>
@@ -295,7 +298,7 @@ export default function MyBloodPage() {
               requests.map((r) => (
                 <div key={r.id} className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-xl bg-red-50 text-red-600 flex items-center justify-center font-extrabold">{groupLabel(r.bloodGroup)}</div>
+                    <div className="w-12 h-12 rounded-xl bg-red-50 text-red-600 flex items-center justify-center font-extrabold"><bdi dir="ltr">{groupLabel(r.bloodGroup)}</bdi></div>
                     <div className="flex-1 min-w-0">
                       <p className="font-bold text-slate-900 truncate">{r.hospital}</p>
                       <p className="text-sm text-slate-500">{r.district} · {r.units} bag{r.units > 1 ? "s" : ""}</p>

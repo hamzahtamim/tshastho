@@ -73,11 +73,12 @@ export default function AdminCustomersPage() {
         <button onClick={() => router.back()} className="flex items-center gap-2 text-slate-600">
           <ArrowLeft size={20} /> Back
         </button>
-        <h1 className="font-bold text-slate-800">All Customers</h1>
+        <h1 className="font-bold text-slate-800">Order Customers</h1>
         <div className="w-6"></div>
       </header>
 
       <div className="max-w-4xl mx-auto p-6">
+        <p className="mb-3 text-xs text-slate-500">Ekhane shudhu pharmacy order kora customer dekhay. Analytics-er patient count-e order chara patient-o thake, tai number alada hote pare.</p>
         {/* Summary Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
           <div className="bg-white p-4 rounded-2xl border border-slate-100">

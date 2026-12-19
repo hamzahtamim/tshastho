@@ -18,9 +18,9 @@ const STATUS_STYLE: Record<string, string> = {
 };
 
 const STATUS_NOTE: Record<string, string> = {
-  PENDING: 'আপনার আবেদন যাচাই চলছে। Approve হলে hospital public তালিকায় দেখা যাবে।',
-  REJECTED: 'আবেদন approve হয়নি। বিস্তারিত জানতে Tshastho support এ যোগাযোগ করুন।',
-  SUSPENDED: 'এই hospital সাময়িকভাবে বন্ধ আছে। Support এ যোগাযোগ করুন।',
+  PENDING: 'Your application is under review. After approval the hospital appears publicly.',
+  REJECTED: 'Application not approved. Contact Tshastho support.',
+  SUSPENDED: 'This hospital is suspended. Contact support.',
 };
 
 const FULL_ACCESS = ['OWNER', 'ADMIN'];
@@ -64,11 +64,29 @@ export default async function HospitalDashboardPage() {
   });
 
   const isPlatformAdmin = user.role === 'SUPER_ADMIN';
+  const dhakaToday = new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);
+  const kpis = new Map<string, {doctors:number; today:number; waiting:number; occupied:number; bedsTotal:number; due:number; emergency:number; lowStock:number}>();
+  for (const m of memberships) {
+    const hid = m.hospital.id;
+    const [doctors, today, waiting, occupied, bedsTotal, invoices, emergency, stock] = await Promise.all([
+      prisma.hospitalDoctor.count({ where: { hospitalId: hid, status: 'ACTIVE' } }),
+      prisma.hospitalAppointment.count({ where: { hospitalId: hid, queueDate: dhakaToday } }),
+      prisma.hospitalAppointment.count({ where: { hospitalId: hid, queueDate: dhakaToday, queueStatus: 'WAITING' } }),
+      prisma.hospitalBed.count({ where: { hospitalId: hid, status: 'OCCUPIED', isActive: true } }),
+      prisma.hospitalBed.count({ where: { hospitalId: hid, isActive: true } }),
+      prisma.hospitalInvoice.findMany({ where: { hospitalId: hid, status: { not: 'VOID' } }, select: { total: true, paidAmount: true }, take: 5000 }),
+      prisma.hospitalEmergencyCase.count({ where: { hospitalId: hid, status: { in: ['WAITING','IN_TREATMENT'] as any } } }).catch(() => 0),
+      prisma.hospitalStockItem.findMany({ where: { hospitalId: hid, isActive: true }, select: { reorderLevel: true, balances: { select: { qty: true } } }, take: 2000 }).catch(() => [] as any[]),
+    ]);
+    const due = invoices.reduce((s,i)=>s+Math.max(0,Number(i.total)-Number(i.paidAmount)),0);
+    const lowStock = (stock as any[]).filter((x)=>x.reorderLevel>0 && (x.balances?.reduce((s:number,b:any)=>s+Number(b.qty||0),0)??0)<=x.reorderLevel).length;
+    kpis.set(hid,{doctors,today,waiting,occupied,bedsTotal,due,emergency:emergency as number,lowStock});
+  }
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-6">
       <h1 className="text-2xl font-bold text-slate-900">Hospital Dashboard</h1>
-      <p className="mt-1 text-sm text-slate-600">আপনার hospital ও branch এক জায়গায়।</p>
+      <p className="mt-1 text-sm text-slate-600">Your hospital, branches, patients and hisab in one place.</p>
 
       {isPlatformAdmin && (
         <Link href="/admin/hospitals" className="mt-4 inline-block rounded-2xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white">
@@ -78,7 +96,7 @@ export default async function HospitalDashboardPage() {
 
       {memberships.length === 0 && (
         <div className={`${card} mt-6 p-6 text-center`}>
-          <p className="text-sm text-slate-600">আপনার account এ কোনো hospital যুক্ত নেই।</p>
+          <p className="text-sm text-slate-600">No hospital is linked to your account.</p>
           <Link href="/register/hospital" className="mt-4 inline-block rounded-2xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white">
             Register a Hospital
           </Link>
@@ -113,7 +131,8 @@ export default async function HospitalDashboardPage() {
                 </p>
               )}
 
-              <div className="mt-4 grid grid-cols-2 gap-3 text-center">
+              {(()=>{const k=kpis.get(h.id); return k ? <div className="mt-4 grid grid-cols-2 gap-3 text-center sm:grid-cols-4">{[["Branches",branches.length],["Doctors",k.doctors],["Today queue",k.today],["Waiting",k.waiting],["Beds occupied",`${k.occupied}/${k.bedsTotal}`],["Due (৳)",k.due.toLocaleString("en-US")],["Emergency open",k.emergency],["Low stock",k.lowStock]].map(([l,v])=><div key={String(l)} className="rounded-2xl bg-blue-50 p-3"><div className="text-xl font-bold text-blue-700">{v}</div><div className="text-xs text-slate-600">{l}</div></div>)}</div> : null;})()}
+              <div className="hidden">
                 <div className="rounded-2xl bg-blue-50 p-3">
                   <div className="text-xl font-bold text-blue-700">{branches.length}</div>
                   <div className="text-xs text-slate-600">Branches</div>
@@ -229,11 +248,18 @@ export default async function HospitalDashboardPage() {
                   Patient history
                 </Link>
               )}
-              {h.status === 'APPROVED' && (
+              {h.status === 'APPROVED' && ['OWNER','ADMIN','BRANCH_MANAGER','RECEPTIONIST','DOCTOR','NURSE'].includes(m.role) && (
+                <Link href={`/hospital/${h.id}/appointments`} className="mr-2 mt-4 inline-block rounded-2xl border border-blue-200 px-4 py-2 text-sm font-semibold text-blue-700">Appointments</Link>
+              )}
+              {h.status === 'APPROVED' && ['OWNER','ADMIN','BRANCH_MANAGER'].includes(m.role) && (
+                <Link href={`/hospital/${h.id}/hr`} className="mr-2 mt-4 inline-block rounded-2xl border border-blue-200 px-4 py-2 text-sm font-semibold text-blue-700">Staff HR</Link>
+              )}
+              {h.status === 'APPROVED' && (<>
+                <Link href={`/hospital/${h.id}/security`} className="mr-2 mt-4 inline-block rounded-2xl border border-blue-200 px-4 py-2 text-sm font-semibold text-blue-700">Security</Link>
                 <Link href={`/hospitals/${h.slug}`} className="mt-4 inline-block rounded-2xl border border-blue-200 px-4 py-2 text-sm font-semibold text-blue-700">
                   View public page
                 </Link>
-              )}
+              </>)}
             </section>
           );
         })}

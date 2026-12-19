@@ -126,7 +126,7 @@ export default function StockPage() {
         </form>
       )}
 
-      {loading && <p className="mt-6 text-sm text-slate-500">Loading...</p>}
+      {loading && <p className="mt-6 text-sm text-slate-500">Loading…</p>}
       {!loading && items.length === 0 && !msg && <p className="mt-6 text-sm text-slate-500">No items yet.</p>}
 
       <div className="mt-4 space-y-3">

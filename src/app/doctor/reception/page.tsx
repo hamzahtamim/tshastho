@@ -1,14 +1,15 @@
 "use client";
 import { useT } from "@/i18n/doctor-extra";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Plus, Phone, Check, X, UserCheck, Banknote, RefreshCw } from "lucide-react";
+import { ArrowLeft, Plus, Phone, Check, X, UserCheck, Banknote, RefreshCw, Search, Users } from "lucide-react";
 
-const card = "bg-white rounded-2xl border border-slate-200 p-4 shadow-sm";
+const card = "bg-white rounded-3xl border border-slate-100 p-4 shadow-sm";
+const PAGE = 50;
 const inp = "w-full px-4 py-3 border border-slate-300 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500 outline-none bg-white";
 const lbl = "text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1 block";
-const chip = (on: boolean) => "px-3 py-1.5 rounded-lg text-xs font-bold border " + (on ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-600 border-slate-200");
+const chip = (on: boolean) => "px-3 py-1.5 rounded-full text-xs font-bold border transition " + (on ? "bg-gradient-to-r from-blue-600 to-teal-500 text-white border-transparent shadow" : "bg-white text-slate-600 border-slate-200");
 const pad = (n: number) => String(n).padStart(2, "0");
 const d0 = new Date();
 const todayStr = d0.getFullYear() + "-" + pad(d0.getMonth() + 1) + "-" + pad(d0.getDate());
@@ -31,6 +32,13 @@ export default function ReceptionPage() {
   const [lookupRes, setLookupRes] = useState<any[]>([]);
   const [picked, setPicked] = useState<any>(null);
   const [asReport, setAsReport] = useState(false);
+  const [q, setQ] = useState("");
+  const [dq, setDq] = useState("");
+  const [filterF, setFilterF] = useState("ALL");
+  const [visible, setVisible] = useState(PAGE);
+  const loadedDate = useRef("");
+  useEffect(() => { const t = setTimeout(() => setDq(q.trim().toLowerCase()), 150); return () => clearTimeout(t); }, [q]);
+  useEffect(() => { setVisible(PAGE); }, [dq, filterF, date, schedId]);
 
   useEffect(() => {
     if (!show || picked) { setLookupRes([]); return; }
@@ -42,7 +50,7 @@ export default function ReceptionPage() {
         const d = await r.json();
         setLookupRes(d.patients || []);
       } catch {}
-    }, 300);
+    }, 150);
     return () => clearTimeout(t);
   }, [f.name, show, picked]);
 
@@ -55,7 +63,7 @@ export default function ReceptionPage() {
   const clearPicked = () => { setPicked(null); setAsReport(false); };
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (loadedDate.current !== date) setLoading(true);
     try {
       const r = await fetch("/api/doctor/reception/serial?date=" + date, { credentials: "include" });
       const d = await r.json();
@@ -63,14 +71,21 @@ export default function ReceptionPage() {
       setSchedules(d.schedules || []);
       setSchedId((cur) => cur && (d.schedules || []).some((s: any) => s.id === cur) ? cur : ((d.schedules || [])[0]?.id || ""));
     } catch {}
+    loadedDate.current = date;
     setLoading(false);
   }, [date]);
 
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
 
-  const sched = schedules.find((s) => s.id === schedId);
-  const list = serials.filter((s) => !schedId || s.scheduleId === schedId);
-  const active = list.filter((s) => !["CANCELLED", "NO_SHOW"].includes(s.status));
+  const { sched, list, active, filtered, arrivedCount, dueCount, collected } = useMemo(() => {
+    const sched = schedules.find((s) => s.id === schedId);
+    const list = serials.filter((s) => !schedId || s.scheduleId === schedId);
+    const active = list.filter((s) => !["CANCELLED", "NO_SHOW"].includes(s.status));
+    const filtered = list.filter((s) =>
+      (filterF === "ALL" || (filterF === "ARRIVED" && s.arrivedAt) || (filterF === "NOT_ARRIVED" && !s.arrivedAt && !["CANCELLED", "NO_SHOW"].includes(s.status)) || (filterF === "PAID" && s.paymentStatus === "PAID") || (filterF === "DUE" && s.paymentStatus !== "PAID" && !["CANCELLED", "NO_SHOW"].includes(s.status))) &&
+      (!dq || (s.name + " " + (s.phone || "") + " " + s.serialNo).toLowerCase().includes(dq)));
+    return { sched, list, active, filtered, arrivedCount: active.filter((s) => s.arrivedAt).length, dueCount: active.filter((s) => s.paymentStatus !== "PAID").length, collected: active.filter((s) => s.paymentStatus === "PAID").reduce((sum, s) => sum + (Number(s.fee) || 0), 0) };
+  }, [serials, schedules, schedId, dq, filterF]);
 
   const openNew = () => { setF({ ...emptyF, fee: sched ? String(sched.consultationFee || "") : "" }); setMsg(""); setPicked(null); setAsReport(false); setLookupRes([]); setShow(true); };
 
@@ -99,17 +114,43 @@ export default function ReceptionPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 pb-24">
-      <div className="bg-white border-b border-slate-200 px-4 py-3">
-        <div className="max-w-3xl mx-auto flex items-center gap-3">
-          <button onClick={() => router.back()} className="p-2 hover:bg-slate-100 rounded-lg"><ArrowLeft size={20} /></button>
-          <h1 className="font-bold text-slate-800 flex-1">{T("Reception")}</h1>
-          <button onClick={load} className="p-2 rounded-lg bg-slate-100 text-slate-600"><RefreshCw size={16} /></button>
-          <button onClick={openNew} className="flex items-center gap-1.5 bg-blue-600 text-white text-sm font-bold px-4 py-2 rounded-xl"><Plus size={16} /> {T("Serial")}</button>
+      <div className="bg-gradient-to-br from-blue-700 via-blue-600 to-teal-500 text-white px-4 pt-4 pb-5 shadow-lg">
+        <div className="max-w-3xl mx-auto">
+          <div className="flex items-center gap-3">
+            <button onClick={() => router.back()} className="p-2 bg-white/15 hover:bg-white/25 rounded-xl"><ArrowLeft size={20} /></button>
+            <div className="flex-1 min-w-0">
+              <h1 className="font-extrabold text-lg leading-tight">{T("Reception")}</h1>
+              <p className="text-xs text-blue-100 truncate">{sched ? (sched.chamber?.name || T("Session")) + " " + sched.startTime + "-" + sched.endTime : T("Serial, fee o rogi manage korun")}</p>
+            </div>
+            <button onClick={load} className="p-2.5 rounded-xl bg-white/15 hover:bg-white/25"><RefreshCw size={16} /></button>
+            <button onClick={openNew} className="flex items-center gap-1.5 bg-white text-blue-700 text-sm font-extrabold px-4 py-2 rounded-xl shadow"><Plus size={16} /> {T("Serial")}</button>
+          </div>
+          <div className="grid grid-cols-4 gap-2 mt-4">
+            {[[T("Serial"), active.length + (sched?.maxSerials ? "/" + sched.maxSerials : "")], [T("Esheche"), arrivedCount], [T("Fee collected"), tk(collected)], [T("Fee baki"), dueCount]].map(([l, v]: any) => (
+              <div key={l} className="bg-white/15 backdrop-blur rounded-2xl px-3 py-2.5 border border-white/20 min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-blue-100 truncate">{l}</div>
+                <div className="text-lg font-extrabold leading-tight truncate">{v}</div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
       <div className="max-w-3xl mx-auto p-4 space-y-4">
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inp} />
+        <div className="sticky top-0 z-30 bg-slate-50/95 backdrop-blur py-2 -mt-2 space-y-2">
+          <div className="flex gap-2">
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="px-4 py-3 border border-slate-300 rounded-2xl text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none bg-white shrink-0 shadow-sm" />
+            <div className="relative flex-1 min-w-0">
+              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={T("Naam, phone ba serial diye khujun...")} className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500 outline-none shadow-sm" />
+            </div>
+          </div>
+          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+            {[["ALL", T("Shob")], ["ARRIVED", T("Esheche")], ["NOT_ARRIVED", T("Ekhono ashe ni")], ["PAID", T("Paid")], ["DUE", T("Fee baki")]].map(([v, l]) => (
+              <button key={v} onClick={() => setFilterF(v)} className={chip(filterF === v) + " shrink-0"}>{l}</button>
+            ))}
+          </div>
+        </div>
 
         {schedules.length === 0 && !loading && (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-700">{T("Ei tarikhe kono Serial session nei. Doctor-er Schedule page-e Booking Mode = Serial korun.")}</div>
@@ -123,19 +164,24 @@ export default function ReceptionPage() {
           </div>
         )}
 
-        {sched && (
-          <div className="grid grid-cols-3 gap-3">
-            <div className={card}><div className="text-[11px] font-bold uppercase text-slate-400">{T("Serial")}</div><div className="text-xl font-bold text-slate-800">{active.length}{sched.maxSerials ? "/" + sched.maxSerials : ""}</div></div>
-            <div className={card}><div className="text-[11px] font-bold uppercase text-slate-400">{T("Esheche")}</div><div className="text-xl font-bold text-emerald-600">{active.filter((s) => s.arrivedAt).length}</div></div>
-            <div className={card}><div className="text-[11px] font-bold uppercase text-slate-400">{T("Fee baki")}</div><div className="text-xl font-bold text-red-600">{active.filter((s) => s.paymentStatus !== "PAID").length}</div></div>
+        {loading && list.length === 0 && [1, 2, 3].map((i) => (<div key={i} className="bg-white rounded-3xl border border-slate-100 p-4 shadow-sm animate-pulse space-y-2"><div className="h-4 bg-slate-200 rounded-full w-1/2" /><div className="h-3 bg-slate-100 rounded-full w-1/3" /></div>))}
+        {!loading && sched && list.length === 0 && (
+          <div className={card + " text-center py-10"}>
+            <Users size={40} className="mx-auto text-slate-300 mb-2" />
+            <p className="text-sm font-semibold text-slate-500">{T("Ekhono kono serial nei.")}</p>
+            <button onClick={openNew} className="mt-3 px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-teal-500 text-white text-sm font-bold shadow">{T("Serial")}</button>
+          </div>
+        )}
+        {!loading && list.length > 0 && filtered.length === 0 && (
+          <div className={card + " text-center py-10"}>
+            <Search size={36} className="mx-auto text-slate-300 mb-2" />
+            <p className="text-sm font-semibold text-slate-500">{T("Kichu pawa jay ni")}</p>
+            <button onClick={() => { setQ(""); setFilterF("ALL"); }} className="mt-3 px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">{T("Filter clear korun")}</button>
           </div>
         )}
 
-        {loading && <p className="text-center text-sm text-slate-400 py-6">{T("Loading...")}</p>}
-        {!loading && sched && list.length === 0 && <p className="text-center text-sm text-slate-400 py-8">{T("Ekhono kono serial nei.")}</p>}
-
         <div className="space-y-2">
-          {list.map((s) => {
+          {filtered.slice(0, visible).map((s) => {
             const dead = ["CANCELLED", "NO_SHOW"].includes(s.status);
             return (
               <div key={s.id} className={card + (dead ? " opacity-50" : "")}>
@@ -169,6 +215,9 @@ export default function ReceptionPage() {
               </div>
             );
           })}
+          {filtered.length > visible && (
+            <button onClick={() => setVisible((v) => v + PAGE)} className="w-full py-3 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-blue-700 shadow-sm">{T("Aro dekhan")} ({Math.min(visible + PAGE, filtered.length)}/{filtered.length})</button>
+          )}
         </div>
       </div>
 

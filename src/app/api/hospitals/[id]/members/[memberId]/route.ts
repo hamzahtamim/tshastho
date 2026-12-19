@@ -76,6 +76,7 @@ export async function PATCH(
         if ((target.role === 'OWNER' || b.role === 'OWNER') && !otpNeeded) {
           throw new HttpError(409, 'Something changed. Please try again.');
         }
+        if (target.userId === user.id) throw new HttpError(409, 'You cannot suspend, remove or demote yourself. Another owner must do it.');
         if (!canManageTarget(member.role, target.role)) {
           throw new HttpError(403, 'You cannot change this member');
         }
@@ -188,6 +189,7 @@ export async function DELETE(
         if (t.role === 'OWNER' && !otpNeeded) {
           throw new HttpError(409, 'Something changed. Please try again.');
         }
+        if (t.userId === user.id) throw new HttpError(409, 'You cannot remove yourself. Another owner must do it.');
         if (!canManageTarget(member.role, t.role)) {
           throw new HttpError(403, 'You cannot remove this member');
         }

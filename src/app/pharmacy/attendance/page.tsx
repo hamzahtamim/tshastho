@@ -8,17 +8,22 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/i18n/LanguageProvider";
 
+// Dhaka calendar date (en-CA gives YYYY-MM-DD). UTC ISO date is still
+// yesterday before 06:00 Dhaka, so "today" opened on the wrong day.
+const dhakaKey = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
 function AttendancePageInner() {
   const { t: tr } = useLanguage();
   const router = useRouter();
   const { user } = useAuth();
   const [records, setRecords] = useState<any[]>([]);
-  const [summary, setSummary] = useState({ total: 0, present: 0, completed: 0, late: 0, absent: 0 });
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0]);
+  const [summary, setSummary] = useState<any>({ total: 0, present: 0, completed: 0, late: 0, absent: 0, notCheckedIn: 0 });
+  const [selectedDate, setSelectedDate] = useState(dhakaKey());
+  const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<"today" | "monthly">("today");
   const [monthlyData, setMonthlyData] = useState<any[]>([]);
-  const [monthlyMonth, setMonthlyMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [monthlyMonth, setMonthlyMonth] = useState(dhakaKey().slice(0, 7));
   const [monthlyLoading, setMonthlyLoading] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
   const [showManual, setShowManual] = useState(false);
@@ -29,27 +34,33 @@ function AttendancePageInner() {
 
   const loadToday = () => {
     const email = user?.email;
-    if (!email) { setLoading(false); return; }
+    if (!email) return; // auth not resolved yet; effect re-runs on email
+    setLoading(true);
+    setLoadError("");
 
     fetch("/api/pharmacy/attendance/list", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, date: selectedDate }),
     })
-    .then(res => res.json())
-    .then(data => {
-      if (data.records) setRecords(data.records);
+    .then(async res => {
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.records) throw new Error(data?.message || "Attendance load hoyni");
+      setRecords(data.records);
       if (data.summary) setSummary(data.summary);
-      setLoading(false);
     })
-    .catch(() => setLoading(false));
+    .catch((e) => setLoadError(e?.message || "Attendance load hoyni"))
+    .finally(() => setLoading(false));
   };
 
-  useEffect(() => { loadToday(); }, [selectedDate]);
+  // user?.email dependency: without it the first render (user still null)
+  // bailed out and the staff list stayed empty all day.
+  useEffect(() => { loadToday(); }, [selectedDate, user?.email]);
 
   const loadMonthly = () => {
-    setMonthlyLoading(true);
     const email = user?.email;
+    if (!email) return;
+    setMonthlyLoading(true);
     fetch("/api/pharmacy/attendance/monthly", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -65,7 +76,7 @@ function AttendancePageInner() {
 
   useEffect(() => {
     if (tab === "monthly") loadMonthly();
-  }, [tab, monthlyMonth]);
+  }, [tab, monthlyMonth, user?.email]);
 
   const handleManualSave = async () => {
     if (!manualStaffId) { setMessage(tr("px.885d35bd", "Please select a staff")); return; }
@@ -169,9 +180,21 @@ function AttendancePageInner() {
               </div>
             </div>
 
+            {summary.notCheckedIn > 0 && (
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-2xl p-3 mb-4">
+                {summary.notCheckedIn} staff ekhono check-in koreni — absent na, check-in holei ekhane update hobe.
+              </p>
+            )}
+
             {/* Staff Attendance List */}
             {loading ? (
-              <p className="text-center text-slate-500 py-8">{tr("px.b04ba49f", "Loading...")}</p>
+              <div className="text-center py-8"><Loader2 size={32} className="animate-spin text-teal-600 mx-auto" /></div>
+            ) : loadError ? (
+              <div className="bg-white p-12 rounded-2xl text-center border border-slate-100">
+                <AlertCircle size={48} className="mx-auto text-amber-500 mb-4" />
+                <p className="text-sm text-slate-600 mb-4">{loadError}</p>
+                <button onClick={loadToday} className="bg-teal-600 text-white px-6 py-3 rounded-xl font-medium">Abar try koro</button>
+              </div>
             ) : records.length === 0 ? (
               <div className="bg-white p-12 rounded-2xl text-center border border-slate-100">
                 <Users size={64} className="mx-auto text-slate-300 mb-4" />
@@ -189,6 +212,7 @@ function AttendancePageInner() {
                   const isWorking = r.status === "WORKING";
                   const isCompleted = r.status === "COMPLETED";
                   const isAbsent = r.status === "ABSENT";
+                  const isNotCheckedIn = r.status === "NOT_CHECKED_IN";
 
                   return (
                     <div key={r.staff.id} className={"bg-white p-4 rounded-2xl shadow-sm border " + (isAbsent ? "border-red-200" : isWorking ? "border-green-300" : "border-slate-100")}>
@@ -219,6 +243,7 @@ function AttendancePageInner() {
                             {isCompleted && <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500 text-white font-bold">{tr("px.995173c2", "✓ DONE")}</span>}
                             {isLate && <span className="text-[10px] px-2 py-0.5 rounded-full bg-orange-500 text-white font-bold">{tr("px.dcbc21fd", "⚠ LATE")}</span>}
                             {isAbsent && <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-500 text-white font-bold">{tr("px.62c80e08", "✗ ABSENT")}</span>}
+                            {isNotCheckedIn && <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500 text-white font-bold">⏳ NOT CHECKED IN</span>}
                           </div>
                           <p className="text-xs text-slate-500">{r.staff.phone}</p>
                         </div>
@@ -237,7 +262,7 @@ function AttendancePageInner() {
                             </div>
                             <div className="bg-blue-50 p-2 rounded-lg text-center">
                               <p className="text-[10px] text-blue-700">{tr("px.9e25a34e", "Hours")}</p>
-                              <p className="font-bold text-blue-700">{att.totalHours ? parseFloat(att.totalHours).toFixed(1) + "h" : "--"}</p>
+                              <p className="font-bold text-blue-700">{att.totalHours ? parseFloat(att.totalHours).toFixed(1) + "h" : "--"}{att.hoursDerived ? <span className="block text-[9px] font-medium text-blue-500">{isWorking ? "derived · so far" : "derived"}</span> : null}</p>
                             </div>
                           </div>
 
@@ -251,6 +276,9 @@ function AttendancePageInner() {
 
                       {isAbsent && (
                         <p className="text-xs text-red-500 text-center py-2">{tr("px.c113d773", "No check-in today")}</p>
+                      )}
+                      {isNotCheckedIn && (
+                        <p className="text-xs text-amber-600 text-center py-2">Ekhono check-in hoyni — absent dhora hoyni</p>
                       )}
                     </div>
                   );
@@ -284,7 +312,7 @@ function AttendancePageInner() {
                       </div>
                       <div className="flex-1">
                         <h3 className="font-bold text-slate-800 text-sm">{r.staff.name}</h3>
-                        <p className="text-xs text-slate-500">{r.staff.staffRole}</p>
+                        <p className="text-xs text-slate-500">{r.staff.staffRole}{r.derived ? ` · derived (payroll pro-rata, no check-in record${r.hoursDerived ? ` · hours derived ${r.standardHoursPerDay || 9}h/day standard shift` : ""})` : ""}</p>
                       </div>
                       <div className="text-right">
                         <p className="text-xs text-slate-500">{tr("px.ad51f9a7", "Total Hours")}</p>
@@ -307,7 +335,7 @@ function AttendancePageInner() {
                       </div>
                       <div className="bg-slate-50 p-2 rounded-lg text-center">
                         <p className="text-[10px] text-slate-600">{tr("px.97511b39", "Working Days")}</p>
-                        <p className="font-bold text-slate-700">{r.workingDays}</p>
+                        <p className="font-bold text-slate-700">{r.elapsedDays ?? r.workingDays}/{r.workingDays}</p>
                       </div>
                     </div>
                   </div>
@@ -320,7 +348,7 @@ function AttendancePageInner() {
 
       {/* Photo Preview Modal */}
       {selectedPhoto && (
-        <div className="fixed inset-0 bg-black/90 z-[150] flex items-center justify-center p-4" onClick={() => setSelectedPhoto(null)}>
+        <div className="fixed inset-0 bg-black/90 z-[10060] flex items-center justify-center p-4" onClick={() => setSelectedPhoto(null)}>
           <button className="absolute top-6 right-6 text-white p-2" onClick={() => setSelectedPhoto(null)}>
             <X size={28} />
           </button>
@@ -330,7 +358,7 @@ function AttendancePageInner() {
 
       {/* Manual Entry Modal */}
       {showManual && (
-        <div className="fixed inset-0 bg-black/50 z-[100] flex items-end md:items-center justify-center p-0 md:p-4">
+        <div className="fixed inset-0 bg-black/50 z-[10050] flex items-end md:items-center justify-center p-0 md:p-4">
           <div className="bg-white w-full md:max-w-md rounded-t-3xl md:rounded-2xl max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b border-slate-100 p-4 flex items-center justify-between z-10">
               <h2 className="font-bold text-slate-800">{tr("px.d61732bc", "Manual Attendance Entry")}</h2>

@@ -1,6 +1,5 @@
 "use client";
 import HomeNav from "@/components/home/HomeNav";
-import HomeFooter from "@/components/home/HomeFooter";
 import { Caveat } from "next/font/google";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -13,6 +12,7 @@ import { useLanguage } from "@/i18n/LanguageProvider";
 import EligibilityCheck from "@/components/blood-bank/EligibilityCheck";
 import ReportSheet from "@/components/blood-bank/ReportSheet";
 import BankCard from "@/components/blood-bank/BankCard";
+import PremiumEmpty from "@/components/blood-bank/PremiumEmpty";
 import { MobileHero, MobileSearch, MobileDirectory, MobileEmergency, MobileDonor, MobileTiles, FloatingCall } from "@/components/blood-bank/MobileBlood";
 
 const script = Caveat({ subsets: ["latin"], weight: "700" });
@@ -37,7 +37,7 @@ function ago(s: string) {
 }
 
 export default function BloodBankPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [tab, setTab] = useState<"requests" | "donors">("requests");
   const [myReqs, setMyReqs] = useState<any[] | null | undefined>(undefined);
@@ -66,6 +66,8 @@ export default function BloodBankPage() {
   const [district, setDistrict] = useState("");
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [phones, setPhones] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<Record<string, string>>({});
   const { t: tt } = useLanguage();
@@ -119,7 +121,7 @@ export default function BloodBankPage() {
     if (v && district && divisionOf(district) !== v) setDistrict("");
   };
   const dotOf = (g: string) => areaBanks.some((b: any) => b.stock?.[g] === "AVAILABLE") ? "bg-emerald-500" : areaBanks.some((b: any) => b.stock?.[g] === "LOW") ? "bg-amber-500" : "";
-  const rankedBanks = group ? [...areaBanks].sort((a: any, b: any) => rankOf(a) - rankOf(b)) : areaBanks;
+  const rankedBanks = group ? [...areaBanks].filter((b: any) => b.stock?.[group] && b.stock[group] !== "OUT").sort((a: any, b: any) => rankOf(a) - rankOf(b)) : areaBanks;
   const stockTag = (g: string) => {
     if (!areaBanks.length) return null;
     let a = 0, l = 0;
@@ -142,19 +144,20 @@ export default function BloodBankPage() {
 
   useEffect(() => {
     const ac = new AbortController();
-    setLoading(true);
+    setLoading(true); setLoadError(false);
     const qs = new URLSearchParams();
     if (group) qs.set("bloodGroup", group);
     if (district) qs.set("district", district);
     fetch(`/api/blood/${tab}?${qs}`, { signal: ac.signal })
-      .then((r) => r.json())
-      .then((d) => setItems(d[tab] || []))
-      .catch((e) => { if (e.name !== "AbortError") setItems([]); })
+      .then((r) => { if (!r.ok) throw new Error("load failed"); return r.json(); })
+      .then((d) => setItems((d[tab] || []).filter((x: any) => (!group || x.bloodGroup === group) && (!district || x.district === district))))
+      .catch((e) => { if (e.name !== "AbortError") { setItems([]); setLoadError(true); } })
       .finally(() => { if (!ac.signal.aborted) setLoading(false); });
     return () => ac.abort();
-  }, [tab, group, district]);
+  }, [tab, group, district, reloadKey]);
 
   async function respond(id: string) {
+    if (authLoading) return;
     if (!user) { router.push("/login"); return; }
     setMsg((m) => ({ ...m, [id]: "" }));
     try {
@@ -198,7 +201,7 @@ export default function BloodBankPage() {
   const shownBanks = rankedBanks.slice(0, 6);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-sky-50 via-slate-50 to-slate-50 text-slate-800 pt-16 md:pt-20" style={{ colorScheme: "light" }}>
+    <div className="min-h-screen bg-gradient-to-b from-sky-50 via-slate-50 to-slate-50 text-slate-800" style={{ colorScheme: "light" }}>
       <HomeNav logo={branding.logo} />
 
       <MobileHero tr={tr} requestHref={requestHref} />
@@ -222,7 +225,7 @@ export default function BloodBankPage() {
             <p className="mt-1 md:mt-3 text-xs md:text-base lg:text-lg font-semibold text-blue-950/80 md:max-w-[340px] lg:max-w-md">{tr("bb.heroSub", "Find blood banks, search donors and request blood across Bangladesh.")}</p>
             <div className="grid grid-cols-2 gap-2 mt-3 md:flex md:gap-3 md:mt-6">
               <Link href={requestHref} className="flex items-center justify-center gap-1.5 whitespace-nowrap bg-gradient-to-r from-red-600 to-rose-600 text-white font-bold text-sm md:text-base py-3 md:px-6 rounded-full shadow-lg shadow-red-600/30 hover:from-red-700 hover:to-rose-700 active:scale-95 transition">
-                <Droplet size={18} className="fill-white" />{tr("bb.reqBtn","Request blood")}<ArrowRight size={16} className="max-[380px]:hidden" />
+                <Droplet size={18} className="fill-white" />{tr("bb.reqBtn","Request blood")}<ArrowRight data-rtl-flip="" size={16} className="max-[380px]:hidden" />
               </Link>
               <Link href="/blood-bank/donate" className="flex items-center justify-center gap-1.5 whitespace-nowrap bg-white text-blue-950 font-bold text-sm md:text-base py-3 md:px-6 rounded-full shadow-lg hover:bg-blue-50 active:scale-95 transition">
                 <HeartHandshake size={18} className="text-blue-600" />{tr("bb.donor","Become a Donor")}
@@ -255,7 +258,7 @@ export default function BloodBankPage() {
               {GROUPS.map((g) => (
                 <button key={g.v} type="button" aria-pressed={group === g.v} onClick={() => setGroup(group === g.v ? "" : g.v)}
                   className={`min-h-[42px] py-1 rounded-xl font-extrabold text-sm leading-tight whitespace-nowrap transition ${group === g.v ? "bg-red-600 text-white shadow-md shadow-red-200" : "bg-slate-50 text-blue-950 border border-slate-200 hover:border-red-300"}`}>
-                  {g.l}{stockTag(g.v)}
+                  <bdi dir="ltr">{g.l}</bdi>{stockTag(g.v)}
                 </button>
               ))}
             </div>
@@ -288,19 +291,19 @@ export default function BloodBankPage() {
                 <h2 className="text-base md:text-xl font-black text-blue-950 leading-tight">{tr("bb.dirTitle", "Blood Bank Directory")}</h2>
                 <p className="text-xs md:text-sm text-slate-500">{district ? `${tr("bb.dirIn", "Blood banks in")} ${district}` : tr("bb.dirSub", "Call before you go")}</p>
               </div>
-              <Link href="/blood-bank/banks" className="shrink-0 inline-flex items-center gap-1 text-xs font-bold bg-blue-600 text-white px-3 py-2 rounded-full">{tr("bb.viewAll", "View all")}<ArrowRight size={13} /></Link>
+              <Link href="/blood-bank/banks" className="shrink-0 inline-flex items-center gap-1 text-xs font-bold bg-blue-600 text-white px-3 py-2 rounded-full">{tr("bb.viewAll", "View all")}<ArrowRight data-rtl-flip="" size={13} /></Link>
             </div>
+            {bankState === "ready" && shownBanks.some((b: any) => !b.stockUpdatedAt || Date.now() - new Date(b.stockUpdatedAt).getTime() > 7 * 86400000) && (
+              <p className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2 mb-3">{tr("bb.staleStock", "Some stock was not updated recently and may be outdated — please call the blood bank to confirm.")}</p>
+            )}
             {bankState === "loading" ? (
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3 animate-pulse">{[0,1,2].map((i) => (<div key={i} className={`h-64 rounded-2xl bg-slate-100 ${i === 2 ? "hidden md:block" : ""}`} />))}</div>
             ) : bankState === "error" ? (
-              <p className="text-sm font-semibold text-amber-700 bg-amber-50 rounded-xl p-4">{tr("bb.bankErr", "Could not load blood banks. Please refresh the page.")}</p>
+              <div className="text-sm font-semibold text-amber-700 bg-amber-50 rounded-xl p-4">{tr("bb.bankErr", "Could not load blood banks. Please refresh the page.")} <button type="button" onClick={() => window.location.reload()} className="ml-2 font-black underline">{tr("bb.retry","Retry")}</button></div>
             ) : (
               <>
                 {shownBanks.length === 0 && (
-                  <div className="text-center bg-slate-50 rounded-xl p-4 mb-3">
-                    <p className="font-bold text-slate-700 text-sm">{district ? `${tr("bb.noBankIn", "No blood bank listed yet in")} ${district}` : tr("bb.noBank", "No blood bank listed yet")}</p>
-                    {district && banks.length > 0 && <button type="button" onClick={() => setDistrict("")} className="mt-2 text-xs font-bold text-blue-600">{tr("bb.seeAllDist", "See all districts")}</button>}
-                  </div>
+                  <PremiumEmpty title={district ? `${tr("bb.noBankIn", "No blood bank listed yet in")} ${district}` : tr("bb.noBank", "No blood bank listed yet")} sub={tr("bb.noBankSub", "Try another district, or register your blood bank to help patients nearby.")} actionLabel={district && banks.length > 0 ? tr("bb.seeAllDist", "See all districts") : tr("bb.register", "Register")} onAction={district && banks.length > 0 ? () => setDistrict("") : undefined} href={district && banks.length > 0 ? undefined : "/register/blood-bank"} />
                 )}
                 <div className={`flex gap-3 md:grid md:overflow-visible md:pb-0 ${shownBanks.length > 1 ? "overflow-x-auto snap-x pb-1" : "flex-col"} ${shownBanks.length === 0 ? "md:grid-cols-1" : "md:grid-cols-2 lg:grid-cols-3"}`}>
                   {shownBanks.map((b: any) => (
@@ -311,7 +314,7 @@ export default function BloodBankPage() {
                       <img src={`${IMG}/bank.webp`} alt="" className="w-16 h-16 mix-blend-multiply" />
                       <span className="font-extrabold text-sm text-blue-950">{tr("bb.runBank", "Run a blood bank?")}</span>
                       <span className="text-xs text-slate-500">{tr("bb.runBankSub", "List it on Tshastho and manage your stock online.")}</span>
-                      <span className="inline-flex items-center gap-1 text-xs font-bold bg-white text-blue-600 border border-blue-200 rounded-full px-3 py-1.5">{tr("bb.register", "Register")}<ArrowRight size={13} /></span>
+                      <span className="inline-flex items-center gap-1 text-xs font-bold bg-white text-blue-600 border border-blue-200 rounded-full px-3 py-1.5">{tr("bb.register", "Register")}<ArrowRight data-rtl-flip="" size={13} /></span>
                     </Link>
                   )}
                 </div>
@@ -332,34 +335,33 @@ export default function BloodBankPage() {
             <div className={`mt-3 grid grid-cols-1 gap-3 items-start ${!loading && items.length > 1 ? "lg:grid-cols-2" : ""}`}>
           {loading ? (
             <div className="space-y-3">{[0,1,2].map((i) => (<div key={i} className="bg-white border border-slate-100 rounded-2xl p-4 flex gap-3 animate-pulse"><div className="w-14 h-14 rounded-2xl bg-slate-100" /><div className="flex-1 space-y-2"><div className="h-3 w-1/3 bg-slate-100 rounded" /><div className="h-4 w-2/3 bg-slate-100 rounded" /><div className="h-3 w-1/2 bg-slate-100 rounded" /></div></div>))}</div>
-          ) : items.length === 0 ? (
-            <div className="text-center py-12 bg-white rounded-2xl border border-slate-100">
-              <Droplet className="mx-auto text-slate-300 mb-2" size={36} />
-              <p className="font-bold text-slate-700">{tab === "requests" ? tr("bb.noReq","No open requests") : tr("bb.noDon","No donors found")}</p>
-              <p className="text-sm text-slate-500 mt-1">{tab === "requests" ? tr("bb.noReqSub","Nobody is asking for blood right now.") : tr("bb.noDonSub","No donors registered here yet.")}</p>
-              <Link href={tab === "requests" ? "/blood-bank/request" : "/blood-bank/donate"} className="inline-block mt-4 bg-red-600 text-white font-bold px-5 py-2.5 rounded-xl text-sm active:scale-95 transition">
-                {tab === "requests" ? tr("bb.reqBtn","Request blood") : tr("bb.firstDon","Become the first donor")}
-              </Link>
+          ) : loadError ? (
+            <div className="text-center py-12 bg-white rounded-2xl border border-amber-100">
+              <Droplet className="mx-auto text-amber-400 mb-2" size={36} />
+              <p className="font-bold text-slate-700">{tr("bb.loadErr","Could not load. Please try again.")}</p>
+              <button type="button" onClick={() => setReloadKey((k) => k + 1)} className="inline-block mt-4 bg-red-600 text-white font-bold px-5 py-2.5 rounded-xl text-sm active:scale-95 transition">{tr("bb.retry","Retry")}</button>
             </div>
+          ) : items.length === 0 ? (
+            <PremiumEmpty title={tab === "requests" ? tr("bb.noReq","No open requests") : tr("bb.noDon","No donors found")} sub={tab === "requests" ? tr("bb.noReqSub","Nobody is asking for blood right now. You can post a request and nearby donors will be notified.") : tr("bb.noDonSub","No donors registered here yet. Be the first hero in your area.")} href={tab === "requests" ? "/blood-bank/request" : "/blood-bank/donate"} actionLabel={tab === "requests" ? tr("bb.reqBtn","Request blood") : tr("bb.firstDon","Become the first donor")} />
           ) : tab === "requests" ? (
             items.map((r) => (
               <div key={r.id} id={`req-${r.id}`} className={`scroll-mt-24 bg-white rounded-2xl border shadow-sm p-4 ${hl === r.id ? "border-red-400 ring-2 ring-red-200" : "border-slate-100"}`}>
                 <div className="flex items-start gap-3">
-                  <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center text-xl font-extrabold shrink-0">{groupLabel(r.bloodGroup)}</div>
+                  <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center text-xl font-extrabold shrink-0"><bdi dir="ltr">{groupLabel(r.bloodGroup)}</bdi></div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${URG[r.urgency]?.c}`}>{URG[r.urgency]?.t}</span>
                       <span className="text-xs text-slate-400">{ago(r.createdAt)}</span>
                     </div>
                     <p className="font-bold text-slate-900 mt-1 flex items-center gap-1 truncate"><Hospital size={14} className="text-slate-400 shrink-0" />{r.hospital}</p>
-                    <p className="text-sm text-slate-500 flex items-center gap-1"><MapPin size={13} />{[r.upazila, r.district].filter(Boolean).join(", ")} · {r.component === "PLATELET" ? "Platelets" : r.component === "PLASMA" ? "Plasma" : "Blood"} · {r.units} {r.component && r.component !== "WHOLE_BLOOD" ? "unit" : "bag"}{r.units > 1 ? "s" : ""}</p>
+                    <p className="text-sm text-slate-500 flex items-center gap-1"><MapPin size={13} />{[r.upazila, r.district].filter(Boolean).join(", ")} · {r.component === "PLATELET" ? "Platelets" : r.component === "PLASMA" ? "Plasma" : "Blood"} · <bdi>{r.units}</bdi> {r.component && r.component !== "WHOLE_BLOOD" ? "unit" : "bag"}{r.units > 1 ? "s" : ""}</p>
                     <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${r.hospital}, ${r.district}, Bangladesh`)}`} target="_blank" rel="noopener noreferrer" className="inline-block mt-1 text-xs font-bold text-red-600">Directions to hospital →</a>
                     {r.note && <p className="text-sm text-slate-600 mt-1 line-clamp-2">{r.note}</p>}
                   </div>
                 </div>
                 {phones[r.id] ? (
                   <a href={`tel:${phones[r.id]}`} className="mt-3 flex items-center justify-center gap-2 bg-emerald-600 text-white font-bold py-3 rounded-xl">
-                    <Phone size={16} /> Call {phones[r.id]}
+                    <Phone size={16} /> {tr("bb.call","Call")} <bdi dir="ltr">{phones[r.id]}</bdi>
                   </a>
                 ) : (
                   <button onClick={() => respond(r.id)} className="mt-3 w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-xl active:scale-95 transition">
@@ -375,7 +377,7 @@ export default function BloodBankPage() {
           ) : (
             items.map((d) => (
               <div key={d.id} className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 flex flex-wrap items-center gap-3">
-                <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center text-xl font-extrabold shrink-0">{groupLabel(d.bloodGroup)}</div>
+                <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center text-xl font-extrabold shrink-0"><bdi dir="ltr">{groupLabel(d.bloodGroup)}</bdi></div>
                 <div className="flex-1 min-w-0">
                   <p className="font-bold text-slate-900 flex items-center gap-1">{d.name}{d.verified && <BadgeCheck size={16} className="text-blue-500" />}</p>
                   <p className="text-sm text-slate-500 flex items-center gap-1"><MapPin size={13} />{[d.area, d.upazila, d.district].filter(Boolean).join(", ")}</p>
@@ -387,9 +389,13 @@ export default function BloodBankPage() {
                 <div className="w-full">
                   {askMsg[d.id] ? (
                     <p className={`text-xs text-center font-bold rounded-xl py-2 ${askMsg[d.id].ok ? "text-emerald-700 bg-emerald-50" : "text-red-600 bg-red-50"}`}>{askMsg[d.id].t}</p>
-                  ) : myReqs === null ? (
+                  ) : authLoading || myReqs === undefined ? (
+                    <div className="h-9 rounded-xl bg-slate-100 animate-pulse" aria-hidden="true" />
+                  ) : myReqs === null && !user ? (
                     <Link href="/login" className="block text-center text-sm font-bold text-red-600 bg-red-50 py-2 rounded-xl">{tr("bb.askLogin", "Log in to ask this donor")}</Link>
-                  ) : myReqs === undefined ? null : (() => {
+                  ) : myReqs === null ? (
+                    <Link href="/blood-bank/request" className="block text-center text-sm font-bold text-slate-600 bg-slate-100 py-2 rounded-xl">{tr("bb.askNeedReq", "Post a request to ask donors")}</Link>
+                  ) : (() => {
                     const q = myReqs.find((x: any) => x.bloodGroup === d.bloodGroup);
                     return q ? (
                       <button onClick={() => askDonor(d.id, q.id)} className="w-full text-sm font-bold text-red-600 bg-red-50 hover:bg-red-100 py-2 rounded-xl transition">{tr("bb.askDonor", "Ask this donor")}</button>
@@ -436,7 +442,7 @@ export default function BloodBankPage() {
                   </li>
                 ))}
               </ul>
-              <Link href="/blood-bank/camps" className="inline-flex items-center gap-1 mt-3 text-xs font-bold bg-blue-600 text-white px-4 py-2 rounded-full">{tr("bb.camps","Donation camps")}<ArrowRight size={13} /></Link>
+              <Link href="/blood-bank/camps" className="inline-flex items-center gap-1 mt-3 text-xs font-bold bg-blue-600 text-white px-4 py-2 rounded-full">{tr("bb.camps","Donation camps")}<ArrowRight data-rtl-flip="" size={13} /></Link>
             </div>
             <img src={`${IMG}/bag.webp`} alt="" className="w-24 h-24 md:w-40 md:h-40 shrink-0 mix-blend-multiply" />
           </section>
@@ -467,7 +473,7 @@ export default function BloodBankPage() {
               <h2 className="font-black text-red-700 leading-tight">{tr("bb.emTitle", "Emergency Blood Request")}</h2>
               <p className="text-xs font-semibold text-slate-600 mt-1">{tr("bb.emSub", "Need blood urgently? Post your request now.")}</p>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">
-                <Link href={requestHref} className="inline-flex items-center gap-1 bg-red-600 text-white font-bold text-xs px-4 py-2 rounded-full shadow-md shadow-red-600/30 active:scale-95 transition">{tr("bb.postReq", "Post request")}<ArrowRight size={13} /></Link>
+                <Link href={requestHref} className="inline-flex items-center gap-1 bg-red-600 text-white font-bold text-xs px-4 py-2 rounded-full shadow-md shadow-red-600/30 active:scale-95 transition">{tr("bb.postReq", "Post request")}<ArrowRight data-rtl-flip="" size={13} /></Link>
                 <a href="tel:999" className="inline-flex items-center gap-1 text-xs font-bold text-red-700"><Phone size={13} />{tr("bb.call999", "Life at risk? Call 999")}</a>
               </div>
             </div>
@@ -489,7 +495,7 @@ export default function BloodBankPage() {
                   <li key={x} className="flex items-start gap-1.5 text-xs font-semibold text-slate-600"><Check size={14} strokeWidth={3} className="text-emerald-600 shrink-0 mt-px" />{x}</li>
                 ))}
               </ul>
-              <span className="flex flex-wrap gap-x-4"><Link href="/blood-bank/disclaimer" className="inline-flex items-center gap-0.5 mt-2 text-xs font-bold text-blue-600">{tr("bb.safeMore", "Safety notice")}<ChevronRight size={13} /></Link><Link href="/blood-bank/leaderboard" className="inline-flex items-center gap-0.5 mt-2 text-xs font-bold text-blue-600">{tr("bb.leaderboard", "Leaderboard")}<ChevronRight size={13} /></Link><Link href="/blood-bank/heroes" className="inline-flex items-center gap-0.5 mt-2 text-xs font-bold text-blue-600">{tr("bb.heroes", "Hall of Heroes")}<ChevronRight size={13} /></Link></span>
+              <span className="flex flex-wrap gap-x-4"><Link href="/blood-bank/disclaimer" className="inline-flex items-center gap-0.5 mt-2 text-xs font-bold text-blue-600">{tr("bb.safeMore", "Safety notice")}<ChevronRight data-rtl-flip="" size={13} /></Link><Link href="/blood-bank/leaderboard" className="inline-flex items-center gap-0.5 mt-2 text-xs font-bold text-blue-600">{tr("bb.leaderboard", "Leaderboard")}<ChevronRight data-rtl-flip="" size={13} /></Link><Link href="/blood-bank/heroes" className="inline-flex items-center gap-0.5 mt-2 text-xs font-bold text-blue-600">{tr("bb.heroes", "Hall of Heroes")}<ChevronRight data-rtl-flip="" size={13} /></Link></span>
             </div>
           </section>
 
@@ -498,14 +504,13 @@ export default function BloodBankPage() {
             <div className="relative h-full w-[58%] flex flex-col justify-center pl-4 text-white">
               <h2 className="font-black text-lg md:text-base lg:text-lg leading-tight">{tr("bb.life1", "Be a Lifesaver")}<br />{tr("bb.life2", "Donate Blood!")}</h2>
               <p className="max-w-[135px] lg:max-w-[145px] text-[11px] font-semibold text-blue-100 mt-1">{tr("bb.lifeSub", "Your small act can make a big difference.")}</p>
-              <Link href="/blood-bank/donate" className="self-start inline-flex items-center gap-1 mt-2.5 bg-white text-blue-900 font-bold text-xs px-4 py-2 rounded-full active:scale-95 transition">{tr("bb.donateNow", "Donate now")}<ArrowRight size={13} /></Link>
+              <Link href="/blood-bank/donate" className="self-start inline-flex items-center gap-1 mt-2.5 bg-white text-blue-900 font-bold text-xs px-4 py-2 rounded-full active:scale-95 transition">{tr("bb.donateNow", "Donate now")}<ArrowRight data-rtl-flip="" size={13} /></Link>
             </div>
           </section>
         </aside>
       </main>
 
       <ReportSheet target={reportTarget} onClose={() => setReportTarget(null)} />
-      <div className="max-md:[&>footer]:pb-16"><HomeFooter logo={branding.logo} hotline={hotline} /></div>
       <FloatingCall phone={hotline} tr={tr} />
     </div>
   );

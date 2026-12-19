@@ -89,6 +89,8 @@ export default function PharmacyDashboard() {
     expired: 0, expiringSoon: 0, customerCount: 0, total: { orderCount: 0 }
   });
   
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const [greeting, setGreeting] = useState("Hello");
   const [profileView, setProfileView] = useState("total");
   const [customStart, setCustomStart] = useState("");
@@ -100,18 +102,9 @@ export default function PharmacyDashboard() {
     let isCurrent = true;
     
     
-    // Reset stats state immediately to prevent showing old branch data
-    setStats({
-      today: { revenue: 0, cost: 0, platformFee: 0, netProfit: 0, orderCount: 0 },
-      yesterday: { revenue: 0, cost: 0, platformFee: 0, netProfit: 0, orderCount: 0 },
-      week: { revenue: 0, cost: 0, platformFee: 0, netProfit: 0, orderCount: 0 },
-      month: { revenue: 0, cost: 0, platformFee: 0, netProfit: 0, orderCount: 0, customerCount: 0 },
-      year: { revenue: 0, cost: 0, platformFee: 0, netProfit: 0, orderCount: 0, customerCount: 0 },
-      
-    total: { revenue: 0, cost: 0, platformFee: 0, netProfit: 0, orderCount: 0, customerCount: 0 },
-      totalDue: 0, pendingOrders: 0, medicineCount: 0, stockValue: 0, stockCost: 0,
-      expired: 0, expiringSoon: 0, customerCount: 0
-    });
+    // Branch switch-e stats zero kora hobe na — ager figures thakbe,
+    // notun data ele replace hobe. (Age zero kore fetch fail hole
+    // All Branches-e fire figures 0 dekhato, reload lagto.)
     setLoading(true);
 
     const hour = new Date().getHours();
@@ -128,25 +121,28 @@ export default function PharmacyDashboard() {
               smUrl += `&startDate=${appliedStart}&endDate=${appliedEnd}`;
             }
 
-            const [profileRes, statsRes, smRes] = await Promise.all([
-              fetch("/api/pharmacy/profile", { credentials: "include" }).catch(() => null),
-              fetch(`/api/pharmacy/stats?branchId=${currentBranchId}&startDate=${appliedStart}&endDate=${appliedEnd}`, { credentials: "include" }).catch(() => null),
-              fetch(smUrl, { credentials: "include" }).catch(() => null)
+            const bust = `&_t=${Date.now()}`;
+            const getJson = async (url: string) => {
+              for (let attempt = 0; attempt < 2; attempt++) {
+                try {
+                  const r = await fetch(url, { credentials: "include", cache: "no-store" });
+                  if (r.ok) return await r.json().catch(() => null);
+                } catch {}
+                if (attempt === 0) await new Promise((res) => setTimeout(res, 600));
+              }
+              return null;
+            };
+            const [pData, sData, smData] = await Promise.all([
+              getJson("/api/pharmacy/profile"),
+              getJson(`/api/pharmacy/stats?branchId=${currentBranchId}&startDate=${appliedStart}&endDate=${appliedEnd}${bust}`),
+              getJson(smUrl + bust),
             ]);
 
             if (isCurrent) {
-              if (profileRes?.ok) {
-                const pData = await profileRes.json().catch(() => null);
-                if (pData?.pharmacy) setPharmacy(pData.pharmacy);
-              }
-              if (statsRes?.ok) {
-                const sData = await statsRes.json().catch(() => null);
-                if (sData?.today) setStats(sData);
-              }
-              if (smRes?.ok) {
-                const smData = await smRes.json().catch(() => null);
-                if (smData?.stockIn !== undefined) setStockMovement({ in: smData.stockIn, out: smData.stockOut });
-              }
+              if (pData?.pharmacy) setPharmacy(pData.pharmacy);
+              if (sData?.today) { setStats(sData); setLoadError(""); }
+              else setLoadError("Figures load hoyni — ager figures dekhano hocche. Abar try korun.");
+              if (smData?.stockIn !== undefined) setStockMovement({ in: smData.stockIn, out: smData.stockOut });
             }
           } catch (err) {
             console.error("Dashboard load error:", err);
@@ -162,11 +158,11 @@ export default function PharmacyDashboard() {
       // Abort removed
       clearInterval(interval); 
     };
-  }, [activeBranch?.id, profileView, appliedStart, appliedEnd]);
+  }, [activeBranch?.id, activeBranch?.isGlobal, profileView, appliedStart, appliedEnd, reloadKey]);
 
   
 
-  if (loading) return (
+  if (loading && !pharmacy) return (
     <div className="min-h-screen bg-[#F8FAFC] pb-24 font-sans">
       <PharmacyNav pendingOrders={0} />
       <style>{DASH_CSS}</style>
@@ -214,6 +210,12 @@ export default function PharmacyDashboard() {
 
       <div className="max-w-5xl mx-auto p-4 space-y-5 dash-stagger">
         
+        {loadError && (
+          <div className="flex items-center gap-3 rounded-2xl border border-rose-100 bg-rose-50 px-5 py-4 text-sm font-semibold text-rose-700">
+            {loadError}
+            <button onClick={() => setReloadKey((k) => k + 1)} className="ml-auto rounded-full bg-rose-600 px-4 py-1.5 text-xs font-bold text-white">Retry</button>
+          </div>
+        )}
         {/* Next-Gen Hero Banner */}
         <div className="relative overflow-hidden bg-[#0B1120] rounded-[2rem] p-6 sm:p-8 shadow-2xl shadow-indigo-900/20 text-white">
           {/* Abstract Glowing Backgrounds */}

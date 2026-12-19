@@ -12,7 +12,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const reviews = await prisma.doctorReview.findMany({
       where: { doctorId, isPublic: true },
       include: { patient: { select: { name: true, avatarUrl: true } } },
-      orderBy: { createdAt: 'desc' }
+      orderBy: { createdAt: 'desc' },
+      take: 100
     });
 
     return NextResponse.json({ success: true, reviews });
@@ -29,6 +30,23 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const resolvedParams = await params;
     const doctorId = resolvedParams.id;
     const { rating, comment } = await req.json();
+
+    // Directory (unclaimed/pending) listings cannot collect reviews:
+    // the doctor has not claimed the profile, so a rating would be
+    // attached to someone who never joined. Hide in UI + enforce here.
+    const doctor = await prisma.doctor.findUnique({
+      where: { id: doctorId },
+      select: { claimStatus: true, userId: true, verificationStatus: true },
+    });
+    if (!doctor) return NextResponse.json({ error: 'Doctor not found' }, { status: 404 });
+    // Reviews only for publicly bookable doctors (claimed + KYC VERIFIED),
+    // same rule as booking/fees/slots.
+    if (doctor.claimStatus !== 'CLAIMED' || !doctor.userId || doctor.verificationStatus !== 'VERIFIED') {
+      return NextResponse.json(
+        { error: 'এই ডাক্তারের প্রোফাইল যাচাই সম্পন্ন হয়নি, তাই এখন রিভিউ দেওয়া যাবে না। This doctor is not verified yet, so reviews are disabled.' },
+        { status: 403 }
+      );
+    }
 
     if (!rating || rating < 1 || rating > 5) {
       return NextResponse.json({ error: 'Rating must be between 1 and 5' }, { status: 400 });
@@ -50,7 +68,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
       // Calculate new average
       const aggregate = await tx.doctorReview.aggregate({
-        where: { doctorId },
+        where: { doctorId, isPublic: true },
         _avg: { rating: true },
         _count: { rating: true }
       });

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { Users, Plus, X, Edit, Trash2, User, Mail, Phone, Building2, Clock, KeyRound } from "lucide-react";
+import { Users, Plus, X, Edit, Trash2, User, Mail, Phone, Building2, Clock, KeyRound, Search } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
 
 const ROLES = ["RECEPTIONIST", "ASSISTANT", "NURSE", "COMPOUNDER", "MANAGER", "OTHER"];
@@ -11,6 +11,7 @@ export default function DoctorStaffPage() {
   const { t: tr } = useLanguage();
   const { user } = useAuth();
   const [staff, setStaff] = useState<any[]>([]);
+  const [counts, setCounts] = useState<any>(null);
   const [chambers, setChambers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -18,6 +19,12 @@ export default function DoctorStaffPage() {
   const [credentials, setCredentials] = useState<any>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [q, setQ] = useState("");
+  const [dq, setDq] = useState("");
+  const [roleF, setRoleF] = useState("ALL");
+  const [visible, setVisible] = useState(50);
+  useEffect(() => { const t = setTimeout(() => setDq(q.trim().toLowerCase()), 150); return () => clearTimeout(t); }, [q]);
+  useEffect(() => { setVisible(50); }, [dq, roleF]);
 
   const [form, setForm] = useState({
     name: "",
@@ -39,12 +46,14 @@ export default function DoctorStaffPage() {
 
   const load = async () => {
     setLoading(true);
-    const [sRes, cRes] = await Promise.all([
-      fetch("/api/doctor/staff", { credentials: "include" }).then(r => r.json()),
-      fetch("/api/doctor/chambers", { credentials: "include" }).then(r => r.json()),
-    ]);
-    setStaff(sRes.staff || []);
-    setChambers(cRes.chambers || []);
+    try {
+      const [sRes, cRes] = await Promise.all([
+        fetch("/api/doctor/staff", { credentials: "include" }).then(r => r.json()),
+        fetch("/api/doctor/chambers", { credentials: "include" }).then(r => r.json()),
+      ]);
+      setStaff(sRes.staff || []); setCounts(sRes.counts || null);
+      setChambers(cRes.chambers || []);
+    } catch {}
     setLoading(false);
   };
 
@@ -139,7 +148,6 @@ export default function DoctorStaffPage() {
   const togglePermission = (key: keyof typeof form.permissions) => {
     setForm(f => ({ ...f, permissions: { ...f.permissions, [key]: !f.permissions[key] } }));
   };
-// PART2
 
   const roleColor = (r: string) => {
     switch (r) {
@@ -160,35 +168,65 @@ export default function DoctorStaffPage() {
     }
   };
 
+  const filtered = useMemo(() => staff.filter((s) => (roleF === "ALL" || s.role === roleF) && (!dq || ((s.user?.name || "") + " " + (s.user?.email || "") + " " + (s.user?.phone || "") + " " + (s.role || "")).toLowerCase().includes(dq))), [staff, dq, roleF]);
+  const activeCount = counts?.active ?? staff.filter((s) => s.status === "ACTIVE").length;
+
   return (
     <div className="p-4 max-w-5xl mx-auto pb-24">
-      <div className="flex justify-between items-center mb-4">
-        <div className="flex items-center gap-2">
-          <Users className="text-blue-600" size={22} />
-          <h1 className="text-xl font-bold text-slate-800">{tr("px.3948339f", "My Staff")}</h1>
+      <div className="bg-gradient-to-br from-blue-700 via-blue-600 to-teal-500 text-white rounded-3xl px-5 py-4 shadow-lg mb-4">
+        <div className="flex justify-between items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0"><Users size={20} /></div>
+            <div className="min-w-0">
+              <h1 className="text-lg font-extrabold leading-tight">{tr("px.3948339f", "My Staff")}</h1>
+              <p className="text-xs text-blue-100">{tr("px.1d7d9996", "Add assistants, receptionists, nurses. They can help manage appointments, patients, and prescriptions.")}</p>
+            </div>
+          </div>
+          <button onClick={() => { resetForm(); setShowForm(true); }}
+            className="flex items-center gap-2 bg-white text-blue-700 px-4 py-2 rounded-xl text-sm font-extrabold shadow shrink-0">
+            <Plus size={16} />{" "}{tr("px.61cc55aa", "Add")}
+          </button>
         </div>
-        <button onClick={() => { resetForm(); setShowForm(true); }}
-          className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-xl text-sm font-medium">
-          <Plus size={16} />{" "}{tr("px.61cc55aa", "Add")}
-        </button>
+        <div className="grid grid-cols-3 gap-2 mt-4">
+          {[["Total staff" + (counts?.removed ? ` (+${counts.removed} removed)` : ""), counts?.total ?? staff.length], ["Active", activeCount], ["Active chambers", chambers.length]].map(([l, v]: any) => (
+            <div key={l} className="bg-white/15 backdrop-blur rounded-2xl px-3 py-2.5 border border-white/20 min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-blue-100 truncate">{l}</div>
+              <div className="text-lg font-extrabold leading-tight">{v}</div>
+            </div>
+          ))}
+        </div>
       </div>
 
-      <p className="text-xs text-slate-500 mb-4">
-        {tr("px.1d7d9996", "Add assistants, receptionists, nurses. They can help manage appointments, patients, and prescriptions.")}
-      </p>
+      <div className="sticky top-0 z-30 bg-slate-50/95 backdrop-blur py-2 -mt-2 mb-2 space-y-2">
+        <div className="relative">
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, email, phone..." className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500 outline-none shadow-sm" />
+        </div>
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+          {["ALL", ...ROLES].map((r) => (
+            <button key={r} onClick={() => setRoleF(r)} className={"px-3 py-1.5 rounded-full text-xs font-bold border shrink-0 transition " + (roleF === r ? "bg-gradient-to-r from-blue-600 to-teal-500 text-white border-transparent shadow" : "bg-white text-slate-600 border-slate-200")}>{r === "ALL" ? "All" : r}</button>
+          ))}
+        </div>
+      </div>
 
       {loading ? (
-        <div className="text-center text-slate-500 p-8">{tr("px.b04ba49f", "Loading...")}</div>
+        <div className="space-y-3">{[1, 2, 3].map((i) => (<div key={i} className="bg-white rounded-3xl border border-slate-100 p-4 shadow-sm animate-pulse space-y-2"><div className="h-4 bg-slate-200 rounded-full w-1/3" /><div className="h-3 bg-slate-100 rounded-full w-1/2" /></div>))}</div>
       ) : staff.length === 0 ? (
-        <div className="bg-white p-8 text-center rounded-2xl">
+        <div className="bg-white p-8 text-center rounded-3xl border border-slate-100 shadow-sm">
           <Users className="mx-auto text-slate-300 mb-2" size={40} />
           <p className="text-slate-500 text-sm mb-1">{tr("px.4d5553ce", "No staff added yet.")}</p>
           <p className="text-xs text-slate-400 mb-3">{tr("px.1f4dca50", "Add your first assistant to help with your practice.")}</p>
         </div>
+      ) : filtered.length === 0 ? (
+        <div className="bg-white p-8 text-center rounded-3xl border border-slate-100 shadow-sm">
+          <Search size={36} className="mx-auto text-slate-300 mb-2" />
+          <p className="text-slate-500 text-sm font-semibold">No staff found</p>
+          <button onClick={() => { setQ(""); setRoleF("ALL"); }} className="mt-3 px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">Clear filter</button>
+        </div>
       ) : (
         <div className="space-y-3">
-          {staff.map((s) => (
-            <div key={s.id} className="bg-white p-4 rounded-2xl border border-slate-100">
+          {filtered.slice(0, visible).map((s) => (
+            <div key={s.id} className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm">
               <div className="flex justify-between items-start mb-3">
                 <div className="flex items-start gap-3 flex-1 min-w-0">
                   <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
@@ -234,15 +272,17 @@ export default function DoctorStaffPage() {
               {s.attendances?.length > 0 && (
                 <div className="mt-2 text-[10px] text-slate-500 flex items-center gap-1">
                   <Clock size={10} />
-                  {tr("px.9b08e4db", "Last:")}{" "}{new Date(s.attendances[0].checkInAt).toLocaleDateString()}
+                  {tr("px.9b08e4db", "Last:")}{" "}{new Date(s.attendances[0].checkInAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })}
                   {s.attendances[0].checkOutAt && " ✓"}
                 </div>
               )}
             </div>
           ))}
+          {filtered.length > visible && (
+            <button onClick={() => setVisible((v) => v + 50)} className="w-full py-3 rounded-2xl bg-white border border-slate-200 text-sm font-bold text-blue-700 shadow-sm">Show more ({Math.min(visible + 50, filtered.length)}/{filtered.length})</button>
+          )}
         </div>
       )}
-{tr("px.27324934", "// PART3")}
 
       {/* Form Modal */}
       {showForm && (

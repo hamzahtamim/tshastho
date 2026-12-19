@@ -73,12 +73,14 @@ export default function PayoutMethodsPage() {
 
   const handleDelete = async (id: string) => {
     if (!confirm(tr("px.ee5b376f", "Delete this payment method?"))) return;
-    await fetch(`/api/doctor/payout-methods/${id}`, { method: 'DELETE', credentials: 'include' });
+    const res = await fetch(`/api/doctor/payout-methods/${id}`, { method: 'DELETE', credentials: 'include' });
+    if (!res.ok) { const d = await res.json().catch(() => ({})); setError(d.error || "Delete failed"); return; }
     loadData();
   };
 
   const handleSetDefault = async (id: string) => {
-    await fetch(`/api/doctor/payout-methods/${id}`, { method: 'PUT', credentials: 'include' });
+    const res = await fetch(`/api/doctor/payout-methods/${id}`, { method: 'PUT', credentials: 'include' });
+    if (!res.ok) { const d = await res.json().catch(() => ({})); setError(d.error || "Failed"); return; }
     loadData();
   };
 
@@ -141,7 +143,7 @@ export default function PayoutMethodsPage() {
                     {m.isDefault && <span className="bg-blue-100 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">{tr("px.808d7dca", "Default")}</span>}
                   </div>
                   <p className="text-sm text-slate-600">{m.accountName} {m.bankName && `• ${m.bankName}`}</p>
-                  <p className="text-xs text-slate-400 mt-1">{tr("px.ee3fb11d", "Type:")}{" "}{m.methodType}</p>
+                  <p className="text-xs text-slate-400 mt-1">{tr("px.ee3fb11d", "Type:")}{" "}{m.methodType} · <span className={m.status === "VERIFIED" ? "text-green-600 font-bold" : "text-amber-600 font-bold"}>{m.status || "PENDING"}</span></p>
                 </div>
               </div>
               <div className="flex items-center gap-2">

@@ -60,8 +60,8 @@ export function NewTripForm({ hospitalId, ambulances, onCreated }: {
         <input className={`${input} col-span-2`} placeholder="Fare (BDT, optional)" type="number" min={0} value={fare} onChange={(e) => setFare(e.target.value)} />
       </div>
       {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
-      <button disabled={busy || !ambulanceId} className="w-full rounded-2xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
-        {busy ? "Saving..." : "Create request"}
+      <button disabled={busy || !ambulanceId || patientName.trim().length<2 || !pickup.trim() || !destination.trim()} className="w-full rounded-2xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+        {busy ? "Saving…" : "Create request"}
       </button>
     </form>
   );
@@ -106,8 +106,8 @@ export function AddAmbulanceForm({ hospitalId, branches, onCreated }: {
         <input className={input} placeholder="Driver phone" value={driverPhone} onChange={(e) => setDPhone(e.target.value)} />
       </div>
       {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
-      <button disabled={busy} className="w-full rounded-2xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
-        {busy ? "Saving..." : "Add ambulance"}
+      <button disabled={busy || regNo.trim().length<3 || driverName.trim().length<2} className="w-full rounded-2xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+        {busy ? "Saving…" : "Add ambulance"}
       </button>
     </form>
   );

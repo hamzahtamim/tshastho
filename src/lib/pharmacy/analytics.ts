@@ -135,7 +135,14 @@ export async function getCategoryPerformance(params: {
   });
 
   const BRAND_GENERIC: Record<string, string> = { monas: 'Montelukast', atova: 'Atorvastatin', seclo: 'Esomeprazole', napa: 'Paracetamol', ace: 'Paracetamol', maxpro: 'Esomeprazole', pantonix: 'Pantoprazole', metfo: 'Metformin', amlodipine: 'Amlodipine', losartan: 'Losartan', azithro: 'Azithromycin', amoxil: 'Amoxicillin', cefix: 'Cefixime', ciprocin: 'Ciprofloxacin', flagyl: 'Metronidazole', doxiva: 'Doxycycline' };
-  const groupOf = (category?: string | null, generic?: string | null, name?: string | null) => {
+  const categoryName = (c: any): string | null => {
+    if (!c) return null;
+    if (typeof c === 'string') return c;
+    if (Array.isArray(c)) return c.length ? categoryName(c[0]) : null;
+    return c.name || c.title || c.label || null;
+  };
+  const groupOf = (categoryRaw?: any, generic?: string | null, name?: string | null) => {
+    const category = categoryName(categoryRaw);
     if (category && !/uncategor/i.test(category)) return { label: category, kind: 'Category' };
     if (generic) return { label: generic, kind: 'Generic (no category set)' };
     const first = String(name || '').toLowerCase().split(/[^a-z]/)[0];
@@ -144,7 +151,7 @@ export async function getCategoryPerformance(params: {
   };
   const byCategory: Record<string, { qty: number; revenue: number; kind: string }> = {};
   for (const s of sales) {
-    const g = groupOf(s.medicine?.category, (s.medicine as any)?.genericName, (s.medicine as any)?.name);
+    const g = groupOf((s.medicine as any)?.category, (s.medicine as any)?.genericName, (s.medicine as any)?.name);
     const cat = g.label;
     if (!byCategory[cat]) byCategory[cat] = { qty: 0, revenue: 0, kind: g.kind };
     byCategory[cat].qty += s.quantity;

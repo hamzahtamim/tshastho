@@ -105,6 +105,7 @@ export async function POST(req: Request) {
           return tx.appointment.create({
             data: {
               doctorId: doctor.id, patientId: null, date: data.date, time, serialNo, scheduleId: sched.id,
+              chamberId: (sched as any).chamberId || null,
               source: data.source, status: 'CONFIRMED', slotType: 'IN_PERSON',
               consultationFee: fee, paymentStatus: isReportVisit ? 'PAID' : (data.collectNow ? 'PAID' : 'UNPAID'),
               localPatientId: data.localPatientId || null,
@@ -119,7 +120,7 @@ export async function POST(req: Request) {
         });
         if (data.collectNow && fee > 0 && !isReportVisit) {
           try {
-            await prisma.walkInEarning.create({ data: { doctorId: doctor.id, appointmentId: appt.id, localPatientId: data.localPatientId || null, patientName: name, amount: fee, method: 'CASH', serviceType: 'CONSULTATION', description: 'Serial #' + appt.serialNo + ' (reception)' } as any });
+            await prisma.walkInEarning.create({ data: { doctorId: doctor.id, chamberId: (sched as any).chamberId || null, appointmentId: appt.id, localPatientId: data.localPatientId || null, patientName: name, amount: fee, method: 'CASH', serviceType: 'CONSULTATION', description: 'Serial #' + appt.serialNo + ' (reception)' } as any });
           } catch (e) { console.error('[RECEPTION_EARNING]', e); }
         }
         return NextResponse.json({ success: true, serialNo: appt.serialNo, time: appt.time, id: appt.id }, { status: 201 });
@@ -170,7 +171,7 @@ export async function PATCH(req: Request) {
     await prisma.appointment.update({ where: { id: b.id }, data });
     if (b.action === 'COLLECT_FEE') {
       try {
-        await prisma.walkInEarning.create({ data: { doctorId: doctor.id, appointmentId: appt.id, localPatientId: appt.localPatientId || null, patientName: appt.walkInName || 'Patient', amount: data.feeCollected, method: 'CASH', serviceType: 'CONSULTATION', description: 'Serial #' + appt.serialNo + ' (reception)' } as any });
+        await prisma.walkInEarning.create({ data: { doctorId: doctor.id, chamberId: (appt as any).chamberId || null, appointmentId: appt.id, localPatientId: appt.localPatientId || null, patientName: appt.walkInName || 'Patient', amount: data.feeCollected, method: 'CASH', serviceType: 'CONSULTATION', description: 'Serial #' + appt.serialNo + ' (reception)' } as any });
       } catch (e) { console.error('[RECEPTION_EARNING]', e); }
     }
     if ((b.action === 'CANCEL' || b.action === 'NO_SHOW') && appt.paymentStatus === 'PAID' && appt.feeCollected != null) {

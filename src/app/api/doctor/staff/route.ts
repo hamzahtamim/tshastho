@@ -12,8 +12,8 @@ async function getDoctor(user: any) {
 
 const schema = z.object({
   name: z.string().min(2),
-  email: z.string().email(),
-  phone: z.string().optional(),
+  email: z.string().trim().toLowerCase().email(),
+  phone: z.string().trim().max(20).optional(),
   password: z.string().min(8).max(128),
   role: z.enum(['RECEPTIONIST', 'ASSISTANT', 'NURSE', 'COMPOUNDER', 'MANAGER', 'OTHER']).default('ASSISTANT'),
   permissions: z.object({
@@ -50,11 +50,22 @@ export async function GET() {
     },
   });
 
-  return NextResponse.json({ success: true, staff });
+  // Count consistency: list-e REMOVED nei, tai total = list length;
+  // removed alada count-e (page-er total-er sathe miliye dekhano jay).
+  const grouped = await prisma.doctorStaff.groupBy({
+    by: ['status'], where: { doctorId: doctor.id }, _count: { _all: true },
+  });
+  const by = (st: string) => grouped.find((g: any) => g.status === st)?._count._all || 0;
+  const counts = {
+    total: staff.length, active: by('ACTIVE'), suspended: by('SUSPENDED'),
+    invited: by('INVITED'), removed: by('REMOVED'),
+  };
+  return NextResponse.json({ success: true, staff, counts });
 }
 
 export async function POST(req: Request) {
-  const auth = await requireRole(['DOCTOR', 'SUPER_ADMIN', 'DOCTOR_STAFF']);
+  // Staff account diye notun staff banano jabe na (privilege escalation).
+  const auth = await requireRole(['DOCTOR', 'SUPER_ADMIN']);
   if (auth.error) return auth.error;
   const user = auth.user!;
   const doctor = await getDoctor(user);
@@ -64,6 +75,15 @@ export async function POST(req: Request) {
     const body = await req.json();
     const data = schema.parse(body);
 
+    if (data.phone && !/^[+0-9][0-9\s-]{6,17}$/.test(data.phone)) {
+      return errorResponse(ErrorCodes.VALIDATION_ERROR, 'Valid phone number din', 400);
+    }
+    if (data.chamberIds?.length) {
+      const owned = await prisma.doctorChamber.count({ where: { id: { in: [...new Set(data.chamberIds)] }, doctorId: doctor.id } });
+      if (owned !== new Set(data.chamberIds).size) {
+        return errorResponse(ErrorCodes.FORBIDDEN, 'Chamber not yours', 403);
+      }
+    }
     const existing = await prisma.user.findUnique({ where: { email: data.email } });
     if (existing) return errorResponse(ErrorCodes.CONFLICT, 'Email already registered', 409);
 
@@ -105,7 +125,7 @@ export async function POST(req: Request) {
 
       if (data.chamberIds && data.chamberIds.length > 0) {
         await tx.staffChamberAssignment.createMany({
-          data: data.chamberIds.map((cid) => ({
+          data: [...new Set(data.chamberIds)].map((cid) => ({
             staffId: staff.id,
             chamberId: cid,
           })),

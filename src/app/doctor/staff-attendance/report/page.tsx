@@ -10,15 +10,14 @@ export default function AttendanceReportPage() {
   const { user } = useAuth();
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7));
 
   const load = async () => {
     setLoading(true);
-    const from = new Date(month + "-01");
-    const to = new Date(from);
-    to.setMonth(to.getMonth() + 1);
-
-    const res = await fetch(`/api/doctor/staff-attendance?from=${from.toISOString()}&to=${to.toISOString()}`, { credentials: "include" });
+    const [y, m] = month.split("-").map(Number);
+    const from = `${month}-01`;
+    const to = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+    const res = await fetch(`/api/doctor/staff-attendance?from=${from}&to=${to}`, { credentials: "include" });
     const d = await res.json();
     setData(d.attendance || []);
     setLoading(false);
@@ -60,8 +59,8 @@ export default function AttendanceReportPage() {
       rows.push([
         a.staff?.user?.name || "",
         a.date,
-        new Date(a.checkInAt).toLocaleString(),
-        a.checkOutAt ? new Date(a.checkOutAt).toLocaleString() : "",
+        new Date(a.checkInAt).toLocaleString([], { timeZone: "Asia/Dhaka" }),
+        a.checkOutAt ? new Date(a.checkOutAt).toLocaleString([], { timeZone: "Asia/Dhaka" }) : "",
         a.status,
         String(a.lateMinutes || 0),
         String(a.earlyMinutes || 0),

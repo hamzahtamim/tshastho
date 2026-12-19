@@ -7,15 +7,16 @@ import { useAuth } from "@/hooks/useAuth";
 import { postLocalRx, cachedGet } from "@/lib/offline/doctor-rx";
 import { ArrowLeft, Search, X, Plus, Trash2, Save, Printer, Mic, MicOff, Zap, FileText, Stethoscope, AlertTriangle, Building2, UserPlus } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
+import MedicineAutocomplete, { medicineFormShort } from "@/components/doctor/MedicineAutocomplete";
 
-type Item = { medicineName: string; strength: string; dosageForm: string; dosage: string; frequency: string; duration: string; quantity: string; beforeAfterMeal: string; instructions: string };
+type Item = { medicineName: string; strength: string; dosageForm: string; dosage: string; frequency: string; duration: string; quantity: string; beforeAfterMeal: string; instructions: string; generic?: string; company?: string; price?: string };
 const emptyItem = (): Item => ({ medicineName: "", strength: "", dosageForm: "", dosage: "", frequency: "", duration: "", quantity: "", beforeAfterMeal: "", instructions: "" });
 
 const FORMS = ["Tab", "Cap", "Syr", "Inj", "Drop", "Cream", "Inhaler", "Supp"];
-const FORM_MAP: Record<string, string> = { tablet: "Tab", capsule: "Cap", syrup: "Syr", suspension: "Syr", injection: "Inj", drop: "Drop", drops: "Drop", cream: "Cream", ointment: "Cream", inhaler: "Inhaler", suppository: "Supp" };
 const FREQ = ["1+0+1", "1+1+1", "0+0+1", "1+0+0", "0+0+0"];
 const DURS = ["3 days", "5 days", "7 days", "10 days", "14 days", "1 month", "Continue"];
-const MEALS = ["30m Before", "1h Before", "After meal", "Empty stomach", "Bedtime", "Not applicable"];
+const MEALS: [string, string][] = [["30m Before","খাওয়ার ৩০ মি. আগে"],["1h Before","খাওয়ার ১ ঘণ্টা আগে"],["After meal","খাওয়ার পরে"],["Empty stomach","খালি পেটে"],["Bedtime","রাতে ঘুমানোর আগে"],["Not applicable","প্রযোজ্য নয়"]];
+const FREQ_BN: Record<string,string> = { "1+0+1": "সকাল+রাত", "1+1+1": "সকাল+দুপুর+রাত", "0+0+1": "শুধু রাতে", "1+0+0": "শুধু সকালে", "0+0+0": "" };
 const DIAG = ["Fever", "URTI", "Gastritis", "Diarrhea", "Hypertension", "Diabetes", "Allergic Rhinitis"];
 const TESTS = ["CBC", "Blood Sugar (F)", "Blood Sugar (R)", "Creatinine", "Lipid Profile", "ECG", "USG Whole Abdomen", "X-Ray Chest"];
 const FEES = [200, 300, 500, 1000];
@@ -83,9 +84,6 @@ function NewLocalRxForm() {
   const [pendingPrint, setPendingPrint] = useState(false);
   const [form, setForm] = useState<any>({ chiefComplaint: "", examination: "", diagnosis: "", investigations: "", advice: "", followUpDate: "", followUpNotes: "", notes: "", fee: 0 });
   const [items, setItems] = useState<Item[]>([emptyItem()]);
-  const [medQuery, setMedQuery] = useState("");
-  const [medResults, setMedResults] = useState<any[]>([]);
-  const [activeMed, setActiveMed] = useState<number | null>(null);
   const [listening, setListening] = useState("");
   const [voiceLang, setVoiceLang] = useState("en-US");
   const recRef = useRef<any>(null);
@@ -113,18 +111,6 @@ function NewLocalRxForm() {
     }).catch(() => {});
   }, [user, prefillPatientId]);
 
-  useEffect(() => {
-    const q = medQuery.trim();
-    if (q.length < 2) { setMedResults([]); return; }
-    const t = setTimeout(async () => {
-      try {
-        const res = await fetch("/api/master-medicines", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q }) });
-        const data = await res.json();
-        setMedResults(data.medicines || []);
-      } catch {}
-    }, 300);
-    return () => clearTimeout(t);
-  }, [medQuery]);
 
   const handleCreatePatient = async () => {
     if (!newPatient.name.trim()) { setMessage(T("Patient-er naam likhun")); return; }
@@ -183,9 +169,12 @@ function NewLocalRxForm() {
     }));
 
   const pickMedicine = (idx: number, m: any) => {
-    const f = FORM_MAP[String(m.category || "").toLowerCase()] || "";
-    setItems((prev) => prev.map((it, i) => i === idx ? { ...it, medicineName: m.name, strength: m.strength || it.strength, dosageForm: it.dosageForm || f } : it));
-    setActiveMed(null); setMedResults([]);
+    const f = medicineFormShort(m.form || m.category);
+    setItems((prev) => prev.map((it, i) => i === idx ? {
+      ...it, medicineName: m.name, strength: m.strength || it.strength,
+      dosageForm: f || it.dosageForm, generic: m.generic || m.genericName || "",
+      company: m.company || m.manufacturer || "", price: m.price != null ? String(m.price) : "",
+    } : it));
   };
 
   const applyPack = (name: string) => {
@@ -348,17 +337,16 @@ function NewLocalRxForm() {
                 </div>
                 <div>
                   <label className={lbl}>{T("Medicine Name *")}</label>
-                  <input className={inp} autoComplete="off" placeholder={T("e.g. Napa Extend, Seclo 20")} value={item.medicineName}
-                    onChange={(e) => { updateItem(idx, "medicineName", e.target.value); setMedQuery(e.target.value); setActiveMed(idx); }}
-                    onBlur={() => setTimeout(() => setActiveMed(null), 250)} />
-                  {activeMed === idx && medResults.length > 0 && item.medicineName.trim().length >= 2 && (
-                    <div className="mt-1 max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
-                      {medResults.slice(0, 12).map((m: any) => (
-                        <button key={m.id} type="button" onClick={() => pickMedicine(idx, m)} className="w-full text-left px-4 py-2.5 border-b border-slate-100 last:border-0 active:bg-blue-100">
-                          <div className="text-sm font-semibold text-slate-900">{m.name}{m.strength ? " " + m.strength : ""}</div>
-                          <div className="text-xs text-slate-500">{[m.genericName, m.category, m.manufacturer].filter(Boolean).join(" · ")}</div>
-                        </button>
-                      ))}
+                  <MedicineAutocomplete
+                    value={item.medicineName}
+                    onChange={(v) => updateItem(idx, "medicineName", v)}
+                    onPick={(m) => pickMedicine(idx, m)}
+                    inputClassName={inp}
+                  />
+                  {(item.generic || item.company) && (
+                    <div className="mt-1.5 text-xs text-slate-500">
+                      {[item.generic, item.company].filter(Boolean).join("  ·  ")}
+                      {item.price ? <span className="ml-2 font-bold text-teal-700">৳{Number(item.price).toFixed(2)}</span> : null}
                     </div>
                   )}
                 </div>
@@ -374,7 +362,7 @@ function NewLocalRxForm() {
                   <div>
                     <label className={lbl}>{T("Frequency")}</label>
                     <input className={inp} placeholder="1+0+1" value={item.frequency} onChange={(e) => updateItem(idx, "frequency", e.target.value)} />
-                    <div className="flex flex-wrap gap-1 mt-1.5">{FREQ.map((f) => (<button key={f} type="button" onClick={() => updateItem(idx, "frequency", f)} className={miniChip}>{f}</button>))}</div>
+                    <div className="flex flex-wrap gap-1 mt-1.5">{FREQ.map((f) => (<button key={f} type="button" onClick={() => updateItem(idx, "frequency", f)} className={miniChip}>{f}{FREQ_BN[f] ? " " + FREQ_BN[f] : ""}</button>))}</div>
                   </div>
                   <div>
                     <label className={lbl}>{T("Duration")}</label>
@@ -388,7 +376,7 @@ function NewLocalRxForm() {
                 </div>
                 <div>
                   <label className={lbl}>{T("Meal Timing")}</label>
-                  <div className="flex flex-wrap gap-1.5">{MEALS.map((m) => (<button key={m} type="button" onClick={() => updateItem(idx, "beforeAfterMeal", item.beforeAfterMeal === m ? "" : m)} className={chip(item.beforeAfterMeal === m)}>{T(m)}</button>))}</div>
+                  <div className="flex flex-wrap gap-1.5">{MEALS.map(([m, mBn]) => (<button key={m} type="button" onClick={() => updateItem(idx, "beforeAfterMeal", item.beforeAfterMeal === m ? "" : m)} className={chip(item.beforeAfterMeal === m)}>{mBn}</button>))}</div>
                 </div>
                 <div><label className={lbl}>{T("Special Instructions (Optional)")}</label><input className={inp} placeholder={T("e.g. Take with plenty of water")} value={item.instructions} onChange={(e) => updateItem(idx, "instructions", e.target.value)} /></div>
               </div>

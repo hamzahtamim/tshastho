@@ -29,7 +29,7 @@ export default async function HospitalDetailPage({ params }: Params) {
     type: h.type,
     website: h.website,
     phone: h.phone,
-    email: h.email,
+    email: null,
     verified: !!h.verifiedAt,
     isListing: h.isListing,
     branches: h.branches.map((b) => ({

@@ -52,8 +52,8 @@ export function AddInsurerForm({ hospitalId, onCreated }: { hospitalId: string; 
         <input className={input} placeholder="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
       {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
-      <button disabled={busy} className="w-full rounded-2xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
-        {busy ? "Saving..." : "Add company"}
+      <button disabled={busy || name.trim().length<2} className="w-full rounded-2xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+        {busy ? "Saving…" : "Add company"}
       </button>
     </form>
   );
@@ -98,7 +98,7 @@ export function AddPolicyForm({ hospitalId, insurers, onCreated }: { hospitalId:
       </div>
       {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
       <button disabled={busy || !insurerId} className="w-full rounded-2xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
-        {busy ? "Saving..." : "Add policy"}
+        {busy ? "Saving…" : "Add policy"}
       </button>
     </form>
   );

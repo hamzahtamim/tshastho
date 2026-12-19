@@ -31,6 +31,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const isCon = c.consultingDoctorId === doctor.id;
     if (!isRef && !isCon) return errorResponse(ErrorCodes.FORBIDDEN, 'Not yours', 403);
 
+    // State machine: PENDING -> ACCEPTED/DECLINED/CANCELLED, ACCEPTED -> COMPLETED/CANCELLED.
+    // Age COMPLETED case-o abar ACCEPT/DECLINE kora jeto.
+    const allowed: Record<string, string[]> = {
+      ACCEPT: ['PENDING'], DECLINE: ['PENDING'], COMPLETE: ['ACCEPTED'], CANCEL: ['PENDING', 'ACCEPTED'],
+    };
+    if (!allowed[data.action].includes(c.status)) {
+      return errorResponse(ErrorCodes.VALIDATION_ERROR, `Case ekhon ${c.status} — ${data.action} kora jabe na`, 400);
+    }
+    if (data.action === 'DECLINE' && !data.declinedReason?.trim()) {
+      return errorResponse(ErrorCodes.VALIDATION_ERROR, 'Decline-er karon likhun', 400);
+    }
     const update: any = {};
     if (data.action === 'ACCEPT') {
       if (!isCon) return errorResponse(ErrorCodes.FORBIDDEN, 'Only consultant', 403);

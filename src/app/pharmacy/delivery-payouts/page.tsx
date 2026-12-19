@@ -59,8 +59,8 @@ export default function DeliveryPayoutsPage() {
 
         {ownerOnly && (
           <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-            <p className="text-base font-black text-slate-900">Only the pharmacy owner can see this page</p>
-            <p className="mt-1 text-sm text-slate-600">It shows the money Tshastho owes the pharmacy. Ask the owner if you need these details.</p>
+            <p className="text-base font-black text-slate-900">দুঃখিত, এই পেজটি শুধু ফার্মেসির মালিকের জন্য</p>
+            <p className="mt-1 text-sm text-slate-600">এখানে Tshastho ফার্মেসিকে যে টাকা দেবে, তা দেখানো হয়। এই তথ্য দরকার হলে মালিকের সঙ্গে কথা বলুন।</p>
           </div>
         )}
         {error && <div className="rounded-2xl border border-red-300 bg-red-50 p-4 text-sm text-red-800">{error}</div>}

@@ -20,7 +20,7 @@ export default function TripSlipPrintPage() {
   }, [id, tripId]);
 
   if (error) return <p className="p-6 text-sm font-semibold text-red-600">{error}</p>;
-  if (!s) return <p className="p-6 text-sm text-slate-500">Loading...</p>;
+  if (!s) return <p className="p-6 text-sm text-slate-500">Loading…</p>;
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-6 pb-20" style={{ fontFamily: "'Noto Sans Bengali', system-ui, sans-serif" }}>

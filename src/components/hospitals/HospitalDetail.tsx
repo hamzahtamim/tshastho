@@ -9,7 +9,7 @@ import PatientBottomNav from "@/components/doctors/PatientBottomNav";
 import { useAuth } from "@/hooks/useAuth";
 import { Art } from "@/components/doctors/art";
 import ClaimHospital from "./ClaimHospital";
-import { Cover, HospitalNav, Stars, TrustStrip, deptIcon, svcIcon, typeLabel, useSavedHospitals } from "./shared";
+import { Cover, Stars, TrustStrip, deptIcon, svcIcon, typeLabel, useSavedHospitals } from "./shared";
 
 export type HBranch = {
   id: string; name: string; address: string; area: string | null; city: string | null; district: string | null;
@@ -117,7 +117,7 @@ function About({ d, m, px, onPhoto }: { d: HospitalDetailData; m: M; px: string;
   const [more, setMore] = useState(false);
   const long = (d.about || "").length > 240;
   const checks: string[] = [];
-  if (d.verified) checks.push(t("hd.c.verified", "Verified by Tshastho"));
+  if (d.verified) checks.push(d.doctors.length||m.phone||d.about ? t("hd.c.verified", "Verified by Tshastho") : t("hd.c.approvedListing", "Approved listing — profile details are still being completed"));
   if (m.emergency && m.is247) checks.push(t("hd.c.er247", "24/7 Emergency Services"));
   else if (m.emergency) checks.push(t("hd.c.er", "Emergency Services"));
   if (m.beds > 0) checks.push(`${m.beds} ${t("hp.beds", "beds")}`);
@@ -224,7 +224,7 @@ function Reviews({ d, px }: { d: HospitalDetailData; px: string }) {
             <div className="mt-1.5 flex min-[960px]:justify-start justify-center"><Stars value={d.rating} size={17} /></div>
             <p className="mt-1 text-[13px] text-slate-600">({d.reviews} {d.reviews === 1 ? t("hp.review", "Review") : t("hp.reviews", "Reviews")})</p>
             <div className="mt-3 space-y-1">{d.dist.map((c, k) => <div key={k} className="flex items-center gap-2 text-[11.5px] text-slate-600"><span className="w-3 font-bold">{5 - k}</span><span className="flex-1 h-1.5 rounded-full bg-white overflow-hidden"><span className="block h-full rounded-full bg-amber-400" style={{ width: `${(c / total) * 100}%` }} /></span><span className="w-5 text-end">{c}</span></div>)}</div>
-          </>) : (<><p className="text-[15px] font-extrabold text-slate-800">{t("hp.noReviews", "No reviews yet")}</p><div className="mt-2 flex min-[960px]:justify-start justify-center"><Stars value={0} size={17} /></div></>)}
+          </>) : (<><p className="text-[15px] font-extrabold text-slate-800">{t("hp.noReviews", "No reviews yet")}</p></>)}
         </div>
         <div className="min-w-0">
           {list.length === 0 ? <p className="text-sm text-slate-500 py-6 text-center">{t("hd.noRev", "Be the first to review this hospital.")}</p>
@@ -261,7 +261,7 @@ function Faqs({ d, m, px }: { d: HospitalDetailData; m: M; px: string }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(0);
   const items: { q: string; a: string }[] = [...d.faqs];
-  items.push({ q: t("hd.fq1", "How do I book an appointment?"), a: t("hd.fa1", "Choose a department and a doctor in the Book Appointment card, pick a date and time, then confirm on the doctor's page.") });
+  if (d.doctors.length > 0) items.push({ q: t("hd.fq1", "How do I book an appointment?"), a: t("hd.fa1", "Choose a department and a doctor in the Book Appointment card, pick a date and time, then confirm on the doctor's page.") }); else items.push({ q: t("hd.fq1b", "Can I book online?"), a: t("hd.fa1b", "No doctors are listed for online booking yet. Please contact the hospital directly.") });
   if (m.emergency) items.push({ q: t("hd.fq2", "Is emergency care available?"), a: `${m.is247 ? t("hd.fa2a", "Yes, emergency services are available 24/7.") : t("hd.fa2b", "Yes, emergency services are available.")}${m.emergencyPhone ? ` ${t("hd.fa2c", "Emergency helpline")}: ${m.emergencyPhone}.` : ""}` });
   if (m.full) items.push({ q: t("hd.fq3", "Where is the hospital located?"), a: `${m.full}${d.branches.length > 1 ? ` ${t("hd.fa3", "It also has")} ${d.branches.length - 1} ${t("hd.fa3b", "more branch(es), listed under Branches.")}` : ""}` });
   if (m.depts.length > 0) items.push({ q: t("hd.fq4", "Which departments are available?"), a: m.depts.join(", ") + "." });
@@ -684,14 +684,13 @@ export default function HospitalDetail({ data: d }: { data: HospitalDetailData }
     {photo != null && <Lightbox images={d.gallery} index={photo} onClose={() => setPhoto(null)} onIndex={setPhoto} />}
     {/* ================= DESKTOP ================= */}
     <div className="hidden min-[960px]:block min-h-screen" style={bg}>
-      <HospitalNav active="none" />
       <main className="max-w-[1500px] mx-auto px-6 xl:px-8 pt-5 pb-10">
         <section className="relative rounded-[30px] overflow-hidden min-h-[300px] shadow-[0_18px_50px_rgba(30,64,175,0.28)]">
           <Cover src={d.cover} fallbackSrc="/images/hosp/hero.webp" wide className="absolute inset-0" />
           <div className="absolute inset-0 bg-gradient-to-r from-blue-950/95 via-blue-900/70 to-blue-900/10 rtl:bg-gradient-to-l" />
           {heart("absolute top-5 end-5 z-10 h-12 w-12")}
           <div className="relative z-10 p-9 max-w-[780px] flex flex-col justify-end min-h-[300px]">
-            <Link href="/hospitals" className="mb-auto self-start text-[13px] font-bold text-white/90 hover:text-white flex items-center gap-1.5"><ChevronRight size={15} className="rotate-180 rtl:rotate-0" />{t("hd.all", "All hospitals")}</Link>
+            <Link href="/hospitals" className="mb-auto self-start text-[13px] font-bold text-white/90 hover:text-white flex items-center gap-1.5"><ChevronRight data-rtl-flip="" size={15} className="rotate-180 rtl:rotate-0" />{t("hd.all", "All hospitals")}</Link>
             <div className="flex flex-wrap gap-2 mb-3">
               {d.verified && <span className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-emerald-500 text-white text-[12.5px] font-extrabold shadow"><ShieldCheck size={15} />{t("hd.verifiedHosp", "Verified Hospital")}</span>}
             </div>
@@ -737,7 +736,7 @@ export default function HospitalDetail({ data: d }: { data: HospitalDetailData }
     {/* ================= PHONE ================= */}
     <div className="min-[960px]:hidden min-h-screen overflow-x-hidden" style={bg}>
       {heroPhoto != null && <Lightbox images={[d.cover, ...d.gallery].filter((x): x is string => !!x)} index={heroPhoto} onClose={() => setHeroPhoto(null)} onIndex={setHeroPhoto} />}
-      <header className="sticky top-0 z-50 h-14 px-3 flex items-center gap-2 bg-white/90 backdrop-blur-md border-b border-slate-200/60">
+      <header className="sticky top-16 z-40 h-14 px-3 flex items-center gap-2 bg-white/90 backdrop-blur-md border-b border-slate-200/60">
         <button type="button" onClick={() => { if (window.history.length > 1) router.back(); else router.push("/hospitals"); }} aria-label={t("hd.back", "Back")} className="h-10 w-10 rounded-full flex items-center justify-center text-slate-900 active:bg-slate-100"><ArrowLeft size={22} className="rtl:rotate-180" /></button>
         <h1 className="flex-1 min-w-0 truncate text-[18px] font-extrabold text-slate-900">{t("hd.pageTitle", "Hospital Details")}</h1>
         <button type="button" onClick={share} aria-label={t("hd.share", "Share")} className="h-10 w-10 rounded-full bg-white border border-slate-100 shadow-sm flex items-center justify-center text-blue-700 active:scale-90"><Share2 size={19} /></button>

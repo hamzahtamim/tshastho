@@ -1,6 +1,0 @@
-unzip -o Tshastho_Diagnostic_Patched_Pages.zip -d diag-patched
-cp -r diag-patched/src/app/api/diagnostic/accounts diag-patched/src/app/api/diagnostic/finance diag-patched/src/app/api/diagnostic/dashboard src/app/api/diagnostic/
-cp diag-patched/src/app/diagnostic/commission/orders/page.tsx src/app/diagnostic/commission/orders/page.tsx
-cp diag-patched/src/app/diagnostic/reception/page.tsx src/app/diagnostic/reception/page.tsx
-npm run dev
-cp -r diag-patched/src/app/api/diagnostic/tests src/app/api/diagnostic/

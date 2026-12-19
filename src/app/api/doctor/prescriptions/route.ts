@@ -26,6 +26,10 @@ const prescriptionSchema = z.object({
     quantity: z.string().optional(),
     beforeAfterMeal: z.string().optional(),
     instructions: z.string().optional(),
+    dosageForm: z.string().optional(),
+    generic: z.string().optional(),
+    company: z.string().optional(),
+    price: z.string().optional(),
   })).min(1),
 });
 
@@ -88,6 +92,9 @@ export async function POST(req: Request) {
         advice: data.advice || null,
         followUpDate: data.followUpDate || null, // ফিক্সড: Date অবজেক্টের বদলে স্ট্রিং হিসেবে সেভ হবে
         followUpNotes: data.followUpNotes || null,
+        // generic/company/price have no column on PrescriptionItem yet;
+        // keep them in metadata so print/verify can show full details.
+        metadata: { itemsMeta: data.items.map((i) => ({ generic: i.generic || null, company: i.company || null, price: i.price || null, dosageForm: i.dosageForm || null })) },
         items: {
           create: data.items.map(item => ({
             medicineName: item.medicineName,
@@ -98,6 +105,7 @@ export async function POST(req: Request) {
             quantity: item.quantity ? parseInt(item.quantity) : null,
             beforeAfterMeal: item.beforeAfterMeal || null,
             instructions: item.instructions || null,
+            route: item.dosageForm || null, // Tab/Cap/Syr... (was silently stripped before)
           }))
         }
       },

@@ -5,20 +5,20 @@ import { z } from 'zod';
 import { HOSPITAL_TYPES } from '@/lib/hospital-constants';
 import { getClientIp, logHospitalAudit } from '@/lib/hospital-access';
 
-const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED'] as const;
+const STATUSES = ['ALL', 'DRAFT', 'PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED'] as const;
 type Status = (typeof STATUSES)[number];
 
 export async function GET(req: Request) {
   const { error } = await requireRole(['SUPER_ADMIN']);
   if (error) return error;
 
-  const status = new URL(req.url).searchParams.get('status') ?? 'PENDING';
+  const status = new URL(req.url).searchParams.get('status') ?? 'ALL';
   if (!STATUSES.includes(status as Status)) {
     return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
   }
 
   const hospitals = await prisma.hospital.findMany({
-    where: { status: status as Status, deletedAt: null },
+    where: { ...(status === 'ALL' ? {} : { status: status as Exclude<Status, 'ALL'> }), deletedAt: null },
     orderBy: { createdAt: 'desc' },
     take: 100,
     select: {
@@ -44,7 +44,10 @@ export async function GET(req: Request) {
     },
   });
 
-  return NextResponse.json({ hospitals });
+  const grouped = await prisma.hospital.groupBy({ by: ['status'], where: { deletedAt: null }, _count: { _all: true } });
+  const counts: Record<string, number> = { ALL: 0 };
+  for (const g of grouped) { counts[g.status] = g._count._all; counts.ALL += g._count._all; }
+  return NextResponse.json({ hospitals, counts });
 }
 
 const opt = (n: number) => z.string().trim().max(n).optional();

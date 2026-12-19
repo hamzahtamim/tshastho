@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 
@@ -23,15 +23,12 @@ export default function PatientsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  async function search() {
-    if (q.trim().length < 3) {
-      setError("Type at least 3 characters");
-      return;
-    }
+  async function search(recent=false) {
+    if (!recent && q.trim().length < 3) { setError("Type at least 3 characters"); return; }
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`/api/hospitals/${id}/patients?q=${encodeURIComponent(q.trim())}`, { credentials: "include" });
+      const res = await fetch(`/api/hospitals/${id}/patients?q=${encodeURIComponent(recent ? "" : q.trim())}`, { credentials: "include" });
       const d = await res.json();
       if (!res.ok) {
         setError(d.message || d.error || "Search failed");
@@ -44,32 +41,36 @@ export default function PatientsPage() {
     }
   }
 
+  useEffect(()=>{search(true)},[]); // eslint-disable-line
+  const [type,setType]=useState("");
+  const shown=(entries||[]).filter(e=>!type||e.type===type);
+  const csv=()=>{const s="Patient,Phone,Type,Title,Detail,Date,Branch\n"+shown.map(e=>[e.patient,e.phone,e.type,e.title,e.detail,e.at.slice(0,10),e.branch].map(x=>`"${String(x||"").replace(/"/g,'""')}"`).join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([s],{type:"text/csv"}));a.download="hospital-patients.csv";a.click()};
   return (
     <main className="mx-auto max-w-3xl px-4 py-6 pb-20">
       <Link href="/hospital" className="text-sm font-semibold text-blue-700">
         ← Dashboard
       </Link>
       <h1 className="mt-2 text-2xl font-bold text-slate-900">Patient history</h1>
-      <p className="text-sm text-slate-600">Search by name, phone or invoice number. Searches are logged.</p>
+      <p className="text-sm text-slate-600">Recent patients below. Search by name, phone or invoice number. Searches are logged.</p><div className="mt-3 flex flex-wrap gap-2"><select value={type} onChange={e=>setType(e.target.value)} className="rounded-2xl border border-blue-200 bg-white px-3 py-2 text-sm"><option value="">All types</option><option>VISIT</option><option>BILL</option><option>ADMISSION</option></select><button onClick={csv} className="rounded-2xl bg-blue-600 px-4 py-2 text-sm font-bold text-white">Export CSV</button><Link href={`/hospital/${id}/queue`} className="rounded-2xl border border-blue-200 px-4 py-2 text-sm font-bold text-blue-700">Register walk-in patient</Link></div>
 
       <div className={`${card} mt-4 flex gap-2 p-4`}>
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && search()}
-          placeholder="Name, phone or invoice no"
+          placeholder="Name, phone or invoice no (min 3 characters)" aria-label="Patient search"
           className={input}
         />
-        <button onClick={search} disabled={loading} className="rounded-2xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+        <button onClick={()=>search()} disabled={loading || q.trim().length < 3} className="rounded-2xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
           {loading ? "…" : "Search"}
         </button>
       </div>
 
       {error && <p className="mt-3 rounded-2xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
-      {entries && entries.length === 0 && <p className={`${card} mt-4 p-6 text-center text-sm text-slate-600`}>Nothing found.</p>}
+      {entries && shown.length === 0 && <p className={`${card} mt-4 p-6 text-center text-sm text-slate-600`}>Nothing found.</p>}
 
       <div className="mt-4 space-y-2">
-        {entries?.map((e) => (
+        {shown.map((e) => (
           <div key={e.type + e.id} className={`${card} p-4`}>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">

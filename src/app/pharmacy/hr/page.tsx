@@ -1,5 +1,4 @@
 "use client";
-import PharmacyNav from "@/components/pharmacy/PharmacyNav";
 const card: React.CSSProperties = { display:"block", padding:20, borderRadius:16, background:"#fff", border:"1px solid #e2e8f0", fontWeight:700, color:"#0f172a", textDecoration:"none" };
 export default function PharmacyHrHub() {
   return (

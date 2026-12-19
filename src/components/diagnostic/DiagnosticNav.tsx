@@ -1,6 +1,7 @@
 "use client";
 
-import { Pencil, Bell } from "lucide-react";
+import { Pencil, Bell, Building2 } from "lucide-react";
+import BranchSwitcher from "@/components/diagnostic/BranchSwitcher";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -38,6 +39,8 @@ const NAV = [
   { href: "/diagnostic/settings", icon: Palette, label: "Branding" },
   { href: "/diagnostic/letterhead", icon: Palette, label: "Letterhead" },
   { href: "/diagnostic/staff", icon: Users, label: "Staff" },
+  { href: "/diagnostic/branches", icon: Building2, label: "Branches" },
+  { href: "/diagnostic/import", icon: Building2, label: "📥 Data Import" },
   { href: "/diagnostic/hr", icon: CalendarCheck, label: "Staff HR" },
   { href: "/diagnostic/attendance", icon: Fingerprint, label: "Attendance" },
   { href: "/diagnostic/leave", icon: CalendarOff, label: "My Leave" },
@@ -67,14 +70,14 @@ export default function DiagnosticNav() {
   useEffect(() => { installPinFetch(); }, []);
   const pathname = usePathname();
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [perms, setPerms] = useState<string[] | null>(null);
   useEffect(() => {
     if (user?.role !== "DIAGNOSTIC_STAFF") return;
     fetch("/api/diagnostic/staff/me", { credentials: "include" })
       .then((r) => r.json())
-      .then((d) => { if (d.success) setPerms(d.perms); })
-      .catch(() => {});
+      .then((d) => setPerms(d.success && Array.isArray(d.perms) ? d.perms : []))
+      .catch(() => setPerms([])); // fail holeo skeleton atke thakbe na
   }, [user?.role]);
   const NEED: Record<string, string[] | "owner"> = {
     "/diagnostic/reception": ["orders.create"],
@@ -105,10 +108,15 @@ export default function DiagnosticNav() {
     "/diagnostic/settings": "owner",
     "/diagnostic/letterhead": "owner",
     "/diagnostic/staff": "owner",
+    "/diagnostic/branches": "owner",
+    "/diagnostic/import": "owner",
     "/diagnostic/hr": ["hr.manage"],
     "/diagnostic/patients": ["orders.view"],
     "/diagnostic/reports": "owner",
   };
+  // Auth/perms na asha porjonto skeleton — staff jeno owner menu flash na dekhe
+  const authPending = authLoading || !user;
+  const permsPending = user?.role === "DIAGNOSTIC_STAFF" && perms === null;
   const visibleNav = NAV.filter((n) => {
     if (n.href === "/diagnostic/attendance" || n.href === "/diagnostic/leave" || n.href === "/diagnostic/payslips" || n.href === "/diagnostic/performance" || n.href === "/diagnostic/notices" || n.href === "/diagnostic/swaps" || n.href === "/diagnostic/my-hr") return user?.role === "DIAGNOSTIC_STAFF";
     if (user?.role !== "DIAGNOSTIC_STAFF") return true;
@@ -134,14 +142,23 @@ export default function DiagnosticNav() {
           </span>
         </Link>
         <div className="flex items-center gap-3">
-          <span className="hidden text-sm font-semibold text-slate-600 sm:block">{user?.name}</span>
+          {!authPending && user?.role !== "DIAGNOSTIC_STAFF" && <BranchSwitcher />}
+          {authPending ? (
+            <span aria-hidden className="hidden h-4 w-24 animate-pulse rounded bg-slate-200 sm:block" />
+          ) : (
+            <span className="hidden text-sm font-semibold text-slate-600 sm:block">{user?.name}</span>
+          )}
           <button onClick={logout} className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 transition hover:text-red-500">
             <LogOut size={15} />
           </button>
         </div>
       </div>
       <div className="mx-auto flex max-w-5xl gap-1.5 overflow-x-auto px-4 pb-3">
-        {visibleNav.map((n) => {
+        {(authPending || permsPending) &&
+          [0, 1, 2, 3, 4, 5].map((i) => (
+            <span key={i} aria-hidden className="h-8 w-24 shrink-0 animate-pulse rounded-full bg-slate-200" />
+          ))}
+        {!authPending && !permsPending && visibleNav.map((n) => {
           const active = n.href === "/diagnostic" ? pathname === n.href : pathname.startsWith(n.href);
           return (
             <Link

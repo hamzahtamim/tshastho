@@ -20,7 +20,7 @@ export default function ErSlipPrintPage() {
   }, [id, caseId]);
 
   if (error) return <p className="p-6 text-sm font-semibold text-red-600">{error}</p>;
-  if (!s) return <p className="p-6 text-sm text-slate-500">Loading...</p>;
+  if (!s) return <p className="p-6 text-sm text-slate-500">Loading…</p>;
 
   const vitals: [string, unknown][] =
     s.vitals && typeof s.vitals === "object" ? Object.entries(s.vitals).filter(([, v]) => v !== "" && v != null) : [];

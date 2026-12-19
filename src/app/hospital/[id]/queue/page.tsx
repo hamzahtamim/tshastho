@@ -130,7 +130,7 @@ export default function HospitalQueuePage() {
     return () => clearInterval(t);
   }, [load]);
 
-  async function act(qid: string, action: "CALL" | "DONE" | "SKIP" | "RESET") {
+  async function act(qid: string, action: "CALL" | "DONE" | "SKIP" | "RESET" | "CANCEL" | "NO_SHOW") { if((action==="CANCEL"||action==="NO_SHOW") && !window.confirm(action==="CANCEL"?"Cancel this appointment?":"Mark no-show?")) return;
     setBusy(qid);
     setError("");
     try {
@@ -165,15 +165,15 @@ export default function HospitalQueuePage() {
       <h1 className="mt-2 text-2xl font-bold text-slate-900">Patient queue</h1>
 
       <div className={`${card} mt-4 flex flex-wrap items-center gap-3 p-4`}>
-        <select value={branch} onChange={(e) => setBranch(e.target.value)} className={input}>
+        <label className="text-xs font-bold text-slate-600">Branch<select value={branch} onChange={(e) => setBranch(e.target.value)} className={input}>
           {branches.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
               {b.city ? `, ${b.city}` : ""}
             </option>
           ))}
-        </select>
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={input} />
+        </select></label>
+        <label className="text-xs font-bold text-slate-600">Date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={input} /></label>
         <button onClick={() => load()} className="rounded-2xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white">
           Refresh
         </button>
@@ -204,7 +204,7 @@ export default function HospitalQueuePage() {
             </select>
             <input value={wiName} onChange={(e) => setWiName(e.target.value)} placeholder="Patient name" className={input} />
             <input value={wiPhone} onChange={(e) => setWiPhone(e.target.value)} placeholder="Phone (optional)" className={input} />
-            <button disabled={wiBusy} onClick={addWalkIn} className="rounded-2xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            <button disabled={wiBusy || !wiDoctor || wiName.trim().length < 2} onClick={addWalkIn} className="rounded-2xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
               {wiBusy ? "Adding…" : "Give token"}
             </button>
           </div>
@@ -275,6 +275,7 @@ export default function HospitalQueuePage() {
                       Skip
                     </button>
                   )}
+                  {!r.cancelled && r.queueStatus !== "DONE" && <><button disabled={busy===r.id} onClick={()=>act(r.id,"NO_SHOW")} className={`${btn} bg-amber-100 text-amber-800`}>No-show</button><button disabled={busy===r.id} onClick={()=>act(r.id,"CANCEL")} className={`${btn} bg-red-50 text-red-700`}>Cancel</button></>}
                   {!r.cancelled && r.queueStatus === "SKIPPED" && (
                     <button disabled={busy === r.id} onClick={() => act(r.id, "RESET")} className={`${btn} bg-slate-100 text-slate-700`}>
                       Back to queue

@@ -15,17 +15,25 @@ export default function DoctorPayoutsPage() {
   const [showModal, setShowModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
-  const [form, setForm] = useState({ amount: "", method: "BKASH", accountNumber: "" });
+  const [form, setForm] = useState({ amount: "", method: "BKASH", accountNumber: "", payoutMethodId: "" });
+  const [methods, setMethods] = useState<any[]>([]);
+  const [balances, setBalances] = useState<any>(null);
 
   const loadData = async () => {
     setLoading(true);
     try {
-      const [pRes, eRes] = await Promise.all([
+      const [pRes, eRes, mRes] = await Promise.all([
         fetch('/api/doctor/payouts', { credentials: 'include' }).then(r => r.json()),
         fetch('/api/doctor/earnings', { credentials: 'include' }).then(r => r.json()),
+        fetch('/api/doctor/payout-methods', { credentials: 'include' }).then(r => r.json()),
       ]);
-      if (pRes.success) setPayouts(pRes.payouts);
+      if (pRes.success) { setPayouts(pRes.payouts); setBalances(pRes.balances); }
       if (eRes.success) setEarnings(eRes.summary.available);
+      if (mRes.success) {
+        setMethods(mRes.methods || []);
+        const def = (mRes.methods || []).find((m: any) => m.isDefault) || (mRes.methods || [])[0];
+        if (def) setForm((f) => ({ ...f, payoutMethodId: f.payoutMethodId || def.id }));
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -44,12 +52,12 @@ export default function DoctorPayoutsPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ ...form, amount: Number(form.amount) }),
+        body: JSON.stringify(form.payoutMethodId ? { amount: Number(form.amount), payoutMethodId: form.payoutMethodId } : { amount: Number(form.amount), method: form.method, accountNumber: form.accountNumber }),
       });
       const data = await res.json();
       if (res.ok) {
         setShowModal(false);
-        setForm({ amount: "", method: "BKASH", accountNumber: "" });
+        setForm((f) => ({ ...f, amount: "", accountNumber: "" }));
         setMessage(tr("px.12e66e40", "✅ Payout requested successfully!"));
         setTimeout(() => setMessage(""), 3000);
         loadData();
@@ -65,8 +73,10 @@ export default function DoctorPayoutsPage() {
 
   const statusColor = (s: string) => {
     switch (s) {
-      case "PENDING": return "bg-amber-100 text-amber-700";
-      case "APPROVED": return "bg-green-100 text-green-700";
+      case "REQUESTED": case "PENDING": return "bg-amber-100 text-amber-700";
+      case "PROCESSING": return "bg-blue-100 text-blue-700";
+      case "COMPLETED": return "bg-green-100 text-green-700";
+      case "APPROVED": return "bg-teal-100 text-teal-700";
       case "REJECTED": return "bg-red-100 text-red-700";
       default: return "bg-slate-100 text-slate-700";
     }
@@ -74,7 +84,7 @@ export default function DoctorPayoutsPage() {
 
   if (loading) return <div className="p-10 text-center">{tr("px.b04ba49f", "Loading...")}</div>;
 
-  const availableAmount = earnings?.amount || 0;
+  const availableAmount = balances?.availableForPayout ?? earnings?.amount ?? 0;
 
   return (
     <div className="p-4 md:p-6 max-w-4xl mx-auto min-h-[80vh]">
@@ -97,6 +107,8 @@ export default function DoctorPayoutsPage() {
         <div>
           <p className="text-emerald-100 text-sm mb-1">{tr("px.e7bd7a03", "Available to Withdraw")}</p>
           <p className="text-3xl font-bold">৳ {Number(availableAmount).toFixed(2)}</p>
+          {balances && <p className="text-xs text-emerald-100 mt-1">Available ৳{Number(balances.availableGross).toFixed(2)} − চলমান অনুরোধ ৳{Number(balances.payoutInFlight).toFixed(2)} · মোট পেআউট ৳{Number(balances.paidOut).toFixed(2)}</p>}
+          {availableAmount < 100 && <p className="text-xs text-emerald-100 mt-1">সর্বনিম্ন পেআউট ৳১০০ — pending টাকা available হলে অনুরোধ করা যাবে।</p>}
         </div>
         <button 
           onClick={() => setShowModal(true)}
@@ -128,7 +140,7 @@ export default function DoctorPayoutsPage() {
                 <div>
                   <p className="font-bold text-slate-800">৳ {Number(payout.amount).toFixed(2)}</p>
                   <p className="text-xs text-slate-500">{payout.method} • {payout.accountNumber}</p>
-                  <p className="text-[10px] text-slate-400 mt-1">{new Date(payout.createdAt).toLocaleDateString()}</p>
+                  <p className="text-[10px] text-slate-400 mt-1">{new Date(payout.requestedAt || payout.createdAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })}{payout.completedAt ? ` · সম্পন্ন ${new Date(payout.completedAt).toLocaleDateString("en-BD", { timeZone: "Asia/Dhaka" })}` : ""}{payout.rejectionReason ? ` · ${payout.rejectionReason}` : ""}</p>
                 </div>
               </div>
               <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase ${statusColor(payout.status)}`}>
@@ -155,7 +167,7 @@ export default function DoctorPayoutsPage() {
                 <input 
                   type="number" 
                   required
-                  min="100"
+                  min="100" step="0.01"
                   max={availableAmount}
                   value={form.amount}
                   onChange={(e) => setForm({ ...form, amount: e.target.value })}
@@ -163,6 +175,19 @@ export default function DoctorPayoutsPage() {
                   placeholder={tr("px.d136220a", "Min 100 BDT")}
                 />
               </div>
+              {methods.length > 0 && (
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-1">Saved method</label>
+                  <select value={form.payoutMethodId} onChange={(e) => setForm({ ...form, payoutMethodId: e.target.value })}
+                    className="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-emerald-500 outline-none">
+                    <option value="">— Manual number —</option>
+                    {methods.map((m: any) => (
+                      <option key={m.id} value={m.id}>{m.methodType} ••{String(m.accountNumber).slice(-4)} ({m.accountName}){m.isDefault ? " · Default" : ""}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {!form.payoutMethodId && (<>
               <div>
                 <label className="block text-sm font-bold text-slate-700 mb-1">{tr("px.88306943", "Method")}</label>
                 <select 
@@ -172,6 +197,7 @@ export default function DoctorPayoutsPage() {
                 >
                   <option value="BKASH">{tr("px.2404ba07", "bKash")}</option>
                   <option value="NAGAD">{tr("px.76e3e880", "Nagad")}</option>
+                  <option value="ROCKET">Rocket</option>
                   <option value="BANK">{tr("px.17ef50d8", "Bank Transfer")}</option>
                 </select>
               </div>
@@ -186,6 +212,7 @@ export default function DoctorPayoutsPage() {
                   placeholder={tr("px.6d278798", "e.g. 017XXXXXXXX")}
                 />
               </div>
+              </>)}
               <button type="submit" disabled={submitting} className="w-full bg-emerald-600 text-white py-3.5 rounded-xl font-bold hover:bg-emerald-700 transition disabled:opacity-50 mt-2">
                 {submitting ? tr("px.272bc02e", "Processing...") : tr("px.d0015743", "Submit Request")}
               </button>

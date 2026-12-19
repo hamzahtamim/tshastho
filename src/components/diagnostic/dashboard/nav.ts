@@ -47,6 +47,8 @@ export const GROUPS: NavGroup[] = [
   ] },
   { title: "Team", items: [
     { href: "/diagnostic/staff", icon: Users, label: "Staff" },
+    { href: "/diagnostic/branches", icon: Building2, label: "Branches" },
+    { href: "/diagnostic/import", icon: Building2, label: "📥 Data Import" },
     { href: "/diagnostic/hr", icon: CalendarCheck, label: "Staff HR" },
     { href: "/diagnostic/attendance", icon: Fingerprint, label: "Attendance" },
     { href: "/diagnostic/leave", icon: CalendarOff, label: "My Leave" },
@@ -99,6 +101,8 @@ const NEED: Record<string, string[] | "owner"> = {
   "/diagnostic/settings": "owner",
   "/diagnostic/letterhead": "owner",
   "/diagnostic/staff": "owner",
+  "/diagnostic/branches": "owner",
+  "/diagnostic/import": "owner",
   "/diagnostic/hr": ["hr.manage"],
 };
 

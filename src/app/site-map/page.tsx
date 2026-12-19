@@ -1,36 +1,45 @@
+"use client";
 import Link from "next/link";
-import PublicHeader from "@/components/PublicHeader";
-import HomeFooter from "@/components/home/HomeFooter";
+import { useLanguage } from "@/i18n/LanguageProvider";
+import { tr6 } from "@/lib/i18n6";
 
-export const metadata = { title: "Sitemap | Tshastho" };
-
-const groups: [string, string[][]][] = [
-  ["Services", [["Doctors", "/doctors"], ["Hospitals", "/hospitals"], ["Medicines", "/medicines"], ["Diagnostics", "/diagnostics"], ["Blood Bank", "/blood-bank"], ["Telemedicine", "/telemedicine"], ["Ambulance", "/ambulance"], ["Home Care", "/home-care"], ["Vaccination", "/vaccination"], ["International", "/international"], ["Packages", "/packages"], ["Equipment", "/equipment"], ["Insurance", "/insurance"]]],
-  ["Support", [["Help Center", "/help"], ["FAQ", "/faq"], ["Contact", "/contact"], ["Privacy Policy", "/privacy"], ["Terms of Service", "/terms"]]],
-  ["Account", [["Home", "/"], ["About", "/about"], ["Log in", "/login"], ["Register", "/register"]]],
-];
-
-export default function Page() {
+export default function SiteMapPage() {
+  const { locale } = useLanguage() as any;
+  const t = (bn: string, en: string) => tr6(locale, bn, en);
+  const groups: [string, [string, string][]][] = [
+    [t("প্রধান সেবা", "Main services"), [
+      [t("ডাক্তার", "Doctors"), "/doctors"], [t("হাসপাতাল", "Hospitals"), "/hospitals"],
+      [t("ডায়াগনস্টিক", "Diagnostics"), "/diagnostics"], [t("ওষুধ", "Medicines"), "/medicines"],
+      [t("অ্যাম্বুলেন্স", "Ambulance"), "/ambulance"], [t("ব্লাড ব্যাংক", "Blood Bank"), "/blood-bank"],
+      [t("হোম কেয়ার", "Home Care"), "/home-care"], [t("টেলিমেডিসিন", "Telemedicine"), "/telemedicine"],
+    ]],
+    [t("সেবাদাতা", "Providers"), [
+      [t("অ্যাম্বুলেন্স সেবাদাতা", "Ambulance Provider"), "/ambulance/provider"],
+      [t("হোম কেয়ার সেবাদাতা", "Home Care Provider"), "/home-care/provider"],
+      [t("রক্তদাতা হোন", "Become a Donor"), "/blood-bank/donate"],
+    ]],
+    [t("সহায়তা", "Support"), [
+      [t("আমাদের সম্পর্কে", "About Us"), "/about"], [t("সাহায্য কেন্দ্র", "Help Center"), "/help"],
+      [t("সাধারণ প্রশ্ন", "FAQ"), "/faq"], [t("যোগাযোগ", "Contact"), "/contact"],
+      [t("গোপনীয়তা নীতি", "Privacy Policy"), "/privacy"], [t("সেবার শর্ত", "Terms of Service"), "/terms"],
+    ]],
+  ];
   return (
-    <div className="min-h-screen flex flex-col bg-sky-50">
-      <PublicHeader />
-      <main className="flex-1 w-full max-w-4xl mx-auto px-4 py-10">
-        <h1 className="text-3xl font-black text-blue-950">Sitemap</h1>
-        <p className="mt-2 text-slate-600">All main pages in one place.</p>
-        <div className="mt-8">
-          <div className="grid sm:grid-cols-3 gap-4">
-            {groups.map(([title, links]) => (
-              <div key={title} className="rounded-2xl bg-white p-5 shadow-sm">
-                <h2 className="mb-3 font-bold text-blue-950">{title}</h2>
-                <ul className="space-y-2 text-sm">
-                  {links.map(([name, href]) => (<li key={href}><Link href={href} className="text-blue-600 hover:underline">{name}</Link></li>))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </div>
-      </main>
-      <HomeFooter hotline="01737326555" />
-    </div>
+    <main className="mx-auto w-full max-w-6xl px-4 py-10">
+      <h1 className="text-3xl font-black text-slate-900">{t("সাইটম্যাপ", "Sitemap")}</h1>
+      <p className="mt-2 text-slate-600">{t("Tshastho-র সব প্রধান পেজ এক জায়গায়।", "All main Tshastho pages in one place.")}</p>
+      <div className="mt-8 grid gap-6 md:grid-cols-3">
+        {groups.map(([title, links]) => (
+          <section key={title} className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
+            <h2 className="font-bold text-slate-900">{title}</h2>
+            <ul className="mt-3 space-y-2 text-sm">
+              {links.map(([label, href]) => (
+                <li key={href}><Link href={href} className="text-blue-700 hover:underline">{label}</Link></li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </main>
   );
 }

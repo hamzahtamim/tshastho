@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { Building2, MapPin, Phone, Clock, Wallet, Plus, Edit, Trash2, X, CheckCircle, Star } from "lucide-react";
+import { Building2, MapPin, Phone, Clock, Wallet, Plus, Edit, Trash2, X, CheckCircle, Star, CalendarClock, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { useLanguage } from "@/i18n/LanguageProvider";
 
 export default function ChambersPage() {
@@ -14,6 +15,7 @@ export default function ChambersPage() {
   const [editing, setEditing] = useState<any>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [loadError, setLoadError] = useState("");
 
   const [form, setForm] = useState({
     timezone: "Asia/Dhaka",
@@ -29,13 +31,14 @@ export default function ChambersPage() {
   });
 
   const load = async () => {
-    setLoading(true);
+    setLoading(true); setLoadError("");
     try {
       const res = await fetch("/api/doctor/chambers", { credentials: "include" });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Chamber load hoyni");
       setChambers(data.chambers || []);
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      setLoadError(err?.message || "ইন্টারনেট সমস্যা — আবার চেষ্টা করুন");
     } finally {
       setLoading(false);
     }
@@ -68,6 +71,9 @@ export default function ChambersPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.name.trim() || form.name.trim().length < 2) { setMessage("Chamber-er naam din"); return; }
+    if (!form.address.trim() || form.address.trim().length < 3) { setMessage("Chamber-er thikana din"); return; }
+    if (!(Number(form.defaultFee) >= 0 && Number(form.defaultFee) <= 100000)) { setMessage("Default fee 0–100000 hote hobe"); return; }
     setSaving(true);
     setMessage("");
     try {
@@ -97,9 +103,15 @@ export default function ChambersPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm(tr("px.9b5b3eea", "Are you sure you want to remove this chamber?"))) return;
-    await fetch(`/api/doctor/chambers/${id}`, { method: "DELETE", credentials: "include" });
+  const handleDelete = async (c: any) => {
+    if (!confirm(`"${c.name}" chamber bondho korben? Rogi ekhane ar slot pabe na.`)) return;
+    let res = await fetch(`/api/doctor/chambers/${c.id}`, { method: "DELETE", credentials: "include" });
+    if (res.status === 409) {
+      const data = await res.json().catch(() => ({}));
+      if (!confirm(`${data.message || "Ei chamber-e active schedule ache."}\n\nChamber shoho schedule-guloo bondho korben?`)) return;
+      res = await fetch(`/api/doctor/chambers/${c.id}?cascade=1`, { method: "DELETE", credentials: "include" });
+    }
+    if (!res.ok) { const d = await res.json().catch(() => ({})); setMessage(d.message || "Chamber bondho hoyni"); return; }
     load();
   };
 
@@ -131,7 +143,15 @@ export default function ChambersPage() {
       )}
 
       {loading ? (
-        <div className="text-center py-20 text-slate-500">{tr("px.350a83d4", "Loading chambers...")}</div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5" aria-busy="true">
+          {[0, 1].map((i) => <div key={i} className="h-52 animate-pulse rounded-3xl bg-white border border-slate-100" />)}
+          <p className="md:col-span-2 text-center text-sm font-semibold text-slate-400">Chamber লোড হচ্ছে…</p>
+        </div>
+      ) : loadError ? (
+        <div className="bg-white rounded-3xl border border-red-100 p-10 text-center">
+          <p className="font-bold text-red-600">{loadError}</p>
+          <button onClick={load} className="mt-4 inline-flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold"><RefreshCw size={16} /> আবার চেষ্টা করুন</button>
+        </div>
       ) : chambers.length === 0 ? (
         <div className="bg-white p-12 rounded-3xl border-2 border-dashed border-slate-200 text-center flex flex-col items-center justify-center">
           <div className="w-20 h-20 bg-blue-50 text-blue-500 rounded-full flex items-center justify-center mb-4">
@@ -164,7 +184,7 @@ export default function ChambersPage() {
                   <button onClick={() => handleEdit(c)} className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition">
                     <Edit size={18} />
                   </button>
-                  <button onClick={() => handleDelete(c.id)} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition">
+                  <button onClick={() => handleDelete(c)} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition">
                     <Trash2 size={18} />
                   </button>
                 </div>
@@ -192,10 +212,18 @@ export default function ChambersPage() {
               <div className="flex items-center justify-between border-t border-slate-100 pt-3">
                 <div className="flex items-center gap-1.5">
                   <Wallet size={16} className="text-emerald-500" />
-                  <span className="text-xs text-slate-500">{tr("px.8c14441e", "Default Fee:")}</span>
-                  <span className="font-bold text-slate-800">৳ {Number(c.defaultFee).toFixed(0)}</span>
+                  <span className="text-xs text-slate-500">Chamber fee:</span>
+                  <span className="font-bold text-slate-800">{Number(c.defaultFee) > 0 ? `৳${Number(c.defaultFee).toFixed(0)}` : "Profile fee"}</span>
                 </div>
+                <Link href="/doctor/schedule" className="flex items-center gap-1 text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1.5 rounded-lg hover:bg-blue-100 transition">
+                  <CalendarClock size={13} /> {c._count?.schedules ?? 0}টি schedule
+                </Link>
               </div>
+              {(c._count?.schedules ?? 0) === 0 && (
+                <p className="mt-3 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
+                  এই chamber-এ এখনও schedule নেই — রোগী in-person slot পাবে না। Schedule page থেকে দিন-সময় যোগ করুন।
+                </p>
+              )}
             </div>
           ))}
         </div>
@@ -276,7 +304,7 @@ export default function ChambersPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <div>
                     <label className="block text-xs font-extrabold text-slate-800 mb-2 uppercase tracking-wider">{tr("px.fd187c42", "Default Fee (৳)")}</label>
-                    <input type="number" min="0" value={form.defaultFee} onChange={(e) => setForm({ ...form, defaultFee: Number(e.target.value) })} className="w-full px-4 py-3.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 focus:outline-none transition-all shadow-sm" />
+                    <input type="number" min="0" placeholder="0 = profile-er chamber fee" value={form.defaultFee || ""} onChange={(e) => setForm({ ...form, defaultFee: Number(e.target.value) })} className="w-full px-4 py-3.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 focus:outline-none transition-all shadow-sm" />
                   </div>
                   <div className="flex items-center mt-6">
                     <label className="flex items-center gap-3 cursor-pointer bg-blue-50/50 px-4 py-3 border-2 border-blue-100 rounded-xl w-full hover:bg-blue-50 transition-colors">

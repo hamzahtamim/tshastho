@@ -46,7 +46,10 @@ function Laurel({ years, label }: { years: number; label: string }) {
 const CRED_ICONS = [GraduationCap, Stethoscope, ClipboardCheck, Award, ShieldCheck];
 
 export default function DoctorProfileMobile(c: any) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+  const bn = locale === "bn";
+  // dd.* keys are not in the dictionaries yet, so t() fell back to English in BN mode.
+  const L = (en: string, bnText: string) => (bn ? bnText : en);
   const { doctor, avgRating, reviews, next7Days, selectedDate, setSelectedDate, slots, slotsLoading, selectedSlot, setSelectedSlot,
     setSlotFilter, consultMode, setConsultMode, bookingType, setBookingType, paymentMethod, setPaymentMethod, booking, handleBook,
     message, onWriteReview, handleMessage, messaging } = c;
@@ -90,11 +93,11 @@ export default function DoctorProfileMobile(c: any) {
   }, []); // eslint-disable-line
 
   const tabs = [
-    { id: "m-about", label: t("dd.aboutTab", "About"), icon: <User size={16} />, show: true },
+    { id: "m-about", label: L("About", "সম্পর্কে"), icon: <User size={16} />, show: true },
     { id: "m-exp", label: t("dp.experience", "Experience"), icon: <Briefcase size={16} />, show: hasExp },
-    { id: "m-chamber", label: t("dd.chamberShort", "Chamber"), icon: <Building2 size={16} />, show: chambers.length > 0 },
+    { id: "m-chamber", label: L("Chamber", "চেম্বার"), icon: <Building2 size={16} />, show: chambers.length > 0 },
     { id: "m-services", label: t("dp.services", "Services"), icon: <Stethoscope size={16} />, show: hasServ },
-    { id: "m-reviews", label: t("dd.reviewsShort", "Reviews"), icon: <Star size={16} />, show: true },
+    { id: "m-reviews", label: L("Reviews", "রিভিউ"), icon: <Star size={16} />, show: true },
   ].filter((x) => x.show);
   const tabKey = tabs.map((x) => x.id).join(",");
 
@@ -144,7 +147,7 @@ export default function DoctorProfileMobile(c: any) {
   const isSel = (s: any) => selectedSlot?.startTime === s.startTime && selectedSlot?.scheduleId === s.scheduleId;
   const slotLabel = (s: any) => (s.bookingMode === "SERIAL" ? `#${s.nextSerial}` : s.startTime);
   const mapHref = (ch: any) => ch?.mapUrl || (ch?.gpsLatitude && ch?.gpsLongitude ? `https://www.google.com/maps/search/?api=1&query=${ch.gpsLatitude},${ch.gpsLongitude}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([ch?.name, ch?.address, ch?.area, ch?.city].filter(Boolean).join(", "))}`);
-  const dayText = (d: string) => (d ? new Date(d + "T00:00:00").toLocaleDateString("en", { weekday: "short", month: "short", day: "2-digit", year: "numeric" }) : "");
+  const dayText = (d: string) => (d ? new Date(d + "T00:00:00").toLocaleDateString(bn ? "bn-BD" : "en", { weekday: "short", month: "short", day: "2-digit", year: "numeric" }) : "");
 
   const loaded = reviews.length;
   const dist = [5, 4, 3, 2, 1].map((n) => ({ n, c: reviews.filter((r: any) => r.rating === n).length }));
@@ -165,21 +168,21 @@ export default function DoctorProfileMobile(c: any) {
       <section className="relative overflow-hidden bg-gradient-to-br from-sky-100 via-sky-50 to-white">
         <Art src="/images/dash/banner-bg.webp" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-r from-white/30 via-white/55 to-white/90 rtl:bg-gradient-to-l" />
-        <button type="button" onClick={() => saved.toggle(doctor.id)} aria-pressed={saved.has(doctor.id)} aria-label={saved.has(doctor.id) ? t("dd.unsave", "Remove from saved doctors") : t("dd.save", "Save doctor")}
+        <button type="button" onClick={() => saved.toggle(doctor.id)} aria-pressed={saved.has(doctor.id)} aria-label={saved.has(doctor.id) ? L("Remove from saved doctors", "সংরক্ষিত তালিকা থেকে সরান") : L("Save doctor", "ডাক্তার সংরক্ষণ করুন")}
           className="absolute z-20 top-2.5 end-3 h-10 w-10 rounded-full bg-white/90 shadow flex items-center justify-center active:scale-90 transition"><Heart size={22} className={saved.has(doctor.id) ? "text-red-500 fill-red-500" : "text-slate-500"} /></button>
         <div className="relative z-10 px-4 pt-5 pb-5 flex gap-3.5 items-start">
           <div className="w-[132px] h-[172px] max-[380px]:w-[112px] max-[380px]:h-[150px] shrink-0 rounded-[26px] overflow-hidden bg-gradient-to-br from-sky-100 to-blue-50 ring-4 ring-white shadow-xl shadow-blue-900/20 flex items-center justify-center">
             {(doctor.photoUrl || doctor.user?.avatarUrl) ? <img src={doctor.photoUrl || doctor.user.avatarUrl} alt={name} className="w-full h-full object-cover" /> : <User className="text-blue-400" size={64} />}
           </div>
           <div className="min-w-0 flex-1 pt-0.5">
-            {verified && <span className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-emerald-600 text-white text-[12px] font-extrabold shadow-sm"><CheckCircle size={14} />{t("dd.verifiedDoc", "Verified Doctor")}</span>}
-            {!claimed && <span className="inline-flex items-center h-7 px-3 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold uppercase tracking-wide">{t("dd.directory", "Directory listing")}</span>}
-            <h1 className="mt-1.5 text-[25px] max-[380px]:text-[22px] leading-[1.1] font-black text-slate-900">Dr. {name}</h1>
+            {verified && <span className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-emerald-600 text-white text-[12px] font-extrabold shadow-sm"><CheckCircle size={14} />{L("Verified Doctor", "যাচাইকৃত ডাক্তার")}</span>}
+            {!claimed && <span className="inline-flex items-center h-7 px-3 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold uppercase tracking-wide">{L("Directory listing", "ডিরেক্টরি তালিকা")}</span>}
+            <h1 className="mt-1.5 text-[25px] max-[380px]:text-[22px] leading-[1.1] font-black text-slate-900">{bn ? "ডা." : "Dr."} {name}</h1>
             <p className="mt-1 text-[16px] font-extrabold text-blue-600 leading-tight">{doctor.specialty}</p>
             {claimed && totalReviews > 0 && (
-              <div className="mt-2 flex items-center gap-1.5 flex-wrap"><Star size={18} className="text-amber-500 fill-amber-500" /><b className="text-[19px] text-slate-900 leading-none">{avgRating}</b><span className="text-[12px] text-slate-600">({totalReviews} {totalReviews === 1 ? t("dd.review", "review") : t("dd.reviews", "reviews")})</span></div>
+              <div className="mt-2 flex items-center gap-1.5 flex-wrap"><Star size={18} className="text-amber-500 fill-amber-500" /><b className="text-[19px] text-slate-900 leading-none">{avgRating}</b><span className="text-[12px] text-slate-600">({totalReviews} {totalReviews === 1 ? L("review", "রিভিউ") : L("reviews", "রিভিউ")})</span></div>
             )}
-            {exp > 0 && <div className="mt-2 inline-flex items-center gap-1.5 h-9 px-3 whitespace-nowrap rounded-full bg-gradient-to-r from-blue-700 to-blue-500 text-white text-[13px] font-bold shadow-md shadow-blue-600/25"><Briefcase size={15} />{exp}{exp >= 5 ? "+" : ""} {t("dd.yrsExp", "Years Experience")}</div>}
+            {exp > 0 && <div className="mt-2 inline-flex items-center gap-1.5 h-9 px-3 whitespace-nowrap rounded-full bg-gradient-to-r from-blue-700 to-blue-500 text-white text-[13px] font-bold shadow-md shadow-blue-600/25"><Briefcase size={15} />{exp}{exp >= 5 ? "+" : ""} {L("Years Experience", "বছরের অভিজ্ঞতা")}</div>}
           </div>
         </div>
       </section>
@@ -209,14 +212,14 @@ export default function DoctorProfileMobile(c: any) {
             {place && (
               <button type="button" onClick={() => chambers.length > 0 && jump("m-chamber")} className="p-3.5 flex items-center gap-2.5 text-start min-w-0">
                 <span className="h-11 w-11 shrink-0 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center"><Building2 size={24} /></span>
-                <span className="min-w-0 flex-1 leading-tight"><span className="block text-[13.5px] font-extrabold text-slate-900 line-clamp-2">{place}</span><span className="block text-[11px] text-blue-600 font-semibold mt-0.5">{t("dd.primary", "Primary chamber")}</span></span>
+                <span className="min-w-0 flex-1 leading-tight"><span className="block text-[13.5px] font-extrabold text-slate-900 line-clamp-2">{place}</span><span className="block text-[11px] text-blue-600 font-semibold mt-0.5">{L("Primary chamber", "প্রধান চেম্বার")}</span></span>
                 {chambers.length > 0 && <ChevronRight size={16} className="shrink-0 text-blue-600 rtl:rotate-180" />}
               </button>
             )}
             {lic && (
               <div className="p-3.5 flex items-center gap-2.5 min-w-0">
                 <span className={`h-11 w-11 shrink-0 rounded-2xl flex items-center justify-center ${verified ? "bg-emerald-50 text-emerald-600" : "bg-slate-100 text-slate-500"}`}><ShieldCheck size={26} /></span>
-                <span className="min-w-0 flex-1 leading-tight"><span className="block text-[13.5px] font-extrabold text-slate-900">{verified ? t("dd.bmdc", "BMDC Registered") : t("dd.license", "License")}</span><span className="block text-[12px] text-slate-600 font-mono truncate">{lic}</span><span className={`block text-[11px] font-semibold mt-0.5 ${verified ? "text-emerald-600" : "text-slate-500"}`}>{verified ? t("dd.verTrusted", "Verified & Trusted") : t("dd.notVerified", "Not verified yet")}</span></span>
+                <span className="min-w-0 flex-1 leading-tight"><span className="block text-[13.5px] font-extrabold text-slate-900">{verified ? L("BMDC Registered", "BMDC নিবন্ধিত") : L("License", "লাইসেন্স")}</span><span className="block text-[12px] text-slate-600 font-mono truncate">{lic}</span><span className={`block text-[11px] font-semibold mt-0.5 ${verified ? "text-emerald-600" : "text-slate-500"}`}>{verified ? L("Verified & Trusted", "যাচাইকৃত ও বিশ্বস্ত") : L("Not verified yet", "এখনো যাচাই হয়নি")}</span></span>
               </div>
             )}
           </div>
@@ -235,15 +238,15 @@ export default function DoctorProfileMobile(c: any) {
 
         {/* About */}
         <section id="m-about" className={card + " p-4 scroll-mt-32"}>
-          <Title>{t("dd.aboutDrShort", "About")} Dr. {name}</Title>
+          <Title>{bn ? `ডা. ${name} সম্পর্কে` : `About Dr. ${name}`}</Title>
           <div className="flex gap-3 items-start">
             <div className="min-w-0 flex-1">
               {bio ? (<>
                 <p className={`text-[14.5px] leading-relaxed text-slate-700 ${more || !long ? "" : "line-clamp-5"}`}>{bio}</p>
-                {long && <button type="button" onClick={() => setMore(!more)} className="mt-1.5 text-[14px] font-bold text-blue-600 inline-flex items-center gap-1">{more ? t("dd.less", "Show less") : t("dd.readMore", "Read More")}{more ? <ChevronDown size={15} className="rotate-180" /> : <ArrowRight size={15} className="rtl:rotate-180" />}</button>}
-              </>) : <p className="text-sm text-slate-500">{t("dd.noBio", "The doctor has not added a description yet.")}</p>}
+                {long && <button type="button" onClick={() => setMore(!more)} className="mt-1.5 text-[14px] font-bold text-blue-600 inline-flex items-center gap-1">{more ? L("Show less", "কম দেখুন") : L("Read More", "আরও পড়ুন")}{more ? <ChevronDown size={15} className="rotate-180" /> : <ArrowRight size={15} className="rtl:rotate-180" />}</button>}
+              </>) : <p className="text-sm text-slate-500">{L("The doctor has not added a description yet.", "ডাক্তার এখনো কোনো বিবরণ যোগ করেননি।")}</p>}
             </div>
-            {exp > 0 && <Laurel years={exp} label={t("dd.yrsShort", "Years Experience")} />}
+            {exp > 0 && <Laurel years={exp} label={L("Years Experience", "বছরের অভিজ্ঞতা")} />}
           </div>
           {(doctor.languages || doctor.emergencyAvailable || doctor.videoIntroUrl) && (
             <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap gap-2 text-[13px]">
@@ -257,9 +260,9 @@ export default function DoctorProfileMobile(c: any) {
         {/* Booking */}
         {!claimed ? (
           <section id="slots" className={card + " p-5 text-center space-y-3 scroll-mt-32"}>
-            <p className="font-extrabold text-slate-900 text-lg">{t("dd.unclaimed", "This profile is not claimed yet")}</p>
-            <p className="text-sm text-slate-600">{t("dd.unclaimedSub", "Online booking is available once the doctor joins Tshastho.")}</p>
-            {lic && <a href={`/register/doctor?bmdc=${encodeURIComponent(doctor.licenseNumber || "")}`} className="inline-block bg-slate-800 text-white px-5 py-3 rounded-2xl text-sm font-bold">{t("dd.claim", "Are you this doctor? Claim this profile")}</a>}
+            <p className="font-extrabold text-slate-900 text-lg">{doctor.isClaimedReal ? L("Claimed, but KYC not approved yet", "দাবি করা হয়েছে, কিন্তু KYC এখনো অনুমোদিত হয়নি") : L("This profile is not claimed yet", "এই প্রোফাইলটি এখনো দাবি করা হয়নি")}</p>
+            <p className="text-sm text-slate-600">{doctor.isClaimedReal ? L("Online booking and new reviews stay closed until KYC is approved.", "KYC অনুমোদিত না হওয়া পর্যন্ত অনলাইন বুকিং ও নতুন রিভিউ বন্ধ থাকবে।") : L("Online booking is available once the doctor joins Tshastho.", "ডাক্তার Tshastho-তে যোগ দিলেই অনলাইন বুকিং চালু হবে।")}</p>
+            {lic && !doctor.isClaimedReal && <a href={`/register/doctor?bmdc=${encodeURIComponent(doctor.licenseNumber || "")}`} className="inline-block bg-slate-800 text-white px-5 py-3 rounded-2xl text-sm font-bold">{L("Are you this doctor? Claim this profile", "আপনি কি এই ডাক্তার? প্রোফাইলটি দাবি করুন")}</a>}
           </section>
         ) : (
           <section id="slots" className="rounded-[26px] overflow-hidden shadow-[0_12px_36px_rgba(30,64,175,0.18)] border border-blue-100 bg-white scroll-mt-32">
@@ -267,20 +270,20 @@ export default function DoctorProfileMobile(c: any) {
               <Calendar size={120} className="absolute -end-5 -top-3 text-white/15 -rotate-6" />
               <div className="relative flex items-center gap-3">
                 <span className="h-12 w-12 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center shrink-0"><Calendar size={26} /></span>
-                <div className="min-w-0"><div className="text-[21px] font-black leading-tight">{t("dd.bookTitle", "Book Appointment")}</div><div className="text-[13px] text-white/85">{t("dd.bookSub", "Choose your preferred date & time")}</div></div>
+                <div className="min-w-0"><div className="text-[21px] font-black leading-tight">{L("Book Appointment", "অ্যাপয়েন্টমেন্ট বুক করুন")}</div><div className="text-[13px] text-white/85">{L("Choose your preferred date & time", "পছন্দের তারিখ ও সময় বাছুন")}</div></div>
               </div>
             </div>
             <div className="relative -mt-11 px-3 pb-4 space-y-3">
               <div className="grid grid-cols-2 gap-1.5 rounded-full bg-white/95 p-1.5 shadow-lg shadow-blue-900/10 border border-white">
-                <button type="button" disabled={doctor.inPersonAvailable === false} onClick={() => setMode("IN_PERSON")} className={`h-11 rounded-full text-[14.5px] font-extrabold flex items-center justify-center gap-2 disabled:opacity-40 transition ${!online ? "bg-gradient-to-r from-blue-700 to-blue-500 text-white shadow-md shadow-blue-600/30" : "text-slate-700"}`}><User size={17} />{t("dd.inPerson", "In-Person")}</button>
-                <button type="button" disabled={doctor.onlineAvailable === false} onClick={() => setMode("ONLINE")} className={`h-11 rounded-full text-[14.5px] font-extrabold flex items-center justify-center gap-2 disabled:opacity-40 transition ${online ? "bg-gradient-to-r from-blue-700 to-blue-500 text-white shadow-md shadow-blue-600/30" : "text-slate-700"}`}><Video size={17} />{t("dd.online", "Online")}</button>
+                <button type="button" disabled={doctor.inPersonAvailable === false} onClick={() => setMode("IN_PERSON")} className={`h-11 rounded-full text-[14.5px] font-extrabold flex items-center justify-center gap-2 disabled:opacity-40 transition ${!online ? "bg-gradient-to-r from-blue-700 to-blue-500 text-white shadow-md shadow-blue-600/30" : "text-slate-700"}`}><User size={17} />{L("In-Person", "সরাসরি")}</button>
+                <button type="button" disabled={doctor.onlineAvailable === false} onClick={() => setMode("ONLINE")} className={`h-11 rounded-full text-[14.5px] font-extrabold flex items-center justify-center gap-2 disabled:opacity-40 transition ${online ? "bg-gradient-to-r from-blue-700 to-blue-500 text-white shadow-md shadow-blue-600/30" : "text-slate-700"}`}><Video size={17} />{L("Online", "অনলাইন")}</button>
               </div>
 
               {!online && chambers.length > 1 && (
                 <label className="relative block">
-                  <span className="flex items-center gap-2 h-12 px-3.5 rounded-2xl border border-slate-200 bg-white text-[14px] font-bold text-slate-800"><Building2 size={18} className="text-blue-600 shrink-0" /><span className="flex-1 truncate">{shownChamber && chamberId ? shownChamber.name : t("dd.allChambers", "All chambers")}</span><ChevronDown size={17} className="text-slate-500 shrink-0" /></span>
-                  <select aria-label={t("dd.selectChamber", "Select Chamber")} value={chamberId} onChange={(e) => { setChamberId(e.target.value); setSelectedSlot(null); }} className="absolute inset-0 h-full w-full opacity-0 text-base">
-                    <option value="">{t("dd.allChambers", "All chambers")}</option>{chambers.map((ch) => <option key={ch.id} value={ch.id}>{ch.name}</option>)}
+                  <span className="flex items-center gap-2 h-12 px-3.5 rounded-2xl border border-slate-200 bg-white text-[14px] font-bold text-slate-800"><Building2 size={18} className="text-blue-600 shrink-0" /><span className="flex-1 truncate">{shownChamber && chamberId ? shownChamber.name : L("All chambers", "সব চেম্বার")}</span><ChevronDown size={17} className="text-slate-500 shrink-0" /></span>
+                  <select aria-label={L("Select Chamber", "চেম্বার বাছুন")} value={chamberId} onChange={(e) => { setChamberId(e.target.value); setSelectedSlot(null); }} className="absolute inset-0 h-full w-full opacity-0 text-base">
+                    <option value="">{L("All chambers", "সব চেম্বার")}</option>{chambers.map((ch) => <option key={ch.id} value={ch.id}>{ch.name}</option>)}
                   </select>
                 </label>
               )}
@@ -300,8 +303,8 @@ export default function DoctorProfileMobile(c: any) {
                 : !showAll ? (
                   <div className="grid grid-cols-4 gap-2">
                     {preview.map(slotBtn)}
-                    {usable.length > 4 && <button type="button" onClick={() => setMoreSlots(true)} className="min-h-[44px] rounded-full border border-blue-200 bg-white text-blue-700 text-[13.5px] font-bold flex items-center justify-center gap-1">{t("dd.more2", "More")}<ChevronDown size={15} /></button>}
-                    {preview.length === 0 && <p className="col-span-4 text-center text-sm text-slate-500 py-3">{t("dd.allBooked", "All slots on this date are booked.")}</p>}
+                    {usable.length > 4 && <button type="button" onClick={() => setMoreSlots(true)} className="min-h-[44px] rounded-full border border-blue-200 bg-white text-blue-700 text-[13.5px] font-bold flex items-center justify-center gap-1">{L("More", "আরও")}<ChevronDown size={15} /></button>}
+                    {preview.length === 0 && <p className="col-span-4 text-center text-sm text-slate-500 py-3">{L("All slots on this date are booked.", "এই তারিখের সব সময় বুক হয়ে গেছে।")}</p>}
                   </div>
                 ) : (
                   <div className="space-y-3 rounded-2xl bg-slate-50 border border-slate-100 p-2.5">
@@ -309,7 +312,7 @@ export default function DoctorProfileMobile(c: any) {
                       <div key={g.k}><div className="text-[12px] font-extrabold text-slate-500 mb-1.5">{g.icon} {g.label} · {g.list.filter((s: any) => s.isAvailable).length}/{g.list.length}</div>
                         <div className="grid grid-cols-3 gap-2">{g.list.map(slotBtn)}</div></div>
                     ))}
-                    <button type="button" onClick={() => setMoreSlots(false)} className="w-full h-10 rounded-full text-blue-700 text-[13.5px] font-bold flex items-center justify-center gap-1">{t("dd.less2", "Show less")}<ChevronDown size={15} className="rotate-180" /></button>
+                    <button type="button" onClick={() => setMoreSlots(false)} className="w-full h-10 rounded-full text-blue-700 text-[13.5px] font-bold flex items-center justify-center gap-1">{L("Show less", "কম দেখুন")}<ChevronDown size={15} className="rotate-180" /></button>
                   </div>
                 )}
 
@@ -321,16 +324,16 @@ export default function DoctorProfileMobile(c: any) {
               )}
 
               <div className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 border border-slate-100 px-4 py-2.5">
-                <div className="text-[13px] text-slate-600 min-w-0">{selectedSlot ? <>{dayText(selectedDate)} • <b className="text-slate-900">{slotLabel(selectedSlot)}</b></> : t("dd.pickSlot", "Pick a time slot")}</div>
+                <div className="text-[13px] text-slate-600 min-w-0">{selectedSlot ? <>{dayText(selectedDate)} • <b className="text-slate-900">{slotLabel(selectedSlot)}</b></> : L("Pick a time slot", "একটি সময় বাছুন")}</div>
                 <div className="text-[22px] font-black text-slate-900 shrink-0">৳{fee.toFixed(0)}</div>
               </div>
 
               <button type="button" onClick={handleBook} disabled={booking || !selectedSlot} className="w-full h-[54px] rounded-2xl bg-gradient-to-r from-emerald-700 to-emerald-500 text-white font-extrabold text-[16.5px] flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/30 disabled:opacity-50 active:scale-[0.99]">
-                <CheckCircle size={20} />{booking ? t("dp.booking", "Booking...") : t("dd.confirm", "Confirm Appointment")}{!booking && <ArrowRight size={19} className="rtl:rotate-180" />}
+                <CheckCircle size={20} />{booking ? t("dp.booking", "Booking...") : L("Confirm Appointment", "অ্যাপয়েন্টমেন্ট নিশ্চিত করুন")}{!booking && <ArrowRight size={19} className="rtl:rotate-180" />}
               </button>
               {message && <div className={`p-3 rounded-2xl text-[13.5px] ${message.includes("✅") ? "bg-green-50 text-green-700" : "bg-red-50 text-red-600"}`}>{message}</div>}
-              <button type="button" onClick={handleMessage} disabled={messaging} className="w-full h-12 rounded-2xl bg-white border border-blue-200 text-blue-700 font-bold text-[14.5px] flex items-center justify-center gap-2 disabled:opacity-50"><MessageSquare size={18} />{t("dd.message", "Message Doctor")}</button>
-              <p className="flex items-center justify-center gap-1.5 text-[12.5px] text-slate-600"><ShieldCheck size={15} className="text-blue-600" />{t("dd.secure100", "Your data is secure and confidential")}</p>
+              <button type="button" onClick={handleMessage} disabled={messaging} className="w-full h-12 rounded-2xl bg-white border border-blue-200 text-blue-700 font-bold text-[14.5px] flex items-center justify-center gap-2 disabled:opacity-50"><MessageSquare size={18} />{L("Message Doctor", "ডাক্তারকে বার্তা পাঠান")}</button>
+              <p className="flex items-center justify-center gap-1.5 text-[12.5px] text-slate-600"><ShieldCheck size={15} className="text-blue-600" />{L("Your data is secure and confidential", "আপনার তথ্য নিরাপদ ও গোপনীয়")}</p>
             </div>
           </section>
         )}
@@ -339,7 +342,7 @@ export default function DoctorProfileMobile(c: any) {
         {hasExp && (
           <section id="m-exp" className={card + " p-4 space-y-4 scroll-mt-32"}>
             {doctor.experiences?.length > 0 && (<div><Title>{t("dp.experience", "Experience")}</Title>
-              <div className="space-y-3">{doctor.experiences.map((e: any) => (<div key={e.id} className="flex gap-3"><div className="w-1 rounded-full bg-blue-200" /><div><div className="font-bold text-[14.5px] text-slate-900">{e.hospitalName}</div><div className="mt-0.5 inline-block rounded-full bg-blue-600 px-2.5 py-0.5 text-xs font-bold text-white">{e.designation}</div><div className="text-[12px] text-slate-500">{e.startYear ? e.startYear + " – " : ""}{e.isCurrent ? t("dd.present", "Present") : e.endYear}</div></div></div>))}</div></div>)}
+              <div className="space-y-3">{doctor.experiences.map((e: any) => (<div key={e.id} className="flex gap-3"><div className="w-1 rounded-full bg-blue-200" /><div><div className="font-bold text-[14.5px] text-slate-900">{e.hospitalName}</div><div className="mt-0.5 inline-block rounded-full bg-blue-600 px-2.5 py-0.5 text-xs font-bold text-white">{e.designation}</div><div className="text-[12px] text-slate-500">{e.startYear ? e.startYear + " – " : ""}{e.isCurrent ? L("Present", "বর্তমান") : e.endYear}</div></div></div>))}</div></div>)}
             {doctor.awards?.length > 0 && (<div><Title>{t("dp.awards", "Awards & Recognitions")}</Title>
               <div className="space-y-3">{doctor.awards.map((a: any) => (<div key={a.id} className="flex gap-3"><span className="h-9 w-9 rounded-full bg-amber-50 flex items-center justify-center shrink-0"><Award size={17} className="text-amber-500" /></span><div><div className="font-bold text-[14.5px] text-slate-900">{a.title}</div><div className="text-[12.5px] text-slate-600">{[a.issuer, a.year].filter(Boolean).join(" • ")}</div></div></div>))}</div></div>)}
             {doctor.memberships?.length > 0 && (<div><Title>{t("dp.memberships", "Memberships")}</Title>
@@ -350,22 +353,22 @@ export default function DoctorProfileMobile(c: any) {
         {/* Chambers */}
         {chambers.length > 0 && (
           <section id="m-chamber" className={card + " p-4 scroll-mt-32"}>
-            <Title>{t("dd.chamberPractice", "Chamber & Practice")}</Title>
+            <Title>{L("Chamber & Practice", "চেম্বার ও প্র্যাকটিস")}</Title>
             {chambers.length > 1 && (
               <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden mb-3">
                 {chambers.map((ch) => { const on = ch.id === shownChamber?.id; return (
-                  <button key={ch.id} type="button" onClick={() => setChamberId(ch.id)} className={`shrink-0 max-w-[75%] h-11 px-4 rounded-full border text-[13.5px] font-bold flex items-center gap-2 ${on ? "bg-blue-50 border-blue-300 text-blue-800" : "bg-white border-slate-200 text-slate-700"}`}><Building2 size={16} className="text-blue-600 shrink-0" /><span className="truncate">{ch.name}</span>{ch.isPrimary && <span className="text-[10px] font-bold bg-blue-600 text-white rounded-full px-2 py-0.5 shrink-0">{t("dd.mainChamber", "Main Chamber")}</span>}</button>); })}
+                  <button key={ch.id} type="button" onClick={() => setChamberId(ch.id)} className={`shrink-0 max-w-[75%] h-11 px-4 rounded-full border text-[13.5px] font-bold flex items-center gap-2 ${on ? "bg-blue-50 border-blue-300 text-blue-800" : "bg-white border-slate-200 text-slate-700"}`}><Building2 size={16} className="text-blue-600 shrink-0" /><span className="truncate">{ch.name}</span>{ch.isPrimary && <span className="text-[10px] font-bold bg-blue-600 text-white rounded-full px-2 py-0.5 shrink-0">{L("Main Chamber", "প্রধান চেম্বার")}</span>}</button>); })}
               </div>
             )}
             {shownChamber && (
               <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 flex gap-3">
                 <span className="h-14 w-14 shrink-0 rounded-2xl bg-gradient-to-br from-sky-100 to-blue-50 flex items-center justify-center"><Building2 size={28} className="text-blue-500" /></span>
                 <div className="min-w-0 flex-1 space-y-1.5 text-[13.5px] text-slate-700">
-                  <div className="font-extrabold text-slate-900 text-[15px] flex items-center gap-2 flex-wrap">{shownChamber.name}{chambers.length === 1 && shownChamber.isPrimary && <span className="text-[10px] font-bold bg-blue-600 text-white rounded-full px-2 py-0.5">{t("dd.mainChamber", "Main Chamber")}</span>}</div>
+                  <div className="font-extrabold text-slate-900 text-[15px] flex items-center gap-2 flex-wrap">{shownChamber.name}{chambers.length === 1 && shownChamber.isPrimary && <span className="text-[10px] font-bold bg-blue-600 text-white rounded-full px-2 py-0.5">{L("Main Chamber", "প্রধান চেম্বার")}</span>}</div>
                   <div className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 text-blue-600 shrink-0" /><span>{[shownChamber.address, shownChamber.area, shownChamber.city].filter(Boolean).join(", ")}</span></div>
                   {shownChamber.operatingHours && <div className="flex items-start gap-2"><Clock size={15} className="mt-0.5 text-blue-600 shrink-0" />{shownChamber.operatingHours}</div>}
                   {(shownChamber.phone || doctor.bookingPhone) && <a href={`tel:${shownChamber.phone || doctor.bookingPhone}`} className="flex items-center gap-2"><Phone size={15} className="text-blue-600" />{shownChamber.phone || doctor.bookingPhone}</a>}
-                  <a href={mapHref(shownChamber)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 mt-1 h-10 px-4 rounded-full bg-white border border-blue-200 text-[13.5px] font-bold text-blue-600">{t("dd.viewMap", "View on Map")}<ExternalLink size={14} /></a>
+                  <a href={mapHref(shownChamber)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 mt-1 h-10 px-4 rounded-full bg-white border border-blue-200 text-[13.5px] font-bold text-blue-600">{L("View on Map", "ম্যাপে দেখুন")}<ExternalLink size={14} /></a>
                 </div>
               </div>
             )}
@@ -389,15 +392,15 @@ export default function DoctorProfileMobile(c: any) {
 
         {/* Reviews */}
         <section id="m-reviews" className={card + " p-4 scroll-mt-32"}>
-          <Title right={<button type="button" onClick={onWriteReview} className="shrink-0 h-9 px-3.5 rounded-full text-[12.5px] font-bold text-blue-600 bg-blue-50 border border-blue-100">{t("dd.writeReview", "Write Review")}</button>}>
-            {t("dd.patientReviews", "Patient Reviews")} ({totalReviews})
+          <Title right={<button type="button" onClick={onWriteReview} disabled={!onWriteReview} title={!onWriteReview ? L("Reviews are open only for KYC-verified doctors", "শুধু KYC-যাচাইকৃত ডাক্তারের ক্ষেত্রেই রিভিউ দেওয়া যাবে") : undefined} className="shrink-0 h-9 px-3.5 rounded-full text-[12.5px] font-bold text-blue-600 bg-blue-50 border border-blue-100 disabled:opacity-50 disabled:pointer-events-none">{L("Write Review", "রিভিউ লিখুন")}</button>}>
+            {L("Patient Reviews", "রোগীর রিভিউ")} ({totalReviews})
           </Title>
           {loaded === 0 ? <p className="text-center text-slate-500 text-sm py-5">{t("dp.noReviews", "No reviews yet. Be the first to review!")}</p> : (<>
             <div className="flex items-center gap-4">
               <div className="text-center shrink-0">
                 <div className="text-[40px] leading-none font-black text-blue-700">{avgRating}</div>
                 <div className="flex justify-center mt-1.5">{[1, 2, 3, 4, 5].map((s) => <Star key={s} size={16} className={s <= Math.round(Number(avgRating)) ? "fill-amber-400 text-amber-400" : "text-slate-300"} />)}</div>
-                <div className="text-[11.5px] text-slate-500 mt-1.5">{t("dd.basedOn", "Based on")} {totalReviews || loaded}</div>
+                <div className="text-[11.5px] text-slate-500 mt-1.5">{L("Based on", "মোট রিভিউ:")} {totalReviews || loaded}</div>
               </div>
               <div className="flex-1 min-w-0 space-y-1.5">{dist.map((d) => { const p = Math.round((d.c / loaded) * 100); return (
                 <div key={d.n} className="flex items-center gap-2 text-[12px] text-slate-600"><span className="w-7 flex items-center gap-0.5 shrink-0">{d.n}<Star size={11} className="fill-amber-400 text-amber-400" /></span>
@@ -409,21 +412,21 @@ export default function DoctorProfileMobile(c: any) {
                   <div className="flex items-center gap-2.5">
                     <span className="h-9 w-9 rounded-full bg-blue-100 text-blue-700 font-bold text-sm flex items-center justify-center overflow-hidden shrink-0">{r.patient?.avatarUrl ? <img src={r.patient.avatarUrl} alt="" className="w-full h-full object-cover" /> : (r.patient?.name?.charAt(0) || "P")}</span>
                     <span className="min-w-0 flex-1"><span className="block text-[14px] font-bold text-slate-800 truncate">{r.patient?.name || t("dp.anon", "Anonymous Patient")}</span><span className="flex">{[1, 2, 3, 4, 5].map((s) => <Star key={s} size={12} className={s <= r.rating ? "fill-amber-400 text-amber-400" : "text-slate-300"} />)}</span></span>
-                    <span className="text-[11px] text-slate-400 shrink-0">{new Date(r.createdAt).toLocaleDateString()}</span>
+                    <span className="text-[11px] text-slate-400 shrink-0">{new Date(r.createdAt).toLocaleDateString(bn ? "bn-BD" : "en")}</span>
                   </div>
                   {r.comment && <p className="text-[14px] text-slate-600 mt-2">“{r.comment}”</p>}
                 </div>
               ))}
             </div>
-            {reviews.length > 3 && <button type="button" onClick={() => setAllReviews(!allReviews)} className="mt-3 w-full h-11 rounded-full border border-blue-200 text-blue-700 text-[14px] font-bold flex items-center justify-center gap-1.5">{allReviews ? t("dd.less", "Show less") : t("dd.viewAllReviews", "View All Reviews")}{allReviews ? <ChevronDown size={16} className="rotate-180" /> : <ArrowRight size={16} className="rtl:rotate-180" />}</button>}
+            {reviews.length > 3 && <button type="button" onClick={() => setAllReviews(!allReviews)} className="mt-3 w-full h-11 rounded-full border border-blue-200 text-blue-700 text-[14px] font-bold flex items-center justify-center gap-1.5">{allReviews ? L("Show less", "কম দেখুন") : L("View All Reviews", "সব রিভিউ দেখুন")}{allReviews ? <ChevronDown size={16} className="rotate-180" /> : <ArrowRight size={16} className="rtl:rotate-180" />}</button>}
           </>)}
         </section>
 
         {/* Trust strip (only things that are true for this profile) */}
         <section className="rounded-[22px] bg-emerald-50/80 border border-emerald-100 py-3 px-2 grid gap-1 text-[12px] text-center" style={{ gridTemplateColumns: `repeat(${1 + (verified ? 1 : 0) + (hotline ? 1 : 0)},minmax(0,1fr))` }}>
-          {verified && <div className="flex flex-col items-center gap-1 min-w-0 px-1"><ShieldCheck size={26} className="text-emerald-600" /><span className="leading-tight"><b className="block text-slate-900">{t("dd.verifiedProfile", "Verified Profile")}</b><span className="text-slate-600">{t("dd.bmdcChecked", "BMDC checked")}</span></span></div>}
-          <div className="flex flex-col items-center gap-1 min-w-0 px-1"><BadgeCheck size={26} className="text-blue-600" /><span className="leading-tight"><b className="block text-slate-900">{t("dd.secure", "Secure")}</b><span className="text-slate-600">{t("dd.confidential", "Confidential")}</span></span></div>
-          {hotline && <a href={`tel:${hotline}`} className="flex flex-col items-center gap-1 min-w-0 px-1"><Headset size={26} className="text-blue-600" /><span className="leading-tight"><b className="block text-slate-900">{t("dd.support", "Support")}</b><span className="text-slate-600 block truncate">{hotline}</span></span></a>}
+          {verified && <div className="flex flex-col items-center gap-1 min-w-0 px-1"><ShieldCheck size={26} className="text-emerald-600" /><span className="leading-tight"><b className="block text-slate-900">{L("Verified Profile", "যাচাইকৃত প্রোফাইল")}</b><span className="text-slate-600">{L("BMDC checked", "BMDC যাচাই করা")}</span></span></div>}
+          <div className="flex flex-col items-center gap-1 min-w-0 px-1"><BadgeCheck size={26} className="text-blue-600" /><span className="leading-tight"><b className="block text-slate-900">{L("Secure", "নিরাপদ")}</b><span className="text-slate-600">{L("Confidential", "গোপনীয়")}</span></span></div>
+          {hotline && <a href={`tel:${hotline}`} className="flex flex-col items-center gap-1 min-w-0 px-1"><Headset size={26} className="text-blue-600" /><span className="leading-tight"><b className="block text-slate-900">{L("Support", "সহায়তা")}</b><span className="text-slate-600 block truncate">{hotline}</span></span></a>}
         </section>
       </div>
       <PatientBottomNav />

@@ -4,6 +4,7 @@ import { requireRole } from '@/lib/auth/guards';
 import { errorResponse, ErrorCodes } from '@/lib/errors';
 import { z } from 'zod';
 import { getDoctorContext } from '@/lib/auth/doctor-context';
+import { dhakaDayStart, dhakaDateKey, zonedToUtc } from '@/lib/doctor/tz';
 
 const schema = z.object({
   agentId: z.string().optional(),
@@ -11,14 +12,14 @@ const schema = z.object({
   patientName: z.string().optional(),
   agentName: z.string().optional(),
   organization: z.string().optional(),
-  visitFee: z.coerce.number().min(0),
+  visitFee: z.coerce.number().finite().min(0).max(10000000),
   commissionType: z.enum(['PERCENT', 'FIXED']).optional(),
-  commissionRate: z.coerce.number().min(0).optional(),
+  commissionRate: z.coerce.number().finite().min(0).max(10000000).optional(),
   note: z.string().optional(),
 });
 
 const bulkSchema = z.object({
-  ids: z.array(z.string()).min(1),
+  ids: z.array(z.string().min(1)).min(1).max(500),
   status: z.enum(['PENDING', 'PAID']),
 });
 
@@ -32,11 +33,16 @@ export async function GET(req: Request) {
 
   const month = new URL(req.url).searchParams.get('month') || '';
   const where: any = { doctorId: doctor.id };
-  if (/^\d{4}-\d{2}$/.test(month)) {
-    const [y, m] = month.split('-').map(Number);
-    where.visitDate = { gte: new Date(y, m - 1, 1), lt: new Date(y, m, 1) };
+  if (month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    return errorResponse(ErrorCodes.VALIDATION_ERROR, 'Invalid month (YYYY-MM)', 400);
   }
-  const rows = await prisma.doctorVisit.findMany({ where, orderBy: { visitDate: 'desc' }, take: 500 });
+  if (month) {
+    // Dhaka masher shuru/shesh (server UTC diye age 6 ghonta edik-odik hoto).
+    const [y, m] = month.split('-').map(Number);
+    const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+    where.visitDate = { gte: dhakaDayStart(month + '-01'), lt: dhakaDayStart(next) };
+  }
+  const rows = await prisma.doctorVisit.findMany({ where, orderBy: { visitDate: 'desc' }, take: 5000 });
   const visits = rows.map((v) => ({
     ...v,
     visitFee: Number(v.visitFee),
@@ -52,13 +58,17 @@ export async function GET(req: Request) {
     summary.totalCommission += v.commissionAmount;
     summary.totalNet += v.netIncome;
     if (v.status === 'PENDING') summary.pendingCommission += v.commissionAmount;
-    const key = v.agentId || 'none';
+    // Manual (agentId chara) visit-gulo ek 'none' group-e mishe jeto — naam/org diye alada.
+    const key = v.agentId || ('manual:' + (v.agentName || '') + '|' + (v.organization || ''));
     if (!byAgent[key]) byAgent[key] = { agentId: v.agentId, name: v.agentName || 'No agent', organization: v.organization, count: 0, fee: 0, commission: 0, pending: 0, pendingIds: [] as string[] };
     const g = byAgent[key];
     g.count++; g.fee += v.visitFee; g.commission += v.commissionAmount;
     if (v.status === 'PENDING') { g.pending += v.commissionAmount; g.pendingIds.push(v.id); }
   }
-  return NextResponse.json({ success: true, visits, summary, byAgent: Object.values(byAgent) });
+  for (const k of ['totalFee', 'totalCommission', 'totalNet', 'pendingCommission'] as const) summary[k] = round2(summary[k]);
+  const groups = Object.values(byAgent).map((g: any) => ({ ...g, fee: round2(g.fee), commission: round2(g.commission), pending: round2(g.pending) }));
+  groups.sort((a: any, b: any) => b.pending - a.pending || b.commission - a.commission);
+  return NextResponse.json({ success: true, visits, summary, byAgent: groups, truncated: rows.length >= 5000 });
 }
 
 export async function POST(req: Request) {
@@ -76,6 +86,15 @@ export async function POST(req: Request) {
     const type = data.commissionType || agent?.commissionType || 'PERCENT';
     const rate = data.commissionRate ?? (agent ? Number(agent.commissionRate) : 0);
     if (type === 'PERCENT' && rate > 100) return errorResponse(ErrorCodes.VALIDATION_ERROR, 'Percent 100-er beshi hote pare na', 400);
+    let visitDate = new Date();
+    if (data.visitDate) {
+      const key = data.visitDate.slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || new Date(key + 'T00:00:00Z').toISOString().slice(0, 10) !== key) {
+        return errorResponse(ErrorCodes.VALIDATION_ERROR, 'Invalid visitDate', 400);
+      }
+      if (key > dhakaDateKey(new Date())) return errorResponse(ErrorCodes.VALIDATION_ERROR, 'Bhabishyot tarikh-e visit record hobe na', 400);
+      visitDate = data.visitDate.length <= 10 ? zonedToUtc(key, '12:00') : new Date(data.visitDate);
+    }
     const commission = round2(type === 'PERCENT' ? (data.visitFee * rate) / 100 : rate);
     if (commission > data.visitFee) return errorResponse(ErrorCodes.VALIDATION_ERROR, 'Commission visit fee-er cheye beshi', 400);
 
@@ -83,7 +102,7 @@ export async function POST(req: Request) {
       data: {
         doctorId: doctor.id,
         agentId: agent?.id || null,
-        visitDate: data.visitDate ? new Date(data.visitDate) : new Date(),
+        visitDate,
         patientName: data.patientName?.trim() || null,
         agentName: data.agentName?.trim() || agent?.name || null,
         organization: data.organization?.trim() || agent?.organization || null,
@@ -109,8 +128,10 @@ export async function PATCH(req: Request) {
   if (!doctor) return errorResponse(ErrorCodes.RESOURCE_NOT_FOUND, 'Doctor not found', 404);
   try {
     const data = bulkSchema.parse(await req.json());
+    const ids = [...new Set(data.ids)];
+    // Shudhu ulto status theke bodlabe — PAID abar PAID korle paidAt bodlabe na.
     const r = await prisma.doctorVisit.updateMany({
-      where: { doctorId: doctor.id, id: { in: data.ids } },
+      where: { doctorId: doctor.id, id: { in: ids }, status: data.status === 'PAID' ? 'PENDING' : 'PAID' },
       data: { status: data.status, paidAt: data.status === 'PAID' ? new Date() : null },
     });
     return NextResponse.json({ success: true, updated: r.count });

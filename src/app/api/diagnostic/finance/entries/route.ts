@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { diagCtx } from "@/lib/diagnostic/api";
 import { rangeOf, n, r2 } from "@/lib/diagnostic/accounts";
+import { normalizeMethod, methodLabel } from "@/lib/diagnostic/hisab";
 
 export async function GET(req: Request) {
   const c: any = await diagCtx(true);
@@ -10,7 +11,7 @@ export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams;
   const R = rangeOf(sp.get("from"), sp.get("to"));
   const kind = sp.get("kind") || "income";
-  const method = sp.get("method");
+  const method = sp.get("method") ? normalizeMethod(sp.get("method")) : null;
   const category = sp.get("category");
   let all: any[] = [];
 
@@ -23,7 +24,7 @@ export async function GET(req: Request) {
     });
     all = rows.map((r) => ({
       id: r.id, date: r.createdAt, amount: Math.abs(n(r.amount)), method: String(r.method),
-      title: "Memo " + r.order.orderNo + " · " + (r.order.patient?.name || "-"),
+      methodLabel: methodLabel(r.method), title: "Memo " + r.order.orderNo + " · " + (r.order.patient?.name || "-"),
       sub: [r.reference, r.note].filter(Boolean).join(" · "), by: r.receivedById,
     }));
   } else if (kind === "expense") {

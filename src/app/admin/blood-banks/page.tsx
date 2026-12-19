@@ -8,11 +8,16 @@ export default function AdminBloodBanksPage() {
   const [banks, setBanks] = useState<any[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState("");
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const r = await fetch("/api/admin/blood/banks", { cache: "no-store" });
-    const j = await r.json().catch(() => ({}));
-    if (r.ok) setBanks(j.banks || []); else setErr(j.error || "Failed to load");
+    setLoading(true); setErr("");
+    try {
+      const r = await fetch("/api/admin/blood/banks", { cache: "no-store" });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) setBanks(j.banks || []); else setErr(j.error || "Failed to load");
+    } catch { setErr("Network error — abar try korun"); }
+    finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -39,7 +44,9 @@ export default function AdminBloodBanksPage() {
     <div className="mx-auto max-w-2xl p-4">
       <Link href="/admin" className="text-sm text-slate-500">&larr; Admin</Link>
       <h1 className="mt-2 text-xl font-extrabold">Blood Banks</h1>
-      {err && <p className="mt-2 text-sm text-red-600">{err}</p>}
+      {!loading && !err && <p className="mt-1 text-xs text-slate-500">Mot {banks.length} bank · Approved {banks.filter((b) => b.user?.status === "APPROVED").length} (Blood Analytics-e approved count dekhay)</p>}
+      {err && <p className="mt-2 text-sm text-red-600">{err} <button onClick={load} className="font-bold underline">Retry</button></p>}
+      {loading && <p className="mt-4 text-sm text-slate-500">Loading blood banks…</p>}
       <div className="mt-4 space-y-3">
         {banks.map((b) => {
           const sus = b.user?.status === "SUSPENDED";
@@ -56,7 +63,7 @@ export default function AdminBloodBanksPage() {
             </div>
           );
         })}
-        {banks.length === 0 && !err && <p className="text-sm text-slate-500">No blood banks yet.</p>}
+        {!loading && banks.length === 0 && !err && <p className="text-sm text-slate-500">No blood banks yet.</p>}
       </div>
     </div>
   );

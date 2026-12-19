@@ -44,12 +44,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         designation: true,
         createdAt: true,
         branch: { select: { id: true, name: true } },
-        doctor: { select: { id: true, specialty: true, user: { select: { name: true } } } },
+        doctor: { select: { id: true, specialty: true, consultationFee: true, user: { select: { name: true } } } },
       },
     }),
   ]);
 
-  return NextResponse.json({ role: member.role, branches, doctors });
+  const deptRows = await prisma.hospitalDepartment.findMany({ where: { branchId: { in: branches.map((b) => b.id) }, isActive: true }, select: { name: true }, orderBy: { name: 'asc' } }).catch(()=>[] as any[]);
+  return NextResponse.json({ role: member.role, branches, doctors, departments: Array.from(new Set((deptRows as any[]).map((d)=>d.name))) });
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {

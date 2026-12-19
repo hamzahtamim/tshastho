@@ -21,14 +21,63 @@ const asStr = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 export type DiagMeta = { about: string; gallery: { url: string; caption: string }[]; faqs: { q: string; a: string }[]; highlights: string[]; tourVideoUrl: string; badge: string; international: boolean; certs: string[]; teamPhotos: Record<string, string> };
 export function readMeta(raw: unknown): DiagMeta {
   const m = asObj(raw);
-  const gallery = (Array.isArray(m.gallery) ? m.gallery : []).map((g) => (typeof g === 'string' ? { url: g, caption: '' } : { url: asStr(asObj(g).url), caption: asStr(asObj(g).caption) })).filter((g) => g.url).slice(0, 24);
-  const faqs = (Array.isArray(m.faqs) ? m.faqs : []).map((f) => ({ q: asStr(asObj(f).q), a: asStr(asObj(f).a) })).filter((f) => f.q && f.a).slice(0, 20);
-  const highlights = (Array.isArray(m.highlights) ? m.highlights : []).map(asStr).filter(Boolean).slice(0, 6);
+  const gallery = (Array.isArray(m.gallery) ? m.gallery : []).map((g) => (typeof g === 'string' ? { url: g, caption: '' } : { url: asStr(asObj(g).url), caption: cleanDiagText(asStr(asObj(g).caption)) })).filter((g) => g.url).slice(0, 24);
+  const faqs = (Array.isArray(m.faqs) ? m.faqs : []).map((f) => ({ q: cleanDiagText(asStr(asObj(f).q)), a: cleanDiagText(asStr(asObj(f).a)) })).filter((f) => f.q && f.a).slice(0, 20);
+  const highlights = (Array.isArray(m.highlights) ? m.highlights : []).map((x) => cleanDiagText(asStr(x))).filter(Boolean).slice(0, 6);
   const tp = asObj(m.teamPhotos); const teamPhotos: Record<string, string> = {};
   Object.keys(tp).slice(0, 40).forEach((k) => { const u = asStr(tp[k]); if (u) teamPhotos[k] = u; });
-  const certs = (Array.isArray(m.certifications) ? m.certifications : []).map(asStr).filter(Boolean).slice(0, 6);
-  return { about: asStr(m.about), gallery, faqs, highlights, tourVideoUrl: asStr(m.tourVideoUrl), badge: asStr(m.badge), international: m.international === true, certs, teamPhotos };
+  const certs = (Array.isArray(m.certifications) ? m.certifications : []).map((x) => cleanDiagText(asStr(x))).filter(Boolean).slice(0, 6);
+  return { about: cleanDiagText(asStr(m.about)), gallery, faqs, highlights, tourVideoUrl: asStr(m.tourVideoUrl), badge: asStr(m.badge), international: m.international === true, certs, teamPhotos };
 }
+
+
+/* ---- Public display cleanup (display only; stored data is never changed) ----
+   Centre data entered by hand can carry misspellings / spacing slips that then
+   show on the public pages, e.g. "Haij diagonstic", "Accurate - realeble -timely"
+   or an address of "Dhaka,Dhaka". Correct the known slips, normalise comma /
+   hyphen spacing and drop duplicated address segments so the public card and
+   detail page always read cleanly even before the owner fixes the source data. */
+const SPELL: Record<string, string> = {
+  diagonstic: 'diagnostic', diagnotic: 'diagnostic', diagnostc: 'diagnostic', diagnositc: 'diagnostic',
+  realeble: 'reliable', reliabel: 'reliable', realible: 'reliable',
+  accurat: 'accurate', acurate: 'accurate', timly: 'timely', timelyy: 'timely',
+  labratory: 'laboratory', pathalogy: 'pathology', hosptial: 'hospital', clinc: 'clinic',
+  medicle: 'medical', servise: 'service', qualty: 'quality', reportng: 'reporting',
+};
+const keepCase = (from: string, to: string) =>
+  from === from.toUpperCase() && from.length > 2 ? to.toUpperCase()
+  : /^[A-Z]/.test(from) ? to.charAt(0).toUpperCase() + to.slice(1) : to;
+export const cleanDiagText = (v?: string | null): string =>
+  String(v ?? '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*,(?=\s*[A-Za-z])\s*/g, ', ') // "Dhaka,Dhaka" -> "Dhaka, Dhaka" (1,000 untouched)
+    .replace(/,(\s*,)+/g, ',')
+    .replace(/\s+-\s*/g, ' - ')         // "Accurate -timely" -> "Accurate - timely"
+    .replace(/\s*-\s+/g, ' - ')
+    .replace(/[A-Za-z]+/g, (w) => { const fix = SPELL[w.toLowerCase()]; return fix ? keepCase(w, fix) : w; })
+    .replace(/^[\s,.-]+|[\s,]+$/g, '')
+    .trim();
+/* Names / cities: also lift all-lowercase words ("haij diagnostic" -> "Haij
+   Diagnostic", "dhaka" -> "Dhaka") without touching acronyms like MRI / CT. */
+export const cleanDiagName = (v?: string | null): string =>
+  cleanDiagText(v).replace(/(^|[\s\-/(&])([a-z][a-z']{1,})/g, (_m, pre, w) => pre + w.charAt(0).toUpperCase() + w.slice(1));
+/* Taglines: clean, then capitalise each " - " segment; empty stays empty so the
+   page's own clean fallback line is used instead of a broken tagline. */
+export const cleanDiagTagline = (v?: string | null): string | null => {
+  const t = cleanDiagText(v);
+  if (!t) return null;
+  return t.split(' - ').map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join(' - ');
+};
+/* Address: comma-spacing fixed and duplicated segments dropped, so
+   address/area/city of Dhaka/Dhaka/Dhaka display once as "Dhaka". */
+export const cleanDiagAddress = (...parts: (string | null | undefined)[]): string => {
+  const seen = new Set<string>(); const out: string[] = [];
+  for (const part of parts) for (const seg of cleanDiagText(part).split(', ')) {
+    const k = seg.trim().toLowerCase(); if (!k || seen.has(k)) continue;
+    seen.add(k); out.push(cleanDiagName(seg.trim()));
+  }
+  return out.join(', ');
+};
 
 const is24 = (o: string | null, c: string | null) => {
   if (!o || !c) return false;
@@ -70,13 +119,16 @@ async function cardRows(where: object) {
     const cats = byCat.filter((r) => r.diagnosticId === c.id && r.departmentId).sort((x, y) => y._count._all - x._count._all).map((r) => depName.get(r.departmentId as string)).filter((n): n is string => !!n);
     const tests = a?._count._all || 0;
     const rating = num(c.averageRating);
+    const name = cleanDiagName(c.centerName) || 'Diagnostic Center';
+    const city = cleanDiagName(c.city);
+    const tagline = cleanDiagTagline(c.tagline);
     return {
-      id: c.id, name: c.centerName, logo: c.logo, cover: c.coverImage, tagline: c.tagline,
-      blurb: m.about || c.tagline || (tests ? `${c.centerName} offers ${tests} diagnostic tests${cats.length ? ` across ${cats.length} categories` : ''} in ${c.city}.` : `Diagnostic center in ${c.city}.`),
-      address: [c.address, c.area, c.city].filter(Boolean).join(', '), city: c.city, area: c.area, phone: c.helpline || c.phone,
+      id: c.id, name, logo: c.logo, cover: c.coverImage, tagline,
+      blurb: m.about || tagline || (tests ? `${name} offers ${tests} diagnostic tests${cats.length ? ` across ${cats.length} categories` : ''}${city ? ` in ${city}` : ''}.` : `Diagnostic center${city ? ` in ${city}` : ''}.`),
+      address: cleanDiagAddress(c.address, c.area, c.city), city, area: c.area ? cleanDiagName(c.area) : c.area, phone: c.helpline || c.phone,
       isOpen: c.isOpen, openTime: c.openTime, closeTime: c.closeTime, open24: is24(c.openTime, c.closeTime), homeCollection: c.homeCollection,
       rating, reviews: c.totalReviews, views: c.viewCount, tests, fromPrice: a?._min.price != null ? num(a._min.price) : null, fastest: a?._min.reportingHours ?? null,
-      cats, branches: c._count.branches, badge: pickBadge(rating, c.totalReviews, c.viewCount, m.badge),
+      cats: cats.map((x) => cleanDiagName(x)), branches: c._count.branches, badge: pickBadge(rating, c.totalReviews, c.viewCount, m.badge),
       lat: c.mapLat ?? null, lng: c.mapLng ?? null, distanceKm: null, international: m.international, certs: m.certs,
     };
   });
@@ -130,7 +182,7 @@ export async function searchDiagnosticsView(f: DiagQuery) {
 async function getFilterOptionsRaw() {
   const centers = await prisma.diagnostic.findMany({ where: APPROVED, select: { id: true, city: true } });
   const ids = centers.map((c) => c.id);
-  const cities = [...new Set(centers.map((c) => c.city).filter(Boolean))].sort();
+  const cities = [...new Map(centers.map((c) => cleanDiagName(c.city)).filter(Boolean).map((x) => [x.toLowerCase(), x] as const)).values()].sort();
   if (ids.length === 0) return { cities, cats: [] as string[], priceMax: 0, centers: 0, tests: 0, homeCenters: 0 };
   const [deps, mx, tests, home] = await Promise.all([
     prisma.diagnosticTest.groupBy({ by: ['departmentId'], where: { isActive: true, departmentId: { not: null }, diagnosticId: { in: ids } }, _count: { _all: true } }),
@@ -141,7 +193,7 @@ async function getFilterOptionsRaw() {
   const names = await prisma.diagnosticDepartment.findMany({ where: { id: { in: deps.map((d) => d.departmentId as string) } }, select: { id: true, name: true } });
   const nm = new Map(names.map((n) => [n.id, n.name]));
   const tally = new Map<string, number>();
-  deps.forEach((d) => { const n = nm.get(d.departmentId as string); if (n) tally.set(n.trim(), (tally.get(n.trim()) || 0) + d._count._all); });
+  deps.forEach((d) => { const n = cleanDiagName(nm.get(d.departmentId as string)); if (n) tally.set(n, (tally.get(n) || 0) + d._count._all); });
   const cats = [...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([n]) => n);
   const top = num(mx._max.price);
   return { cities, cats, priceMax: top > 0 ? Math.ceil(top / 500) * 500 : 0, centers: ids.length, tests, homeCenters: home };
@@ -189,21 +241,21 @@ async function getDetailRaw(id: string): Promise<DiagDetail | null> {
   const dist = [0, 0, 0, 0, 0]; grp.forEach((g) => { if (g.rating >= 1 && g.rating <= 5) dist[g.rating - 1] = g._count._all; });
   const m = readMeta(c.metadata);
   const catMap = new Map<string, number>();
-  tests.forEach((t) => { const n = (t.department?.name || 'Others').trim(); catMap.set(n, (catMap.get(n) || 0) + 1); });
+  tests.forEach((t) => { const n = cleanDiagName(t.department?.name || 'Others'); catMap.set(n, (catMap.get(n) || 0) + 1); });
   const cats = [...catMap.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
   const rating = num(c.averageRating);
   const similar = (await cardRows({ id: { not: id }, city: c.city })).sort((a, b) => b.views - a.views).slice(0, 3);
   return {
-    id: c.id, name: c.centerName, logo: c.logo, cover: c.coverImage, tagline: c.tagline, verified: true,
-    about: m.about || '', address: c.address, city: c.city, area: c.area, phone: c.phone, helpline: c.helpline, email: c.email, website: c.website,
+    id: c.id, name: cleanDiagName(c.centerName) || 'Diagnostic Center', logo: c.logo, cover: c.coverImage, tagline: cleanDiagTagline(c.tagline), verified: true,
+    about: m.about || '', address: cleanDiagAddress(c.address), city: cleanDiagName(c.city), area: c.area ? cleanDiagName(c.area) : c.area, phone: c.phone, helpline: c.helpline, email: c.email, website: c.website,
     isOpen: c.isOpen, openTime: c.openTime, closeTime: c.closeTime, open24: is24(c.openTime, c.closeTime), homeCollection: c.homeCollection, established: c.establishedYear,
     rating, reviews: c.totalReviews, views: c.viewCount, patients, badge: pickBadge(rating, c.totalReviews, c.viewCount, m.badge),
     highlights: m.highlights, gallery: m.gallery, faqs: m.faqs, tourVideoUrl: m.tourVideoUrl,
     lat: c.mapLat ?? null, lng: c.mapLng ?? null, international: m.international, certs: m.certs,
-    branches: c.branches, cats, testTotal,
-    tests: tests.map((t) => ({ id: t.id, code: t.code, name: t.name, cat: (t.department?.name || 'Others').trim(), sample: t.sampleType, fasting: t.fastingRequired, hours: t.reportingHours, price: num(t.price), home: t.homeCollection })),
+    branches: c.branches.map((b) => { const bCity = b.city ? cleanDiagName(b.city) : b.city; const bAddr = cleanDiagAddress(b.address).split(', ').filter((x) => x && x.toLowerCase() !== String(bCity || '').toLowerCase()).join(', '); return { ...b, name: cleanDiagName(b.name), address: bAddr || null, city: bCity }; }), cats, testTotal,
+    tests: tests.map((t) => ({ id: t.id, code: t.code, name: t.name, cat: cleanDiagName(t.department?.name || 'Others'), sample: t.sampleType, fasting: t.fastingRequired, hours: t.reportingHours, price: num(t.price), home: t.homeCollection })),
     packages: pkgs.map((p) => ({ id: p.id, name: p.name, description: p.description, price: num(p.price), worth: p.items.reduce((a, i) => a + num(i.test.price), 0), items: p.items.map((i) => i.test.name) })),
-    team: signers.map((s) => ({ ...s, photo: m.teamPhotos[s.id] || null })),
+    team: signers.map((s) => ({ ...s, name: cleanDiagText(s.name), photo: m.teamPhotos[s.id] || null })),
     dist, latest: latest.map((r) => ({ id: r.id, rating: r.rating, comment: r.comment, createdAt: r.createdAt.toISOString(), name: uBy.get(r.patientId)?.name || 'Patient', avatar: uBy.get(r.patientId)?.avatarUrl || null })),
     similar,
   };

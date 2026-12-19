@@ -1,1 +1,1 @@
-export const SOON_ROUTES: string[] = ["/ambulance", "/equipment", "/home-care", "/insurance", "/international", "/packages", "/vaccination"];
+export const SOON_ROUTES: string[] = ["/equipment", "/insurance", "/international", "/packages", "/vaccination"];

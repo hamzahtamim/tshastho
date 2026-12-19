@@ -22,7 +22,9 @@ export async function GET(req: Request) {
     ];
   }
 
-  const [items, grouped] = await Promise.all([
+  const now = new Date();
+  const openWhere: any = { status: { in: ["PENDING", "SAMPLE_COLLECTED", "RESULT_ENTERED"] }, order: { diagnosticId, status: { not: "CANCELLED" } } };
+  const [items, grouped, overdue, dueSoon] = await Promise.all([
     prisma.diagnosticOrderItem.findMany({ relationLoadStrategy: "join",
       where: { status: status as any, order: orderWhere },
       orderBy: { promisedAt: "asc" },
@@ -31,7 +33,7 @@ export async function GET(req: Request) {
         order: {
           select: {
             id: true, orderNo: true, createdAt: true,
-            patient: { select: { name: true, patientNo: true, age: true, ageUnit: true, gender: true } },
+            patient: { select: { name: true, phone: true, patientNo: true, age: true, ageUnit: true, gender: true } }, // phone: page now searches the cached tab client-side
           },
         },
         test: {
@@ -44,9 +46,13 @@ export async function GET(req: Request) {
       where: { order: { diagnosticId, status: { not: "CANCELLED" } } },
       _count: { _all: true },
     }),
+    // Global promised-time alerts across every open step (the page KPI must not
+    // shrink to whichever tab is open). Verified/approved items are never overdue.
+    prisma.diagnosticOrderItem.count({ where: { ...openWhere, promisedAt: { lt: now } } }),
+    prisma.diagnosticOrderItem.count({ where: { ...openWhere, promisedAt: { gte: now, lte: new Date(now.getTime() + 2 * 3600 * 1000) } } }),
   ]);
 
   const counts: Record<string, number> = {};
   for (const g of grouped) counts[g.status] = g._count._all;
-  return NextResponse.json({ success: true, items, counts });
+  return NextResponse.json({ success: true, items, counts, alerts: { overdue, dueSoon } });
 }

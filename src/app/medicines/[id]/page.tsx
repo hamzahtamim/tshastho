@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useLanguage } from "@/i18n/LanguageProvider";
+import { needsRx, cleanText, rxLabel } from "@/lib/public-premium";
 
 const getFallbackImage = (unit: string) => {
   const u = (unit || "").toLowerCase();
@@ -70,14 +71,15 @@ export default function MedicineDetailsPage({ params }: { params: Promise<{ id: 
   const { medicine, allPharmacies, substitutes, sameBrandMeds } = data;
   const img = (medicine.images?.length > 0 && medicine.images[0]) ? medicine.images[0] : (medicine.masterMedicine?.imageUrl ? medicine.masterMedicine.imageUrl : getFallbackImage(medicine.unit));
   const bestPharmacy = allPharmacies?.length > 0 ? allPharmacies[0] : null;
-  const generic = medicine.genericName || "the active ingredient";
+  const generic = cleanText(medicine.genericName) || "the active ingredient";
+  const rx = needsRx(medicine.name, medicine.genericName, medicine.requiresPrescription ?? medicine.rxRequired);
   const unitPrice = Number(bestPharmacy ? bestPharmacy.sellingPrice : medicine.sellingPrice);
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] pb-32 font-sans">
       
       {/* Header */}
-      <header className="h-16 bg-white/90 backdrop-blur-md border-b border-slate-200/60 sticky top-0 z-40 flex items-center justify-between px-4">
+      <header className="h-16 bg-white/90 backdrop-blur-md border-b border-slate-200/60 sticky top-16 md:top-[76px] z-40 flex items-center justify-between px-4">
         <button onClick={() => router.back()} className="w-10 h-10 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-full flex items-center justify-center transition-colors">
           <ArrowLeft size={20} className="text-slate-700" />
         </button>
@@ -98,13 +100,14 @@ export default function MedicineDetailsPage({ params }: { params: Promise<{ id: 
             
             <div className="flex-1 text-center md:text-left mt-2 md:mt-0">
               <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 mb-2">
-                <h1 className="text-2xl md:text-3xl font-black text-slate-900">{medicine.name}</h1>
+                <h1 className="text-2xl md:text-3xl font-black text-slate-900">{cleanText(medicine.name)}</h1>
+              {rx && <span className="inline-block mt-2 bg-red-600 text-white text-[11px] font-black px-2.5 py-1 rounded-md uppercase tracking-wider">{rxLabel()} — upload at checkout</span>}
                 <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200">{medicine.category || tr("px.fabcacd2", "Tablet")}</span>
                 {medicine.strength && <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-md border border-indigo-100">{medicine.strength}</span>}
               </div>
               
               <p className="text-lg font-semibold text-indigo-600 mb-1">{generic}</p>
-              <p className="text-sm font-medium text-slate-600 mb-3">{medicine.manufacturer || medicine.brand}</p>
+              <p className="text-sm font-medium text-slate-600 mb-3">{cleanText(medicine.manufacturer || medicine.brand)}</p>
               
               {/* Rating & Strip/Box Price */}
               <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 mb-4">
@@ -176,7 +179,7 @@ export default function MedicineDetailsPage({ params }: { params: Promise<{ id: 
                   <FileText className="text-indigo-500" size={18} />
                   <h2 className="text-md font-bold text-slate-800">{tr("px.55f8ebc8", "Description")}</h2>
                 </div>
-                <p className="text-sm text-slate-600 leading-relaxed text-justify">{medicine.name}{" "}{tr("px.794ad1aa", "is a")}{" "}{medicine.category?.toLowerCase() || 'medicine'}{" "}{tr("px.9b61feaa", "containing")}{" "}{generic}{tr("px.836581b6", ". It is commonly prescribed for the treatment of related conditions. Always consult your doctor before use.")}</p>
+                <p className="text-sm text-slate-600 leading-relaxed text-justify">{cleanText(medicine.name)}{" "}{tr("px.794ad1aa", "is a")}{" "}{medicine.category?.toLowerCase() || 'medicine'}{" "}{tr("px.9b61feaa", "containing")}{" "}{generic}{tr("px.836581b6", ". It is commonly prescribed for the treatment of related conditions. Always consult your doctor before use.")}</p>
                 <div className="grid grid-cols-2 gap-3 mt-4">
                   <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
                     <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-1">{tr("px.80446347", "Form")}</p>
@@ -195,7 +198,7 @@ export default function MedicineDetailsPage({ params }: { params: Promise<{ id: 
                   <Stethoscope className="text-indigo-500" size={18} />
                   <h2 className="text-md font-bold text-slate-800">{tr("px.6e2dde05", "Indications")}</h2>
                 </div>
-                <p className="text-sm text-slate-600 leading-relaxed text-justify">{medicine.name}{" "}{tr("px.291b6e52", "is indicated for the symptomatic relief of conditions associated with")}{" "}<strong>{generic}</strong>{tr("px.6a012b9f", ". It is commonly prescribed for treating related ailments and improving patient outcomes when used as directed by a healthcare professional.")}</p>
+                <p className="text-sm text-slate-600 leading-relaxed text-justify">{cleanText(medicine.name)}{" "}{tr("px.291b6e52", "is indicated for the symptomatic relief of conditions associated with")}{" "}<strong>{generic}</strong>{tr("px.6a012b9f", ". It is commonly prescribed for treating related ailments and improving patient outcomes when used as directed by a healthcare professional.")}</p>
                 <p className="mt-3 text-slate-500 italic text-sm">* রেজিস্টার্ড চিকিৎসকের পরামর্শ মোতাবেক ঔষধ সেবন করুন।</p>
               </div>
 
@@ -365,7 +368,7 @@ export default function MedicineDetailsPage({ params }: { params: Promise<{ id: 
                     </div>
                     <div className="flex items-center gap-3">
                       <p className="font-black text-slate-700">৳{sub.sellingPrice}</p>
-                      <ChevronRight size={18} className="text-slate-300" />
+                      <ChevronRight data-rtl-flip="" size={18} className="text-slate-300" />
                     </div>
                   </Link>
                 ))

@@ -5,7 +5,6 @@ import HomeReviews from "@/components/home/HomeReviews";
 import HomeNav from "@/components/home/HomeNav";
 import HomeAbout from "@/components/home/HomeAbout";
 import HomeHowGlobal from "@/components/home/HomeHowGlobal";
-import HomeFooter from "@/components/home/HomeFooter";
 
 import HomeServices from "@/components/home/HomeServices";
 
@@ -14,6 +13,7 @@ import HomeHero from "@/components/home/HomeHero";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useLanguage } from "@/i18n/LanguageProvider";
+import { tr6 } from "@/lib/i18n6";
 import { SOON_ROUTES } from "@/lib/soon";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
@@ -23,13 +23,14 @@ import {
   Home, Globe, ClipboardList, Activity, ShieldCheck, Video, Syringe, Search, Star, ArrowRight, Menu, X 
 } from "lucide-react";
 import { useBranding } from "@/hooks/useBranding";
+import { cleanSpecialty } from "@/lib/public-premium";
 
 export default function HomePage() {
   const { branding } = useBranding();
   const [menuOpen, setMenuOpen] = useState(false);
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [topDoctors, setTopDoctors] = useState<any[]>([]);
   const [hotline, setHotline] = useState("");
   useEffect(() => {
@@ -53,27 +54,21 @@ export default function HomePage() {
   };
 
   const services = [
-    { title: "Doctors", icon: Stethoscope, desc: "Book Appointment", href: "/doctors" },
-    { title: "Hospitals", icon: Building2, desc: "Find & Book", href: "/hospitals" },
-    { title: "Pharmacies", icon: Pill, desc: "Buy Medicine", href: "/medicines" },
-    { title: "Diagnostics", icon: TestTube, desc: "Book Tests", href: "/diagnostics" },
-    { title: "Ambulance", icon: Ambulance, desc: "Emergency Ride", href: "/ambulance" },
-    { title: "Blood Bank", icon: Droplets, desc: "Find Donors", href: "/blood-bank" },
-    { title: "Home Care", icon: Home, desc: "Nursing & Care", href: "/home-care" },
-    { title: "International", icon: Globe, desc: "Global Hospitals", href: "/international" },
-    { title: "Packages", icon: ClipboardList, desc: "Checkup Offers", href: "/packages" },
-    { title: "Equipment", icon: Activity, desc: "Rent or Buy", href: "/equipment" },
-    { title: "Insurance", icon: ShieldCheck, desc: "Coverage Plans", href: "/insurance" },
-    { title: "Telemedicine", icon: Video, desc: "Video Consult", href: "/telemedicine" },
-    { title: "Vaccination", icon: Syringe, desc: "Book Vaccine", href: "/vaccination" },
+    { title: t("w.Doctors","Doctors"), icon: Stethoscope, desc: tr6(locale,"অ্যাপয়েন্টমেন্ট বুক করুন","Book Appointment"), href: "/doctors" },
+    { title: t("w.Hospitals","Hospitals"), icon: Building2, desc: tr6(locale,"খুঁজুন ও বুক করুন","Find & Book"), href: "/hospitals" },
+    { title: t("w.Pharmacies","Pharmacies"), icon: Pill, desc: tr6(locale,"ওষুধ কিনুন","Buy Medicine"), href: "/medicines" },
+    { title: t("w.Diagnostics","Diagnostics"), icon: TestTube, desc: tr6(locale,"টেস্ট বুক করুন","Book Tests"), href: "/diagnostics" },
+    { title: t("w.Ambulance","Ambulance"), icon: Ambulance, desc: tr6(locale,"জরুরি সেবা","Emergency Ride"), href: "/ambulance" },
+    { title: t("w.Blood Bank","Blood Bank"), icon: Droplets, desc: tr6(locale,"দাতা খুঁজুন","Find Donors"), href: "/blood-bank" },
+    { title: t("w.Home Care","Home Care"), icon: Home, desc: tr6(locale,"নার্সিং ও যত্ন","Nursing & Care"), href: "/home-care" },
+    { title: t("w.International","International"), icon: Globe, desc: tr6(locale,"বিশ্বের হাসপাতাল","Global Hospitals"), href: "/international" },
+    { title: t("w.Packages","Packages"), icon: ClipboardList, desc: tr6(locale,"চেকআপ অফার","Checkup Offers"), href: "/packages" },
+    { title: t("w.Equipment","Equipment"), icon: Activity, desc: tr6(locale,"ভাড়া বা কিনুন","Rent or Buy"), href: "/equipment" },
+    { title: t("w.Insurance","Insurance"), icon: ShieldCheck, desc: tr6(locale,"কভারেজ প্ল্যান","Coverage Plans"), href: "/insurance" },
+    { title: t("w.Telemedicine","Telemedicine"), icon: Video, desc: tr6(locale,"ভিডিও পরামর্শ","Video Consult"), href: "/telemedicine" },
+    { title: t("w.Vaccination","Vaccination"), icon: Syringe, desc: tr6(locale,"ভ্যাকসিন বুক করুন","Book Vaccine"), href: "/vaccination" },
   ];
 
-  const doctors = [
-    { name: "Dr. Sarah Mitchell", specialty: "Cardiologist", rating: 4.9, image: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=300&h=300" },
-    { name: "Prof. James Wilson", specialty: "Orthopedic", rating: 4.8, image: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&q=80&w=300&h=300" },
-    { name: "Dr. Aisha Rahman", specialty: "Neurologist", rating: 4.7, image: "https://images.unsplash.com/photo-1594824476967-48c8b964273f?auto=format&fit=crop&q=80&w=300&h=300" },
-    { name: "Dr. Michael Chen", specialty: "Pediatrician", rating: 4.8, image: "https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&q=80&w=300&h=300" },
-  ];
 
   useScrollReveal(topDoctors.length);
 
@@ -82,7 +77,6 @@ export default function HomePage() {
       
       {/* Premium Glassmorphism Navbar */}
       <HomeNav logo={branding.logo} />
-
       {/* Hero Section */}
       <HomeHero query={query} setQuery={setQuery} go={go} />
 
@@ -105,13 +99,13 @@ export default function HomePage() {
                 <p className="text-slate-500 text-sm md:text-lg">{t("doc.sub")}</p>
               </div>
               <Link href="/doctors" className="text-blue-600 font-bold flex items-center gap-1 text-sm md:text-base">
-                {t("doc.all")} <ArrowRight size={18} />
+                {t("doc.all")} <ArrowRight data-rtl-flip="" size={18} />
               </Link>
             </div>
             <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-6 sm:overflow-visible">
               {topDoctors.filter((d: any) => d.verificationStatus === "VERIFIED").slice(0, 8).map((doc: any, i: number) => {
                 const name = (doc.displayName || doc.user?.name || doc.fullName || "Doctor").trim();
-                const spec = doc.specialty || doc.specialties?.[0]?.name || "";
+                const spec = cleanSpecialty(doc.specialty || doc.specialties?.[0]?.name || "");
                 const img = doc.user?.avatarUrl || doc.user?.image || doc.image || "";
                 const rating = Number(doc.averageRating ?? doc.rating);
                 const verified = doc.verificationStatus === "VERIFIED";
@@ -153,7 +147,6 @@ export default function HomePage() {
       )}
 
       {/* Footer */}
-      <HomeFooter logo={branding.logo} hotline={hotline} />
 
     </div>
   );

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireRole } from '@/lib/auth/guards';
 import { errorResponse, ErrorCodes } from '@/lib/errors';
 import { getDoctorContext } from '@/lib/auth/doctor-context';
+import { dhakaDateKey } from '@/lib/doctor/tz';
 
 export async function GET() {
   const auth = await requireRole(['DOCTOR', 'SUPER_ADMIN', 'DOCTOR_STAFF']);
@@ -11,7 +12,7 @@ export async function GET() {
   const doctor = await await getDoctorContext(user);
   if (!doctor) return errorResponse(ErrorCodes.RESOURCE_NOT_FOUND, 'Doctor not found', 404);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dhakaDateKey(new Date()); // UTC date hole raat 12-6tay gotokal dekhay
 
   const [allStaff, todayAttendance] = await Promise.all([
     prisma.doctorStaff.findMany({

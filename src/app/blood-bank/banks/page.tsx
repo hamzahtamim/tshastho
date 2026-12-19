@@ -4,7 +4,8 @@ import Link from "next/link";
 import { MapPin, Phone, Loader2, BadgeCheck, Droplet, Search, ChevronRight, Building2 } from "lucide-react";
 import BackHeader from "@/components/BackHeader";
 import { GROUPS, DISTRICTS } from "@/lib/bd-locations";
-import { STATUS_WORD, STATUS_CHIP, STATUS_TILE, hoursText, joinAddr, ago } from "@/lib/blood-bank-ui";
+import PremiumEmpty from "@/components/blood-bank/PremiumEmpty";
+import { STATUS_WORD, STATUS_CHIP, STATUS_TILE, hoursText, joinAddr, ago, stockStale } from "@/lib/blood-bank-ui";
 
 const kmBetween = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
   const R = 6371, rad = (x: number) => (x * Math.PI) / 180;
@@ -38,9 +39,11 @@ export default function BloodBanksPage() {
 
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();
-    if (!t) return banks;
-    return banks.filter((b) => [b.name, b.area, b.district, b.address].some((x) => (x || "").toLowerCase().includes(t)));
-  }, [banks, q]);
+    return banks.filter((b) =>
+      (!group || (b.stock?.[group] && b.stock[group] !== "OUT")) &&
+      (!district || b.district === district) &&
+      (!t || [b.name, b.area, b.district, b.address].some((x) => (x || "").toLowerCase().includes(t))));
+  }, [banks, q, group, district]);
 
   const shown = useMemo(() => {
     if (!me) return filtered;
@@ -85,7 +88,7 @@ export default function BloodBanksPage() {
         <div className="flex gap-2 overflow-x-auto mt-3 pb-1">
           <button onClick={() => setGroup("")} className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap ${!group ? "bg-red-600 text-white shadow-md shadow-red-200" : "bg-white text-slate-700 border border-slate-200"}`}>All groups</button>
           {GROUPS.map((g) => (
-            <button key={g.v} onClick={() => setGroup(group === g.v ? "" : g.v)} className={`px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap ${group === g.v ? "bg-red-600 text-white shadow-md shadow-red-200" : "bg-white text-slate-700 border border-slate-200"}`}>{g.l}</button>
+            <button key={g.v} onClick={() => setGroup(group === g.v ? "" : g.v)} className={`px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap ${group === g.v ? "bg-red-600 text-white shadow-md shadow-red-200" : "bg-white text-slate-700 border border-slate-200"}`}><bdi dir="ltr">{g.l}</bdi></button>
           ))}
         </div>
 
@@ -104,11 +107,7 @@ export default function BloodBanksPage() {
           {loading ? (
             <div className="flex justify-center py-12 text-slate-400"><Loader2 className="animate-spin" /></div>
           ) : shown.length === 0 ? (
-            <div className="text-center py-12 bg-white rounded-3xl border border-slate-100">
-              <Droplet className="mx-auto text-slate-300 mb-2" size={36} />
-              <p className="font-bold text-slate-700">No blood banks found</p>
-              <p className="text-sm text-slate-500 mt-1">Try another district or clear the search.</p>
-            </div>
+            <PremiumEmpty title="No blood banks found" sub="Try another blood group or district, or clear the search to see every listed bank." actionLabel="Clear filters" onAction={() => { setGroup(""); setDistrict(""); setQ(""); }} />
           ) : (
             shown.map((b) => {
               const have = GROUPS.filter((g) => b.stock[g.v] !== "OUT").length;
@@ -120,7 +119,7 @@ export default function BloodBanksPage() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-extrabold text-slate-900 flex items-center gap-1 truncate">{b.name}<BadgeCheck size={16} className="text-blue-500 shrink-0" /></p>
-                      <p className="text-sm text-slate-500 flex items-center gap-1 mt-0.5"><MapPin size={13} className="shrink-0" /><span className="truncate">{joinAddr(b.area, b.district)}</span></p>
+                      <p className="text-sm text-slate-500 flex items-center gap-1 mt-0.5"><MapPin size={13} className="shrink-0" /><span className="truncate">{joinAddr(b.address, b.area, b.district)}</span></p>
                       <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(joinAddr(b.name, b.address, b.district))}`} target="_blank" rel="noopener noreferrer" className="inline-block mt-1 text-xs font-bold text-red-600">Directions →</a>
 {b._km != null && <p className="text-xs font-bold text-emerald-700 mt-0.5">{b._km < 10 ? b._km.toFixed(1) : Math.round(b._km)} km away</p>}
                       <div className="flex flex-wrap items-center gap-2 mt-1.5">
@@ -128,7 +127,7 @@ export default function BloodBanksPage() {
                           <span className={`w-1.5 h-1.5 rounded-full ${b.isOpen ? "bg-emerald-500" : "bg-slate-400"}`} />
                           {b.isOpen ? hoursText(b) : "Closed now"}
                         </span>
-                        <span className="text-[11px] text-slate-400">Stock activity {ago(b.stockUpdatedAt)}</span>
+                        <span className={`text-[11px] font-semibold ${stockStale(b.stockUpdatedAt) ? "text-amber-700" : "text-slate-400"}`}>Stock activity {ago(b.stockUpdatedAt)}{stockStale(b.stockUpdatedAt) ? " · may be outdated, call to confirm" : ""}</span>
                       </div>
                     </div>
                   </div>
@@ -143,7 +142,7 @@ export default function BloodBanksPage() {
                   <div className="grid grid-cols-4 gap-1.5 mt-3">
                     {GROUPS.map((g) => (
                       <button key={g.v} type="button" onClick={() => { setGroup(group === g.v ? "" : g.v); window.scrollTo({ top: 0, behavior: "smooth" }); }} className={`rounded-lg border py-1.5 text-center active:scale-95 transition ${STATUS_TILE[b.stock[g.v]]}`}>
-                        <p className="text-xs font-extrabold leading-none">{g.l}</p>
+                        <p className="text-xs font-extrabold leading-none"><bdi dir="ltr">{g.l}</bdi></p>
                       </button>
                     ))}
                   </div>
@@ -151,7 +150,7 @@ export default function BloodBanksPage() {
 
                   <div className="grid grid-cols-2 gap-2 mt-3">
                     <a href={`tel:${b.phone}`} className="flex items-center justify-center gap-1.5 bg-emerald-600 text-white font-bold py-3 rounded-xl text-sm shadow-md shadow-emerald-200 active:scale-95 transition"><Phone size={15} />Call</a>
-                    <Link href={`/blood-bank/banks/${b.id}`} className="flex items-center justify-center gap-1 bg-white border border-slate-200 text-slate-800 font-bold py-3 rounded-xl text-sm active:scale-95 transition">View details<ChevronRight size={15} /></Link>
+                    <Link href={`/blood-bank/banks/${b.id}`} className="flex items-center justify-center gap-1 bg-white border border-slate-200 text-slate-800 font-bold py-3 rounded-xl text-sm active:scale-95 transition">View details<ChevronRight data-rtl-flip="" size={15} /></Link>
                   </div>
                 </div>
               );
@@ -167,7 +166,7 @@ export default function BloodBanksPage() {
             <p className="font-bold text-slate-900 text-sm">Run a blood bank?</p>
             <p className="text-xs text-slate-500">List it on Tshastho and manage your stock online.</p>
           </div>
-          <ChevronRight size={18} className="text-slate-400 shrink-0" />
+          <ChevronRight data-rtl-flip="" size={18} className="text-slate-400 shrink-0" />
         </Link>
       </div>
     </div>

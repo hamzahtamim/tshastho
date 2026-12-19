@@ -2,6 +2,7 @@ import { dhakaHHMM } from '@/lib/doctor/tz';
 import { NextResponse } from "next/server";
 import { requireRole } from '@/lib/auth/guards';
 import { prisma } from '@/lib/prisma';
+import { dhakaDateKey } from '@/lib/tz';
 
 export async function POST(req: Request) {
   const auth = await requireRole(['PHARMACY_OWNER', 'PHARMACY_STAFF', 'SUPER_ADMIN']);
@@ -19,7 +20,9 @@ export async function POST(req: Request) {
     }
     if (!pharmacyId) return NextResponse.json({ message: "Pharmacy not found" }, { status: 404 });
 
-    const today = new Date().toISOString().split("T")[0];
+    // Dhaka calendar date: UTC date is still yesterday before 06:00 Dhaka,
+    // which filed night/early check-ins under the wrong day.
+    const today = dhakaDateKey(new Date());
 
     const existing = await prisma.attendance.findFirst({
       where: { userId: user.id, date: today, checkOutTime: null },

@@ -1,17 +1,41 @@
 import type { MetadataRoute } from "next";
+import { SITE_BASE } from "@/lib/doctor-seo";
 
-const BASE = "https://tshastho.com";
-
+// NOTE: never add a bare "/doctor" disallow — robots matching is prefix
+// based, so it would also block the public "/doctors" pages. "/doctor$"
+// blocks only the exact private dashboard root; "/doctor/" its children.
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
         userAgent: "*",
-        allow: "/",
-        disallow: ["/api/", "/dashboard/", "/admin/", "/pharmacy/", "/doctor/", "/login", "/register"],
+        allow: ["/", "/doctors", "/doctors/"],
+        disallow: [
+          "/api/",
+          "/admin/",
+          "/dashboard/",
+          "/doctor$",
+          "/doctor/",
+          "/doctors/book",
+          "/pharmacy/",
+          "/diagnostic/",
+          "/chat/",
+          "/cart",
+          "/checkout/",
+          "/wallet/",
+          "/profile/",
+          "/settings/",
+          "/notifications/",
+          "/appointments/",
+          "/prescriptions/",
+          "/login",
+          "/register",
+          "/forgot-password",
+          "/reset-password",
+        ],
       },
     ],
-    sitemap: `${BASE}/sitemap.xml`,
-    host: BASE,
+    sitemap: `${SITE_BASE}/sitemap.xml`,
+    host: SITE_BASE,
   };
 }

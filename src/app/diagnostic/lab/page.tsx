@@ -1,20 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
 import SnippetArea from "@/components/diagnostic/SnippetArea";
-import { Search, X, Plus, Droplets, ShieldCheck, Pencil, Trash2, FlaskConical, ClipboardList, FileText, CheckCircle2, Zap, FileCheck } from "lucide-react";
+import { Search, X, Plus, Droplets, ShieldCheck, Pencil, Trash2, FlaskConical, ClipboardList, FileText, CheckCircle2, Zap, FileCheck, Activity, AlarmClock, Sparkles, ScanLine } from "lucide-react";
 
 const TABS: [string, string][] = [
-  ["PENDING", "Sample"],
+  ["PENDING", "Sample / Scan"],
   ["SAMPLE_COLLECTED", "Result entry"],
   ["RESULT_ENTERED", "Verify"],
   ["VERIFIED", "Done"],
 ];
 const TAB_UI: Record<string, { ic: any; c: string; bg: string; hint: string }> = {
-  PENDING: { ic: Droplets, c: "from-sky-400 to-blue-500", bg: "from-sky-50 to-white", hint: "Waiting for sample" },
-  SAMPLE_COLLECTED: { ic: ClipboardList, c: "from-amber-400 to-orange-500", bg: "from-amber-50 to-white", hint: "Enter results" },
+  PENDING: { ic: Droplets, c: "from-sky-400 to-blue-500", bg: "from-sky-50 to-white", hint: "Waiting for sample / scan" },
+  SAMPLE_COLLECTED: { ic: ClipboardList, c: "from-amber-400 to-orange-500", bg: "from-amber-50 to-white", hint: "Enter result / imaging report" },
   RESULT_ENTERED: { ic: ShieldCheck, c: "from-violet-400 to-purple-500", bg: "from-violet-50 to-white", hint: "Pathologist verify" },
   VERIFIED: { ic: CheckCircle2, c: "from-emerald-400 to-teal-500", bg: "from-emerald-50 to-white", hint: "Report ready" },
 };
@@ -60,7 +61,22 @@ const flagOf = (value: any, low: any, high: any) => {
 };
 const flagCls = (f: string | null) =>
   f === "H" ? "bg-red-50 text-red-600" : f === "L" ? "bg-amber-50 text-amber-700" : f === "N" ? "bg-emerald-50 text-emerald-700" : "";
-const ageText = (p: any) => (p?.age ? `${p.age}${p.ageUnit}` : "-");
+const ageText = (p: any) => {
+  if (p?.age === null || p?.age === undefined || p?.age === "" || !Number.isFinite(Number(p.age))) return "Age not recorded";
+  const unit = ["Y", "M", "D"].includes(String(p.ageUnit || "").toUpperCase()) ? String(p.ageUnit).toUpperCase() : "Y";
+  return `Age ${Number(p.age)}${unit}`;
+};
+// Promised-time state for one queue item (verified/approved items are never overdue).
+const dueState = (it: any, now = Date.now()): "OVERDUE" | "DUE_SOON" | null => {
+  if (!it?.promisedAt || it.status === "VERIFIED" || it.status === "APPROVED") return null;
+  const t = new Date(it.promisedAt).getTime();
+  if (!Number.isFinite(t)) return null;
+  return t < now ? "OVERDUE" : t - now <= 2 * 3600 * 1000 ? "DUE_SOON" : null;
+};
+const overdueFor = (it: any) => {
+  const mins = Math.max(1, Math.round((Date.now() - new Date(it.promisedAt).getTime()) / 60000));
+  return mins < 60 ? `${mins}m overdue` : mins < 1440 ? `${Math.floor(mins / 60)}h ${mins % 60}m overdue` : `${Math.floor(mins / 1440)}d overdue`;
+};
 
 const suggest = (rows: Row[]) => {
   const f = (re: RegExp) => {
@@ -84,14 +100,34 @@ const STATUS_CHIP: Record<string, string> = {
 };
 const label = (s: string) => s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " ");
 
+const LabSkeleton = memo(function LabSkeleton() {
+  return (
+    <div className="grid gap-4 min-[1100px]:grid-cols-2" aria-label="Loading lab worklist">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="animate-pulse rounded-3xl border border-slate-100 bg-white p-5 shadow-[0_10px_40px_-12px_rgba(15,23,42,.10)]">
+          <div className="flex items-start justify-between gap-3"><div className="flex-1 space-y-2"><div className="h-4 w-2/3 rounded-full bg-slate-200" /><div className="h-3 w-1/2 rounded-full bg-slate-100" /><div className="flex gap-1.5 pt-1"><div className="h-5 w-16 rounded-full bg-slate-100" /><div className="h-5 w-20 rounded-full bg-slate-100" /></div></div><div className="h-9 w-24 rounded-full bg-blue-100" /></div>
+          <div className="mt-4 space-y-2 rounded-2xl bg-slate-50 p-3"><div className="h-3 w-full rounded-full bg-slate-200/70" /><div className="h-3 w-4/5 rounded-full bg-slate-200/70" /></div>
+        </div>
+      ))}
+    </div>
+  );
+});
+
 export default function LabPage() {
   const { user, loading } = useRequireAuth(["DIAGNOSTIC_OWNER", "DIAGNOSTIC_STAFF", "SUPER_ADMIN"]);
   const isOwner = user?.role === "DIAGNOSTIC_OWNER";
   const [tab, setTab] = useState("PENDING");
   const [q, setQ] = useState("");
-  const [items, setItems] = useState<any[]>([]);
-  const [counts, setCounts] = useState<Record<string, number>>({});
-  const [busy, setBusy] = useState(true);
+  // Per-tab cache: each tab fetched once (no search param); search filters the cached
+  // tab client-side, so typing never refetches and a slow response can't go stale.
+  const [cache, setCache] = useState<Record<string, any[]>>({});
+  const [counts, setCounts] = useState<Record<string, number> | null>(null); // null = not loaded yet (skeleton, never fake 0)
+  const [alerts, setAlerts] = useState<{ overdue: number; dueSoon: number } | null>(null); // global, all steps (from worklist API)
+  const [refreshing, setRefreshing] = useState(false);
+  const items = cache[tab]; // undefined = this tab not loaded yet
+  const busy = items === undefined;
+  const [limit, setLimit] = useState(50);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [toast, setToast] = useState("");
 
   const [open, setOpen] = useState<any>(null);
@@ -121,21 +157,37 @@ export default function LabPage() {
   const [vItem, setVItem] = useState<any>(null);
   const [pathId, setPathId] = useState("");
 
-  const load = useCallback(async () => {
-    setBusy(true);
+  const seqRef = useRef(0);
+  const load = useCallback(async (forTab: string, force = false) => {
+    if (!force && cache[forTab] !== undefined) return;
+    const seq = ++seqRef.current;
+    if (force) setRefreshing(true);
     try {
-      const r = await fetch(`/api/diagnostic/lab/worklist?status=${tab}&q=${encodeURIComponent(q.trim())}`, { credentials: "include" });
+      const r = await fetch(`/api/diagnostic/lab/worklist?status=${forTab}`, { credentials: "include" });
       const d = await r.json();
-      if (d.success) { setItems(d.items); setCounts(d.counts); }
+      // Commit under the tab it was fetched for: a late response for an old tab fills
+      // that tab's cache only and can never overwrite the tab now on screen.
+      if (d.success) { setCache((c) => ({ ...c, [forTab]: d.items })); if (seq === seqRef.current) { setCounts(d.counts); setAlerts(d.alerts ?? null); } }
     } catch {}
-    setBusy(false);
-  }, [tab, q]);
+    if (seq === seqRef.current) setRefreshing(false);
+  }, [cache]);
+  // After a mutation the item moves tabs and counts change: drop other tabs' caches
+  // (refetched on next visit) and refresh the current one in place.
+  const reload = useCallback(() => { setCache((c) => (c[tab] ? { [tab]: c[tab] } : {})); load(tab, true); }, [tab, load]);
 
+  useEffect(() => { if (user) load(tab); }, [user, tab, load]);
+
+  useEffect(() => { setLimit(50); }, [tab, q]);
   useEffect(() => {
-    if (!user) return;
-    const t = setTimeout(load, q ? 300 : 0);
-    return () => clearTimeout(t);
-  }, [user, load, q]);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      e.preventDefault(); searchRef.current?.focus(); searchRef.current?.select();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -143,7 +195,7 @@ export default function LabPage() {
   }, [user]);
 
   const defSigner = (role: string) => (signers.find((s: any) => s.role === role && s.isDefault) || signers.find((s: any) => s.role === role))?.id || "";
-  const isImg = (it: any) => /(^|[^A-Za-z])(USG|ULTRASOUND|ULTRASONO\w*|SONO\w*|ECHO\w*|X-?RAY|CT|MRI|MAMMO\w*|DOPPLER|DEXA)([^A-Za-z]|$)/i.test(String(it?.testName || "")) || /^(USG|ECHO|XR|XRAY|CT|MR|MAM|DEXA)/i.test(String(it?.testCode || ""));
+  const isImg = (it: any) => /(^|[^A-Za-z])(USG|ULTRASOUND|ULTRASONO\w*|SONO\w*|ECHO\w*|X-?RAY|CT|MRI|MAMMO\w*|DOPPLER|DEXA|IVU|HSG|FLUORO\w*|BARIUM)([^A-Za-z]|$)/i.test(String(it?.testName || "")) || /^(USG|ECHO|XR|XRAY|CT|MR|MAM|DEXA)/i.test(String(it?.testCode || "")) || /radiolog|imaging|ultrasound|sonolog/i.test(String(it?.test?.department?.name || ""));
   const vImg = !!vItem && isImg(vItem);
   const vRoles = vImg ? ["RADIOLOGIST", "SONOLOGIST", "CARDIOLOGIST", "PATHOLOGIST", "MEDICAL_OFFICER"] : ["PATHOLOGIST"];
   const defVer = (it: any) => isImg(it) ? (["RADIOLOGIST", "SONOLOGIST", "CARDIOLOGIST"].map((r) => defSigner(r)).find(Boolean) || "") : defSigner("PATHOLOGIST");
@@ -153,7 +205,7 @@ export default function LabPage() {
     setToast(ok ? "Verified" : d.message || "Failed");
     setTimeout(() => setToast(""), 2500);
     if (ok) setVItem(null);
-    load();
+    reload();
   };
 
   const call = async (id: string, body: any) => {
@@ -167,7 +219,7 @@ export default function LabPage() {
     const { ok, d } = await call(id, { action });
     setToast(ok ? "Done" : d.message || "Failed");
     setTimeout(() => setToast(""), 2500);
-    load();
+    reload();
   };
 
   const openResult = (it: any) => {
@@ -216,12 +268,39 @@ export default function LabPage() {
       reason: reason || undefined,
     });
     setSaving(false);
-    if (ok) { setOpen(null); load(); } else setMsg(d.message || "Failed");
+    if (ok) { setOpen(null); reload(); } else setMsg(d.message || "Failed");
   };
 
-  if (loading || !user) return <p className="p-6 text-slate-500">Loading...</p>;
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase(), digits = needle.replace(/\D/g, "");
+    const queueOrder = (rows: any[]) => tab === "VERIFIED" ? rows : [...rows].sort((a, b) =>
+      (a.promisedAt ? new Date(a.promisedAt).getTime() : Number.POSITIVE_INFINITY) -
+      (b.promisedAt ? new Date(b.promisedAt).getTime() : Number.POSITIVE_INFINITY));
+    if (!needle) return queueOrder(items ?? []);
+    return queueOrder((items ?? []).filter((it) =>
+      String(it.order?.orderNo || "").toLowerCase().includes(needle) ||
+      String(it.order?.patient?.name || "").toLowerCase().includes(needle) ||
+      String(it.testName || "").toLowerCase().includes(needle) ||
+      String(it.testCode || "").toLowerCase().includes(needle) ||
+      (digits.length >= 3 && String(it.order?.patient?.phone || "").replace(/\D/g, "").includes(digits))));
+  }, [items, q, tab]);
+  // KPIs are over the whole cached tab (search does not shrink them); queue/tab counts
+  // are global across all steps. Labels below say so explicitly.
+  const kpi = useMemo(() => {
+    const now = Date.now();
+    let overdue = 0, critical = 0, fasting = 0, dueSoon = 0;
+    for (const it of items ?? []) {
+      if (it.promisedAt) { const t = new Date(it.promisedAt).getTime(); if (t < now && it.status !== "VERIFIED" && it.status !== "APPROVED") overdue++; else if (t - now < 2 * 3600 * 1000 && it.status !== "VERIFIED" && it.status !== "APPROVED") dueSoon++; }
+      if (it.test?.fastingRequired) fasting++;
+      if (Array.isArray(it.results)) critical += it.results.filter((r: any) => isCritical(r)).length;
+    }
+    return { overdue: alerts ? alerts.overdue : overdue, critical, fasting, dueSoon: alerts ? alerts.dueSoon : dueSoon, queue: counts ? TABS.reduce((s, [k]) => s + (counts[k] || 0), 0) : null };
+  }, [items, counts, alerts]);
+  const visibleItems = useMemo(() => filtered.slice(0, limit), [filtered, limit]);
+  const tabLabel = TABS.find(([k]) => k === tab)?.[1] || tab;
+
+  if (loading || !user) return <div className="space-y-5"><div className="h-36 animate-pulse rounded-3xl bg-gradient-to-r from-blue-100 to-cyan-50" /><LabSkeleton /></div>;
   const final = open && (open.status === "VERIFIED" || open.status === "APPROVED");
-  const total = TABS.reduce((s, [k]) => s + (counts[k] || 0), 0);
 
   return (
     <div className="space-y-5">
@@ -231,6 +310,19 @@ export default function LabPage() {
           <p className="text-[11px] font-black uppercase tracking-[.2em] text-cyan-200">Diagnostic Panel</p>
           <h1 className="mt-1 text-[30px] font-black tracking-tight">Lab Workflow</h1>
           <p className="mt-1 text-sm text-blue-100">Collect the sample, enter results, then verify. Every step is saved in history.</p>
+          <div className="mt-5 grid grid-cols-2 gap-2.5 min-[900px]:grid-cols-4">
+            {[
+              { l: "Total in queue", v: kpi.queue, ic: Activity, sub: "all 4 steps · all" },
+              { l: "Overdue / due soon", v: !alerts && busy ? null : `${kpi.overdue} / ${kpi.dueSoon}`, ic: AlarmClock, sub: alerts ? "promised time · all steps" : `promised time · ${tabLabel} tab, all` },
+              { l: "Critical values", v: busy ? null : kpi.critical, ic: Zap, sub: `${tabLabel} tab, all` },
+              { l: "Fasting samples", v: busy ? null : kpi.fasting, ic: Sparkles, sub: `${tabLabel} tab, all` },
+            ].map((k) => (
+              <div key={k.l} className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 backdrop-blur">
+                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-cyan-100"><k.ic size={13} />{k.l}</p>
+                <p className="mt-0.5 text-[22px] font-black leading-tight">{k.v === null ? <span className="inline-block h-[22px] w-14 animate-pulse rounded-full bg-white/30 align-middle" aria-label="Loading" /> : <>{k.v} <span className="text-[11px] font-semibold text-blue-100">{k.sub}</span></>}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -240,48 +332,63 @@ export default function LabPage() {
           return (
             <button key={k} onClick={() => setTab(k)} className={`flex items-center gap-3 rounded-3xl border bg-gradient-to-br p-4 text-left shadow-[0_10px_40px_-12px_rgba(15,23,42,.12)] transition ${t.bg} ${on ? "border-blue-500 ring-4 ring-blue-100" : "border-white hover:border-blue-200"}`}>
               <span className={`flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-lg ${t.c}`}><t.ic size={24} /></span>
-              <span className="min-w-0"><span className="block truncate text-[13px] font-bold text-slate-700">{l}</span><span className="block text-[24px] font-black leading-tight text-slate-900">{counts[k] || 0}</span><span className="block truncate text-[11px] text-slate-500">{t.hint}</span></span>
+              <span className="min-w-0"><span className="block truncate text-[13px] font-bold text-slate-700">{l}</span>{counts ? <span className="block text-[24px] font-black leading-tight text-slate-900">{counts[k] || 0}</span> : <span className="mt-1 block h-6 w-12 animate-pulse rounded-full bg-slate-200" aria-label="Loading" />}<span className="block truncate text-[11px] text-slate-500">{t.hint}</span></span>
             </button>
           );
         })}
       </div>
 
-      <section className="rounded-3xl border border-slate-100 bg-white p-5 shadow-[0_10px_40px_-12px_rgba(15,23,42,.10)]">
+      <section className="sticky top-3 z-30 rounded-3xl border border-slate-100 bg-white/95 p-4 shadow-[0_16px_45px_-18px_rgba(15,23,42,.25)] backdrop-blur">
         <div className="relative">
           <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input className="h-11 w-full rounded-full border border-slate-200 bg-slate-50 pl-11 pr-4 text-sm font-medium text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-4 focus:ring-blue-100 [color-scheme:light]" placeholder="Memo no, patient name or phone..." value={q} onChange={(e) => setQ(e.target.value)} />
+          <input ref={searchRef} className="h-11 w-full rounded-full border border-slate-200 bg-slate-50 pl-11 pr-20 text-sm font-medium text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-4 focus:ring-blue-100 [color-scheme:light]" placeholder="Memo no, patient, phone or test (this tab)..." value={q} onChange={(e) => setQ(e.target.value)} />
+          {q ? <button type="button" aria-label="Clear search" onClick={() => { setQ(""); searchRef.current?.focus(); }} className="absolute right-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-slate-200/80 text-slate-600 transition hover:bg-slate-300"><X size={14} /></button>
+            : <kbd className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] font-black text-slate-400">/</kbd>}
         </div>
-        {total > 0 && <p className="mt-3 text-xs text-slate-500">Showing <b className="text-slate-700">{TABS.find(([k]) => k === tab)?.[1]}</b> — {items.length} item{items.length === 1 ? "" : "s"}</p>}
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          {TABS.map(([k, l]) => (
+            <button key={k} onClick={() => setTab(k)} className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${tab === k ? "bg-slate-900 text-white shadow" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{l}{counts && <span className="ml-1.5 opacity-60">{counts[k] || 0}</span>}</button>
+          ))}
+          <span className="ml-auto text-xs text-slate-500">{busy ? "Loading…" : refreshing ? "Updating…" : <>Showing <b className="text-slate-700">{visibleItems.length}</b> of {filtered.length}{q.trim() ? <> matching search in <b className="text-slate-700">{tabLabel}</b> ({items?.length ?? 0} in tab)</> : <> in <b className="text-slate-700">{tabLabel}</b></>}{(items?.length ?? 0) >= 200 ? " · first 200 by due time loaded" : ""}</>}</span>
+        </div>
       </section>
 
       {toast && <p className="rounded-2xl bg-slate-900 p-3 text-center text-xs font-bold text-white">{toast}</p>}
-      {busy && <p className="text-sm text-slate-500">Loading...</p>}
-      {!busy && items.length === 0 && <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Nothing in this tab.</div>}
+      {busy && <LabSkeleton />}
+      {!busy && filtered.length === 0 && (
+        <div className="rounded-3xl border border-dashed border-slate-200 bg-white px-6 py-14 text-center">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-50 to-blue-50 text-blue-500"><FlaskConical size={26} /></span>
+          <p className="mt-3 text-[15px] font-black text-slate-800">{q ? "No match for this search" : `Nothing in ${TABS.find(([k]) => k === tab)?.[1] || "this tab"} right now`}</p>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">{q ? `No match in the ${tabLabel} tab — the item may be in another step above, or clear the search.` : TAB_UI[tab]?.hint + ". New items will appear here automatically."}</p>
+          {q && <button onClick={() => setQ("")} className="mt-4 rounded-full bg-slate-900 px-5 py-2 text-xs font-black text-white transition hover:bg-slate-700">Clear search</button>}
+        </div>
+      )}
 
       <div className="grid gap-4 min-[1100px]:grid-cols-2">
-        {items.map((it) => (
-          <div key={it.id} className="overflow-hidden rounded-3xl border border-slate-100 bg-white p-5 shadow-[0_10px_40px_-12px_rgba(15,23,42,.10)]">
+        {visibleItems.map((it) => { const img = isImg(it); const due = dueState(it); return (
+          <div key={it.id} className={`overflow-hidden rounded-3xl border bg-white p-5 shadow-[0_10px_40px_-12px_rgba(15,23,42,.10)] ${due === "OVERDUE" ? "border-red-300 ring-4 ring-red-100" : due === "DUE_SOON" ? "border-amber-300 ring-4 ring-amber-100" : "border-slate-100"}`}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[15px] font-black text-slate-900">{it.testName} <span className="text-xs font-semibold text-slate-400">{it.testCode}</span></p>
                 <p className="mt-0.5 text-xs text-slate-600">
                   {it.order.patient.name} • {ageText(it.order.patient)} • {it.order.patient.gender || "-"}{" "}
-                  • <a href={`/diagnostic/orders/${it.order.id}`} className="font-bold text-blue-600 underline">{it.order.orderNo}</a>
+                  • <Link prefetch href={`/diagnostic/orders/${it.order.id}`} className="font-bold text-blue-600 underline">{it.order.orderNo}</Link>
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <span className={ui.pill + " " + (STATUS_CHIP[it.status] || "bg-slate-100 text-slate-600")}>{label(String(it.status))}</span>
                   {it.test?.department?.name && <span className={ui.pill + " bg-blue-50 text-blue-700"}>{it.test.department.name}</span>}
-                  {it.test?.sampleType && <span className={ui.pill + " bg-slate-100 text-slate-600"}>{it.test.sampleType}</span>}
+                  {img && <span className={ui.pill + " bg-indigo-50 text-indigo-700"}>IMAGING</span>}
+                  {!img && it.test?.sampleType && <span className={ui.pill + " bg-slate-100 text-slate-600"}>{it.test.sampleType}</span>}
                   {it.test?.fastingRequired && <span className={ui.pill + " bg-amber-50 text-amber-700"}>FASTING</span>}
-                  {it.promisedAt && <span className={ui.pill + " bg-slate-100 text-slate-500"}>Due {new Date(it.promisedAt).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</span>}
+                  {it.promisedAt && <span className={ui.pill + " " + (due === "OVERDUE" ? "bg-red-600 font-black text-white" : due === "DUE_SOON" ? "bg-amber-100 font-black text-amber-800" : "bg-slate-100 text-slate-500")}>{due === "OVERDUE" ? `⚠ OVERDUE · ${overdueFor(it)} · ` : due === "DUE_SOON" ? "Due soon · " : ""}Due {new Date(it.promisedAt).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</span>}
                 </div>
               </div>
               <div className="flex shrink-0 flex-col gap-1.5">
                 {it.status === "PENDING" && (
-                  <button onClick={() => quick(it.id, "collect")} className={ui.btn + " flex items-center justify-center gap-1.5 !rounded-full !py-2"}><Droplets size={14} /> Sample nilam</button>
+                  <button onClick={() => quick(it.id, "collect")} className={ui.btn + " flex items-center justify-center gap-1.5 !rounded-full !py-2"}>{img ? <><ScanLine size={14} /> Scan done</> : <><Droplets size={14} /> Sample nilam</>}</button>
                 )}
                 {it.status === "SAMPLE_COLLECTED" && (
-                  <button onClick={() => openResult(it)} className={ui.btn + " flex items-center justify-center gap-1.5 !rounded-full !py-2"}><Pencil size={14} /> Result</button>
+                  <button onClick={() => openResult(it)} className={ui.btn + " flex items-center justify-center gap-1.5 !rounded-full !py-2"}><Pencil size={14} /> {img ? "Imaging report" : "Result"}</button>
                 )}
                 {it.status === "RESULT_ENTERED" && (
                   <>
@@ -290,7 +397,7 @@ export default function LabPage() {
                   </>
                 )}
                 {(it.status === "VERIFIED" || it.status === "APPROVED") && (
-                  <a href={`/diagnostic/orders/${it.order.id}/report?item=${it.id}`} className={ui.btn + " !rounded-full !py-2 text-center"}><span className="inline-flex items-center gap-1.5"><FileText size={14} />Report</span></a>
+                  <Link prefetch href={`/diagnostic/orders/${it.order.id}/report?item=${it.id}`} className={ui.btn + " !rounded-full !py-2 text-center"}><span className="inline-flex items-center gap-1.5"><FileText size={14} />Report</span></Link>
                 )}
                 {(it.status === "VERIFIED" || it.status === "APPROVED") && (
                   <button onClick={() => openResult(it)} className={ui.btnGhost + " flex items-center justify-center gap-1.5 !rounded-full !py-2"}><Pencil size={14} /> Edit</button>
@@ -319,8 +426,15 @@ export default function LabPage() {
               </p>
             )}
           </div>
-        ))}
+        ); })}
       </div>
+
+      {filtered.length > visibleItems.length && (
+        <div className="text-center">
+          <button onClick={() => setLimit((v) => v + 50)} className="rounded-full bg-slate-900 px-6 py-2.5 text-xs font-black text-white shadow-lg transition hover:bg-slate-700">Show more ({filtered.length - visibleItems.length} remaining)</button>
+          <p className="mt-2 text-[11px] text-slate-400">Showing {visibleItems.length} of {filtered.length} — shown in batches of 50 for speed</p>
+        </div>
+      )}
 
       {vItem && (
         <div className="fixed inset-0 z-[9999] flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center" onClick={() => setVItem(null)}>

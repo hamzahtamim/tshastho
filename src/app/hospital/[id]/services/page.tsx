@@ -125,6 +125,7 @@ export default function HospitalServicesPage() {
   }
 
   function addPreset(p: { category: string; name: string; nameBn: string }) {
+    if (!window.confirm(`Add ${p.name}?`)) return;
     return call(`${base}/${branchId}/services`, 'POST', p, `${p.name} যোগ হয়েছে।`);
   }
 
@@ -201,13 +202,13 @@ export default function HospitalServicesPage() {
             <input maxLength={100} className={field} placeholder="বাংলা নাম (optional)" value={nameBn} onChange={(e) => setNameBn(e.target.value)} />
           </div>
           <input maxLength={300} className={field} placeholder="Short note (optional)" value={desc} onChange={(e) => setDesc(e.target.value)} />
-          <button type="submit" disabled={busy} className="w-full rounded-2xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
-            {busy ? 'Saving...' : 'Add service'}
+          <button type="submit" disabled={busy || name.trim().length < 2} className="w-full rounded-2xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
+            {busy ? 'Saving…' : 'Add service'}
           </button>
         </form>
       )}
 
-      {loading && <p className="mt-6 text-sm text-slate-500">Loading...</p>}
+      {loading && <p className="mt-6 text-sm text-slate-500">Loading…</p>}
 
       {branchId &&
         groups.map((g) => (

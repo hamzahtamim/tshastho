@@ -2,7 +2,7 @@ import { getDiagnosticFilterOptions, searchDiagnosticsView } from '@/lib/diagnos
 import DiagnosticsList from '@/components/diagnostics/DiagnosticsList';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Diagnostic Centers | Tshastho', description: 'Find verified diagnostic centers in Bangladesh, compare tests and book online.' };
+export const metadata = { title: 'Diagnostic Centres', description: 'Find verified diagnostic centers in Bangladesh, compare tests and book online.' };
 
 type SP = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || '';
@@ -13,8 +13,8 @@ export default async function DiagnosticsPage({ searchParams }: { searchParams: 
   const flag = ['top', 'home', '24x7', 'open', 'intl'].includes(one(sp.flag)) ? (one(sp.flag) as 'top' | 'home' | '24x7' | 'open' | 'intl') : '';
   const nm = /^(-?\d{1,3}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(one(sp.near));
   const near = nm && Math.abs(+nm[1]) <= 90 && Math.abs(+nm[2]) <= 180 ? { lat: +nm[1], lng: +nm[2] } : null;
-  const sort = ['popular', 'rating', 'tests', 'price', 'name', ...(near ? ['nearest'] : [])].includes(one(sp.sort)) ? one(sp.sort) : near ? 'nearest' : 'popular';
-  const minRating = [3.5, 4, 4.5].includes(Number(one(sp.rating))) ? Number(one(sp.rating)) : 0;
+  const sort = ['popular', 'tests', 'price', 'name', ...(near ? ['nearest'] : [])].includes(one(sp.sort)) ? one(sp.sort) : near ? 'nearest' : 'popular';
+  const minRating = 0; // rating filter hidden until real reviews exist
   const opts = await getDiagnosticFilterOptions();
   const price = Number(one(sp.price)) || 0;
   const maxPrice = price > 0 && price < opts.priceMax ? Math.round(price) : 0;

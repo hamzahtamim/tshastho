@@ -4,6 +4,8 @@ import { requireRole } from '@/lib/auth/guards';
 import { errorResponse, ErrorCodes } from '@/lib/errors';
 import { z } from 'zod';
 import { getDoctorContext } from '@/lib/auth/doctor-context';
+import { resolveDoctorFee } from '@/lib/doctor/fee';
+import { dhakaDateKey } from '@/lib/doctor/tz';
 
 async function getDoctor(user: any) {
   return await getDoctorContext(user);
@@ -23,16 +25,16 @@ const schema = z.object({
     startTime: z.string().regex(HHMM, 'Time must be HH:MM (24h)'),
     endTime: z.string().regex(HHMM, 'Time must be HH:MM (24h)'),
     slotDuration: z.coerce.number().int().min(5).max(240).default(30),
-    maxPatients: z.coerce.number().int().min(1).default(10),
+    maxPatients: z.coerce.number().int().min(1).max(200).default(10),
     slotType: z.enum(['IN_PERSON', 'ONLINE', 'BOTH']).default('IN_PERSON'),
     chamberAddress: z.string().optional().nullable(),
     chamberId: z.string().optional().nullable(),
-    consultationFee: z.coerce.number().min(0).default(0),
+    consultationFee: z.preprocess((v) => (v === '' || v === undefined || v === null || Number(v) === 0 ? null : Number(v)), z.number().finite().min(0).max(100000).nullable()),
     bookingMode: z.enum(['SLOT', 'SERIAL']).optional(),
     id: z.string().optional(),
     maxSerials: z.preprocess(
       (v) => (v === '' || v === undefined || v === null ? null : Number(v)),
-      z.number().int().min(1).nullable()
+      z.number().int().min(1).max(500).nullable()
     ),
   })),
 });
@@ -47,6 +49,21 @@ function validateSchedules(rows: Row[]): string | null {
     }
     if (r.bookingMode === 'SERIAL' && !r.maxSerials) {
       return `${r.dayOfWeek}: maxSerials is required for SERIAL mode`;
+    }
+    if (r.slotType !== 'ONLINE' && !r.chamberId) {
+      // Chamber REQUIRED: shudhu free-text address-e rogi jayga khuje pay na,
+      // fee/serial-o chamber-er shathe jora jay na. (Purono address-only row
+      // save-er somoy PUT-e legacy hishebe chhar pabe.)
+      return `${r.dayOfWeek}: in-person slot-er jonno chamber select korun (rogi kothay ashbe janbe na)`;
+    }
+    if (r.bookingMode === 'SERIAL' && r.maxSerials && (r.maxSerials * r.slotDuration) > (toMin(r.endTime) - toMin(r.startTime)) * 3) {
+      return `${r.dayOfWeek}: maxSerials session-er somoyer tulonay onek beshi — serial ba somoy thik korun`;
+    }
+    if (r.consultationFee != null && (!Number.isFinite(r.consultationFee) || r.consultationFee < 0 || r.consultationFee > 100000)) {
+      return `${r.dayOfWeek}: fee thik nei (0–100000)`;
+    }
+    if (r.bookingMode !== 'SERIAL' && toMin(r.endTime) - toMin(r.startTime) < r.slotDuration) {
+      return `${r.dayOfWeek}: session slot duration-er cheye chhoto — ekta slot-o toiri hobe na`;
     }
     const list = byDay.get(r.dayOfWeek) || [];
     list.push(r);
@@ -87,7 +104,18 @@ export async function GET() {
     include: { chamber: true }
   });
 
-  return NextResponse.json({ success: true, schedules });
+  const doctorFees = {
+    consultationFee: Number((doctor as any).consultationFee || 0),
+    onlineFee: (doctor as any).onlineFee != null ? Number((doctor as any).onlineFee) : null,
+    offlineFee: (doctor as any).offlineFee != null ? Number((doctor as any).offlineFee) : null,
+    onlineAvailable: (doctor as any).onlineAvailable !== false,
+    inPersonAvailable: (doctor as any).inPersonAvailable !== false,
+  };
+  const withFee = schedules.map((sc: any) => {
+    const r = resolveDoctorFee({ doctor: doctorFees, slotType: sc.slotType, scheduleFee: sc.consultationFee, chamberFee: sc.chamber?.defaultFee });
+    return { ...sc, effectiveFee: r.fee, feeSource: r.source };
+  });
+  return NextResponse.json({ success: true, schedules: withFee, doctorFees });
 }
 
 export async function PUT(req: Request) {
@@ -117,14 +145,35 @@ export async function PUT(req: Request) {
         return { ...s, bookingMode: mode, maxSerials: mode === 'SERIAL' ? (s.maxSerials ?? prev?.maxSerials ?? null) : null };
       }) as Row[];
 
-      const problem = validateSchedules(rows);
+      // Legacy: age theke address-only (chamberId nei) row thakle puro save
+      // atkabe na — oi row jemon ache temon thakbe, notun row-te chamber lagbei.
+      rows.forEach((r: any, i: number) => {
+        if (r.slotType !== 'ONLINE' && !r.chamberId && matched[i] && !matched[i].chamberId && (matched[i].chamberAddress || '').trim()) {
+          r.chamberAddress = matched[i].chamberAddress;
+          r.__legacyAddressOnly = true;
+        }
+      });
+      const problem = validateSchedules(rows.filter((r: any) => !r.__legacyAddressOnly) as Row[])
+        || validateSchedules(rows.map((r: any) => r.__legacyAddressOnly ? { ...r, chamberId: 'legacy' } : r) as Row[]);
       if (problem) return errorResponse(ErrorCodes.VALIDATION_ERROR, problem, 400);
+
+      // Chamber nijer + active hote hobe (onno doctor-er chamberId diye slot na)
+      const chamberIds = [...new Set(rows.map((r: any) => r.chamberId).filter(Boolean))];
+      if (chamberIds.length) {
+        const mine = await prisma.doctorChamber.findMany({
+          where: { id: { in: chamberIds as string[] }, doctorId: doctor.id, isActive: true },
+          select: { id: true },
+        });
+        if (mine.length !== chamberIds.length) {
+          return errorResponse(ErrorCodes.VALIDATION_ERROR, 'Select kora chamber apnar na ba bondho (inactive). Chamber page theke thik korun.', 400);
+        }
+      }
 
       const keepIds = new Set(matched.filter(Boolean).map((m: any) => m.id));
       const removing = existing.filter((e) => !keepIds.has(e.id));
       const serialIds = removing.filter((e: any) => e.bookingMode === 'SERIAL').map((e) => e.id);
       if (serialIds.length) {
-        const today = new Date().toISOString().split('T')[0];
+        const today = dhakaDateKey(new Date());
         const n = await prisma.appointment.count({
           where: { doctorId: doctor.id, scheduleId: { in: serialIds }, date: { gte: today }, status: { in: ['REQUESTED', 'CONFIRMED', 'PATIENT_CONFIRMED', 'RESCHEDULED'] as any } },
         });

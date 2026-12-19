@@ -65,3 +65,35 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     })),
   });
 }
+
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const access = await requireHospitalAccess(id, { roles: ROLES });
+  if (access.error) return access.error;
+  const sub = await ensureSubscription(id);
+  if (!sub) return NextResponse.json({ error: 'No subscription' }, { status: 404 });
+  let b: any = {}; try { b = await req.json(); } catch {}
+  if (b.action === 'cancel') {
+    await prisma.hospitalSubscription.update({ where: { hospitalId: id }, data: { status: 'CANCELLED' } });
+    return NextResponse.json({ success: true, status: 'CANCELLED', note: 'Cancelled. Reactivate anytime from this page.' });
+  }
+  if (b.action === 'reactivate') {
+    const end = new Date(Date.now() + 30 * 86400000);
+    await prisma.hospitalSubscription.update({ where: { hospitalId: id }, data: { status: 'TRIAL', currentPeriodStart: new Date(), currentPeriodEnd: end, trialEndsAt: end } });
+    return NextResponse.json({ success: true, status: 'TRIAL' });
+  }
+  if (b.action === 'changePlan' && b.planId) {
+    const plan = await prisma.hospitalPlan.findFirst({ where: { id: b.planId, isActive: true } });
+    if (!plan) return NextResponse.json({ error: 'Plan not found' }, { status: 404 });
+    const [branches, doctors, staff] = await Promise.all([
+      prisma.hospitalBranch.count({ where: { hospitalId: id, deletedAt: null } }),
+      prisma.hospitalDoctor.count({ where: { hospitalId: id, status: { in: ['ACTIVE','PENDING'] } } }),
+      prisma.hospitalMember.count({ where: { hospitalId: id, status: 'ACTIVE' } }),
+    ]);
+    if ((plan.maxBranches >= 0 && branches > plan.maxBranches) || (plan.maxDoctors >= 0 && doctors > plan.maxDoctors) || (plan.maxStaff >= 0 && staff > plan.maxStaff))
+      return NextResponse.json({ error: 'Current usage is above this plan. Reduce branches/doctors/staff first.' }, { status: 409 });
+    await prisma.hospitalSubscription.update({ where: { hospitalId: id }, data: { planId: plan.id, status: sub.status === 'CANCELLED' ? 'TRIAL' : sub.status } });
+    return NextResponse.json({ success: true, plan: plan.name });
+  }
+  return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
+}

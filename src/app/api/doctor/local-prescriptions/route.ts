@@ -19,6 +19,10 @@ const itemSchema = z.object({
   quantity: z.string().optional(),
   beforeAfterMeal: z.string().optional(),
   instructions: z.string().optional(),
+  dosageForm: z.string().optional(),
+  generic: z.string().optional(),
+  company: z.string().optional(),
+  price: z.string().optional(),
 });
 
 const schema = z.object({

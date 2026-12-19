@@ -9,6 +9,7 @@ import { CalendarDays,
 import { GROUPS, groupLabel } from "@/lib/bd-locations";
 import TestsSheet from "@/components/blood-bank/TestsSheet";
 import IssueSheet from "@/components/blood-bank/IssueSheet";
+import { useLanguage } from "@/i18n/LanguageProvider";
 
 const LOGO = "/logo.png";
 
@@ -73,6 +74,8 @@ function Field({ label, icon: Icon, children }: { label: string; icon: any; chil
 
 export default function BloodBankDashboard() {
   useRequireAuth(["BLOOD_BANK_OWNER"]);
+  const { locale } = useLanguage() as any;
+  const bn = locale === "bn";
   const [bank, setBank] = useState<any>(null);
   const [stock, setStock] = useState<any>(null);
   const [bags, setBags] = useState<any[]>([]);
@@ -83,6 +86,7 @@ export default function BloodBankDashboard() {
   const [msg, setMsg] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const [sheet, setSheet] = useState("");
   const [target, setTarget] = useState<any>(null);
   const [form, setForm] = useState<any>({});
@@ -154,6 +158,10 @@ export default function BloodBankDashboard() {
   const inStock = GROUPS.filter((g) => allTotal(g.v) > 0).length;
   const low = GROUPS.filter((g) => allTotal(g.v) > 0 && allTotal(g.v) <= 3).length;
   const out = GROUPS.length - inStock;
+  const lastStockAt = [bank?.stockUpdatedAt, stock?.updatedAt, stock?.stockUpdatedAt, ...bags.map((b: any) => b.updatedAt || b.createdAt)]
+    .map((d: any) => (d ? new Date(d).getTime() : NaN)).filter(Number.isFinite).sort((a: number, b: number) => b - a)[0];
+  const staleDays = lastStockAt ? Math.floor((Date.now() - lastStockAt) / 86400000) : null;
+  const stockStaleAdmin = approved && (staleDays === null || staleDays >= 3);
   const initial = ((bank?.user?.name || bank?.name || "B") as string).trim().charAt(0).toUpperCase();
 
   const stats = [
@@ -188,17 +196,39 @@ export default function BloodBankDashboard() {
           </div>
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-full bg-gradient-to-br from-red-500 to-rose-700 text-white text-xs font-bold flex items-center justify-center">{initial}</div>
-            <button onClick={logout} aria-label="Log out" className="w-8 h-8 rounded-full border border-slate-200 text-slate-500 flex items-center justify-center"><LogOut size={14} /></button>
+            <button onClick={() => setConfirmLogout(true)} aria-label="Log out" className="w-8 h-8 rounded-full border border-slate-200 text-slate-500 flex items-center justify-center"><LogOut size={14} /></button>
           </div>
         </div>
       </header>
 
+      {confirmLogout && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Logout confirm" onClick={() => setConfirmLogout(false)}>
+          <div className="bg-white rounded-2xl p-5 w-full max-w-sm shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <h2 className="font-black text-slate-900 text-lg">{bn ? "লগআউট করবেন?" : "Log out?"}</h2>
+            <p className="text-sm text-slate-500 mt-1">{bn ? "লগআউট করলে আবার লগইন করতে হবে।" : "You will need to sign in again to access your dashboard."}</p>
+            <div className="grid grid-cols-2 gap-2 mt-4">
+              <button type="button" onClick={() => setConfirmLogout(false)} className="py-2.5 rounded-xl border border-slate-200 font-bold text-sm">{bn ? "না, থাকি" : "No, stay"}</button>
+              <button type="button" onClick={logout} className="py-2.5 rounded-xl bg-red-600 text-white font-bold text-sm">{bn ? "হ্যাঁ, লগআউট" : "Yes, log out"}</button>
+            </div>
+          </div>
+        </div>
+      )}
       <main className="max-w-5xl mx-auto px-4 pt-4 space-y-5 dash-stagger">
         {notice && (
           <div className="flex items-start gap-3 text-sm bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-4">
             <p className="flex-1">{notice}</p>
             <button onClick={() => setNotice("")} className="font-bold shrink-0">OK</button>
           </div>
+        )}
+        {!loading && !err && stockStaleAdmin && (
+          <section className="rounded-[1.5rem] border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3 shadow-sm" role="alert">
+            <div className="w-11 h-11 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0"><AlertTriangle size={20} /></div>
+            <div className="flex-1 min-w-0">
+              <p className="font-extrabold text-amber-900">{bn ? "স্টক আপডেট দরকার" : "Stock update needed"}</p>
+              <p className="text-sm text-amber-800">{staleDays === null ? (bn ? "সাম্প্রতিক স্টক আপডেট পাওয়া যায়নি। রোগীরা যেন সঠিক তথ্য পান, আজই স্টক যাচাই করুন।" : "No recent stock update was found. Please verify your stock today so patients see accurate availability.") : bn ? `শেষ স্টক আপডেট ${staleDays} দিন আগে। রোগীরা যেন সঠিক তথ্য পান, আজই স্টক যাচাই করুন।` : `Stock was last updated ${staleDays} day${staleDays === 1 ? "" : "s"} ago. Please verify it today so patients see accurate availability.`}</p>
+            </div>
+            <button type="button" onClick={() => open("add")} className="shrink-0 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold text-white active:scale-95 transition">{bn ? "স্টক আপডেট করুন" : "Update stock"}</button>
+          </section>
         )}
         {loading ? (
           <div className="flex justify-center py-16 text-slate-400"><Loader2 className="animate-spin" /></div>
@@ -277,7 +307,7 @@ export default function BloodBankDashboard() {
                       return (
                         <div key={g.v} className={`rounded-2xl border p-3 text-center ${c}`}>
                           <p className="text-xl font-black leading-none">{n}</p>
-                          <p className="text-xs font-bold mt-1">{g.l}</p>
+                          <p className="text-xs font-bold mt-1"><bdi dir="ltr">{g.l}</bdi></p>
                         </div>
                       );
                     })}
@@ -336,9 +366,11 @@ export default function BloodBankDashboard() {
                   </div>
 
                   {bags.length === 0 ? (
-                    <div className="text-center py-10 rounded-2xl bg-slate-50 border border-dashed border-slate-200">
-                      <Droplet className="mx-auto text-slate-300 mb-2" size={32} />
-                      <p className="text-sm font-semibold text-slate-600">No {filter.toLowerCase()} bags</p>
+                    <div className="text-center py-12 px-4 rounded-[1.5rem] bg-gradient-to-b from-red-50/70 to-slate-50 border border-dashed border-red-200">
+                      <div className="mx-auto mb-3 w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center"><Droplet className="text-red-400" size={28} /></div>
+                      <p className="font-extrabold text-slate-800">{bn ? "এখানে কোনো ব্যাগ নেই" : `No ${filter.toLowerCase()} bags yet`}</p>
+                      <p className="text-sm text-slate-500 mt-1">{bn ? "নতুন ব্যাগ যোগ করলে স্টক সঙ্গে সঙ্গে আপডেট হবে।" : "Add a tested bag and your public stock will update right away."}</p>
+                      <button type="button" onClick={() => open("add")} className="mt-4 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white active:scale-95 transition">{bn ? "ব্যাগ যোগ করুন" : "Add blood bag"}</button>
                     </div>
                   ) : (
                     <div className="space-y-3">
@@ -347,7 +379,7 @@ export default function BloodBankDashboard() {
                         return (
                           <div key={b.id} className="rounded-2xl border border-slate-100 bg-slate-50/50 p-4">
                             <div className="flex items-center gap-3">
-                              <div className="w-12 h-12 rounded-xl bg-red-50 text-red-600 flex items-center justify-center font-extrabold shrink-0">{groupLabel(b.bloodGroup)}</div>
+                              <div className="w-12 h-12 rounded-xl bg-red-50 text-red-600 flex items-center justify-center font-extrabold shrink-0"><bdi dir="ltr">{groupLabel(b.bloodGroup)}</bdi></div>
                               <div className="flex-1 min-w-0">
                                 <p className="font-bold text-slate-900 truncate">{b.bagNumber}</p>
                                 <p className="text-xs text-slate-500">{COMP[b.component]} · {b.volumeMl} ml</p>
@@ -404,7 +436,7 @@ export default function BloodBankDashboard() {
                     <label className="block text-xs font-bold text-slate-700 mb-1.5">Blood group *</label>
                     <div className="grid grid-cols-4 gap-2">
                       {GROUPS.map((g) => (
-                        <button key={g.v} type="button" onClick={() => set("bloodGroup", g.v)} className={`py-2.5 rounded-xl font-extrabold text-sm ${form.bloodGroup === g.v ? "bg-red-600 text-white shadow-md shadow-red-200" : "bg-white border border-slate-200 text-slate-700"}`}>{g.l}</button>
+                        <button key={g.v} type="button" onClick={() => set("bloodGroup", g.v)} className={`py-2.5 rounded-xl font-extrabold text-sm ${form.bloodGroup === g.v ? "bg-red-600 text-white shadow-md shadow-red-200" : "bg-white border border-slate-200 text-slate-700"}`}><bdi dir="ltr">{g.l}</bdi></button>
                       ))}
                     </div>
                   </div>

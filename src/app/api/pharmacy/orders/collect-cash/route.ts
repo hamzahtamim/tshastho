@@ -48,7 +48,10 @@ export async function POST(req: Request) {
       await tx.order.update({ where: { id: orderId }, data: { isPaid: newDue === 0, isDue: newDue > 0 } });
       await tx.due.updateMany({
         where: { orderId },
-        data: { paidAmount: Number(fresh.paidAmount), amount: newDue, status: newDue === 0 ? "PAID" : "PARTIAL" },
+        // amount stays the order total: dues/pay and the dues page compute
+        // remaining = amount - paidAmount. Writing amount = newDue here
+        // double-subtracted every partial collection.
+        data: { paidAmount: Number(fresh.paidAmount), amount: Number(fresh.finalAmount ?? (Number(fresh.paidAmount) + newDue)), status: newDue === 0 ? "PAID" : "PARTIAL" },
       });
       return fresh;
     });

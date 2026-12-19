@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { Calendar, Plus, Trash2, Save, Clock, CalendarX, X } from "lucide-react";
+import { Calendar, Plus, Trash2, Save, Clock, CalendarX, X, Video, Building2, Sparkles, AlertTriangle } from "lucide-react";
+import Link from "next/link";
 import { useLanguage } from "@/i18n/LanguageProvider";
 
 const DAYS = [
@@ -25,6 +26,7 @@ export default function DoctorSchedulePage() {
   const [chambers, setChambers] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [doctorFees, setDoctorFees] = useState<any>(null);
 
   const [showLeaveForm, setShowLeaveForm] = useState(false);
   const [leaveForm, setLeaveForm] = useState({ startDate: "", endDate: "", reason: "" });
@@ -38,6 +40,7 @@ export default function DoctorSchedulePage() {
         fetch('/api/doctor/chambers', { credentials: 'include' }).then(r => r.json()).catch(() => ({})),
       ]);
       setSchedules(s.schedules || []);
+      setDoctorFees(s.doctorFees || null);
       setLeaves(l.leaves || []);
       setChambers(c?.chambers || []);
     } catch (err) {
@@ -58,18 +61,50 @@ export default function DoctorSchedulePage() {
   }, []);
 
   const addSlot = (dayOfWeek: string) => {
+    const primary = chambers.find((c) => c.isPrimary) || chambers[0];
     setSchedules([...schedules, {
       dayOfWeek,
-      startTime: "09:00",
-      endTime: "13:00",
-      slotDuration: 30,
-      maxPatients: 10,
+      startTime: "17:00",
+      endTime: "21:00",
+      slotDuration: 15,
+      maxPatients: 20,
       slotType: "IN_PERSON",
-      chamberAddress: "",
-      consultationFee: 0,
+      chamberId: primary?.id || "",
+      chamberAddress: primary?.name || "",
+      consultationFee: null,
       bookingMode: defaultMode,
-      maxSerials: null,
+      maxSerials: defaultMode === "SERIAL" ? 30 : null,
     }]);
+  };
+
+  // In-person slot na thakle ek click-e toiri: online session thakle tar
+  // somoy copy kore, na thakle Sat–Thu bikel 5ta–9ta template (primary chamber).
+  const generateInPerson = () => {
+    const primary = chambers.find((c) => c.isPrimary) || chambers[0];
+    const online = schedules.filter((x) => x.slotType === "ONLINE");
+    const haveInPersonDay = new Set(schedules.filter((x) => x.slotType !== "ONLINE").map((x) => x.dayOfWeek));
+    let added: any[] = [];
+    if (online.length) {
+      added = online.filter((x) => !haveInPersonDay.has(x.dayOfWeek)).map((x) => ({
+        dayOfWeek: x.dayOfWeek, startTime: x.startTime, endTime: x.endTime,
+        slotDuration: x.slotDuration || 15, maxPatients: x.maxPatients || 20,
+        slotType: "IN_PERSON", chamberId: primary?.id || "", chamberAddress: primary?.name || "",
+        consultationFee: null, bookingMode: x.bookingMode || defaultMode,
+        maxSerials: (x.bookingMode || defaultMode) === "SERIAL" ? (x.maxSerials || 30) : null,
+      }));
+    }
+    if (!added.length) {
+      added = ["SATURDAY", "SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY"]
+        .filter((d) => !haveInPersonDay.has(d))
+        .map((d) => ({
+          dayOfWeek: d, startTime: "17:00", endTime: "21:00", slotDuration: 15, maxPatients: 20,
+          slotType: "IN_PERSON", chamberId: primary?.id || "", chamberAddress: primary?.name || "",
+          consultationFee: null, bookingMode: defaultMode, maxSerials: defaultMode === "SERIAL" ? 30 : null,
+        }));
+    }
+    if (!added.length) { setMessage("সব দিনেই in-person slot আছে।"); return; }
+    setSchedules([...schedules, ...added]);
+    setMessage(`✅ ${added.length}টি in-person session যোগ হয়েছে — সময়/chamber ঠিক করে নিচে Save চাপুন। Save না করলে রোগী slot দেখবে না।`);
   };
 
   const removeSlot = (idx: number) => {
@@ -89,6 +124,11 @@ export default function DoctorSchedulePage() {
       if (toMin(r.endTime) <= toMin(r.startTime)) { setMessage("❌ " + r.dayOfWeek + tr("px.6f7212fc", ": end time must be after start time")); return; }
       const mode = r.bookingMode || "SLOT";
       if (mode === "SERIAL" && !r.maxSerials) { setMessage("❌ " + r.dayOfWeek + tr("px.bb13057b", ": Max Serials is required for Serial mode")); return; }
+      if (r.slotType !== "ONLINE" && !r.chamberId && !(r.id && (r.chamberAddress || "").trim())) { setMessage("❌ " + r.dayOfWeek + ": In-person slot-er jonno chamber select korun"); return; }
+      if (!(Number(r.slotDuration) >= 5 && Number(r.slotDuration) <= 240)) { setMessage("❌ " + r.dayOfWeek + ": Duration 5–240 minute hote hobe"); return; }
+      if (!(Number(r.maxPatients) >= 1 && Number(r.maxPatients) <= 200)) { setMessage("❌ " + r.dayOfWeek + ": Max Patients 1–200 hote hobe"); return; }
+      if (mode === "SERIAL" && !(Number(r.maxSerials) >= 1 && Number(r.maxSerials) <= 500)) { setMessage("❌ " + r.dayOfWeek + ": Max Serials 1–500 hote hobe"); return; }
+      if (r.consultationFee != null && r.consultationFee !== "" && !(Number(r.consultationFee) >= 0 && Number(r.consultationFee) <= 100000)) { setMessage("❌ " + r.dayOfWeek + ": Fee 0–100000 hote hobe"); return; }
       if (!byDay[r.dayOfWeek]) byDay[r.dayOfWeek] = [];
       byDay[r.dayOfWeek].push(r);
       const k = r.dayOfWeek + "|" + (r.chamberId || "");
@@ -166,7 +206,13 @@ export default function DoctorSchedulePage() {
     slots: schedules.map((s, idx) => ({ ...s, _idx: idx })).filter(s => s.dayOfWeek === d.value)
   }));
 
-  if (loading) return <div className="p-10 text-center text-slate-500">{tr("px.0f1d4dc1", "Loading schedule...")}</div>;
+  if (loading) return (
+    <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-4" aria-busy="true">
+      <div className="h-10 w-64 animate-pulse rounded-xl bg-slate-200" />
+      {[0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-3xl bg-white border border-slate-100" />)}
+      <p className="text-center text-sm font-semibold text-slate-400">Schedule লোড হচ্ছে…</p>
+    </div>
+  );
 
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto min-h-[80vh] pb-24">
@@ -194,6 +240,70 @@ export default function DoctorSchedulePage() {
       </div>
 
       {message && <div className="mb-4 p-3 rounded-xl bg-blue-50 text-blue-700 text-sm font-medium text-center">{message}</div>}
+
+      {tab === "schedule" && (() => {
+        const dayNames = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+        const bnDay: Record<string, string> = { SUNDAY: "রবি", MONDAY: "সোম", TUESDAY: "মঙ্গল", WEDNESDAY: "বুধ", THURSDAY: "বৃহঃ", FRIDAY: "শুক্র", SATURDAY: "শনি" };
+        // Dhaka calendar date (browser onno timezone holeo weekday shift na)
+        const dhakaToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date());
+        const [ty, tm, td] = dhakaToday.split("-").map(Number);
+        const next7 = Array.from({ length: 7 }, (_, i) => {
+          const d = new Date(Date.UTC(ty, tm - 1, td + i));
+          const dow = dayNames[d.getUTCDay()];
+          const dateStr = d.toISOString().slice(0, 10);
+          const onLeave = leaves.some((l: any) => String(l.startDate).slice(0, 10) <= dateStr && String(l.endDate).slice(0, 10) >= dateStr);
+          const rows = schedules.filter((x) => x.dayOfWeek === dow);
+          return { d, dow, dateStr, onLeave, inPerson: rows.filter((x) => x.slotType !== "ONLINE").length, online: rows.filter((x) => x.slotType !== "IN_PERSON").length };
+        });
+        const noInPerson = next7.every((x) => x.inPerson === 0);
+        const noOnline = next7.every((x) => x.online === 0);
+        return (
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 mb-6">
+            <h2 className="font-bold text-slate-800 text-sm mb-1">আগামী ৭ দিনে রোগী যা দেখবে</h2>
+            <p className="text-xs text-slate-500 mb-4">Slot তৈরি হয় এখানকার weekly schedule থেকে — যে দিনে session নেই, সে দিনে কোনো slot থাকবে না। Leave থাকলে সেদিনও বন্ধ।</p>
+            <div className="grid grid-cols-7 gap-1.5">
+              {next7.map((x) => (
+                <div key={x.dateStr} className={`rounded-2xl border p-2 text-center ${x.onLeave ? "bg-red-50 border-red-100" : "bg-slate-50 border-slate-100"}`}>
+                  <div className="text-[11px] font-black text-slate-700">{bnDay[x.dow]}</div>
+                  <div className="text-[10px] text-slate-400">{x.d.getUTCDate()}/{x.d.getUTCMonth() + 1}</div>
+                  {x.onLeave ? <div className="text-[10px] font-bold text-red-500 mt-1.5">ছুটি</div> : (
+                    <div className="mt-1.5 space-y-1">
+                      <div className={`text-[10px] font-bold rounded-full px-1 py-0.5 ${x.inPerson ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-400"}`}>🏥 {x.inPerson || "নেই"}</div>
+                      <div className={`text-[10px] font-bold rounded-full px-1 py-0.5 ${x.online ? "bg-blue-100 text-blue-700" : "bg-slate-200 text-slate-400"}`}>🎥 {x.online || "নেই"}</div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+            {doctorFees && doctorFees.inPersonAvailable === false && (
+              <p className="mt-4 flex gap-2 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-100 rounded-2xl px-3 py-2.5">
+                <AlertTriangle size={15} className="shrink-0" /> Profile-এ "In-person visit" বন্ধ করা আছে — schedule থাকলেও রোগী in-person slot পাবে না। <Link href="/doctor/profile" className="underline font-black">Profile থেকে চালু করুন</Link>
+              </p>
+            )}
+            {noInPerson && (
+              <div className="mt-4 rounded-2xl bg-emerald-50 border border-emerald-100 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
+                <p className="flex-1 text-xs font-semibold text-emerald-800 leading-relaxed">
+                  <Building2 size={14} className="inline mr-1" />
+                  আগামী ৭ দিনে কোনো <b>in-person (chamber)</b> slot নেই{noOnline ? "" : " — শুধু online/video আছে"}।
+                  {chambers.length === 0 ? " আগে chamber যোগ করুন, তারপর এখানে session বসান।" : " এক click-এ in-person session বানিয়ে দিন, তারপর Save করুন।"}
+                </p>
+                {chambers.length === 0 ? (
+                  <Link href="/doctor/chambers" className="shrink-0 bg-emerald-600 text-white px-4 py-2.5 rounded-xl text-xs font-black text-center">আগে Chamber যোগ করুন</Link>
+                ) : (
+                  <button onClick={generateInPerson} className="shrink-0 flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs font-black transition">
+                    <Sparkles size={14} /> In-person slot তৈরি করুন
+                  </button>
+                )}
+              </div>
+            )}
+            {!noInPerson && noOnline && (
+              <p className="mt-4 flex gap-2 text-xs font-semibold text-blue-800 bg-blue-50 border border-blue-100 rounded-2xl px-3 py-2.5">
+                <Video size={15} className="shrink-0" /> Online/video slot নেই — চাইলে যেকোনো দিনে Type = Online দিয়ে session যোগ করুন।
+              </p>
+            )}
+          </div>
+        );
+      })()}
 
       {/* SCHEDULE TAB */}
       {tab === "schedule" && (
@@ -233,11 +343,11 @@ export default function DoctorSchedulePage() {
                         </div>
                         <div>
                           <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">{slot.bookingMode === "SERIAL" ? tr("px.0236fda0", "Minutes per patient") : tr("px.b9d7d9c7", "Duration (min)")}</label>
-                          <input type="number" value={slot.slotDuration} onChange={(e) => updateSlot(slot._idx, "slotDuration", Number(e.target.value))} className="w-full p-3 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none transition-all shadow-sm" />
+                          <input type="number" min={5} max={240} value={slot.slotDuration} onChange={(e) => updateSlot(slot._idx, "slotDuration", Number(e.target.value))} className="w-full p-3 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none transition-all shadow-sm" />
                         </div>
                         <div>
                           <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">{tr("px.a6d22849", "Max Patients")}</label>
-                          <input type="number" value={slot.maxPatients} onChange={(e) => updateSlot(slot._idx, "maxPatients", Number(e.target.value))} className="w-full p-3 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none transition-all shadow-sm" />
+                          <input type="number" min={1} max={200} value={slot.maxPatients} onChange={(e) => updateSlot(slot._idx, "maxPatients", Number(e.target.value))} className="w-full p-3 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none transition-all shadow-sm" />
                         </div>
                         <div className="md:col-span-2">
                           <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">{tr("px.3deb7456", "Type")}</label>
@@ -248,8 +358,8 @@ export default function DoctorSchedulePage() {
                           </select>
                         </div>
                         <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">{tr("px.8cb9e7b4", "Fee (৳)")}</label>
-                          <input type="number" value={slot.consultationFee || 0} onChange={(e) => updateSlot(slot._idx, "consultationFee", Number(e.target.value))} className="w-full p-3 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none transition-all shadow-sm" />
+                          <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">Fee (৳) — ফাঁকা = {slot.slotType === "ONLINE" ? "online fee" : "chamber/profile fee"}</label>
+                          <input type="number" min="0" max="100000" placeholder={slot.effectiveFee ? `এখন ৳${slot.effectiveFee}` : "ফি সেট নেই"} value={slot.consultationFee ?? ""} onChange={(e) => updateSlot(slot._idx, "consultationFee", e.target.value === "" ? null : Number(e.target.value))} className="w-full p-3 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none transition-all shadow-sm" />
                         </div>
                         <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">{tr("px.f7dc9cd8", "Booking Mode")}</label>
@@ -262,7 +372,7 @@ export default function DoctorSchedulePage() {
                 {slot.bookingMode === "SERIAL" && (
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">{tr("px.7ba78d36", "Max Serials")}</label>
-                      <input type="number" min={1} value={slot.maxSerials ?? ""} onChange={(e) => updateSlot(slot._idx, "maxSerials", e.target.value === "" ? null : Number(e.target.value))} className="w-full p-3 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none transition-all shadow-sm" />
+                      <input type="number" min={1} max={500} value={slot.maxSerials ?? ""} onChange={(e) => updateSlot(slot._idx, "maxSerials", e.target.value === "" ? null : Number(e.target.value))} className="w-full p-3 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none transition-all shadow-sm" />
                     </div>
                   )}
                   <div className="md:col-span-2">

@@ -13,6 +13,7 @@ import { useAuth } from "@/hooks/useAuth";
 import PublicHeader from "@/components/PublicHeader";
 import PageTitleBar from "@/components/PageTitleBar";
 import { useLanguage } from "@/i18n/LanguageProvider";
+import { needsRx, cleanText, rxLabel } from "@/lib/public-premium";
 
 export default function CheckoutPage() {
   const { user, loading: authLoading } = useAuth();
@@ -152,11 +153,17 @@ export default function CheckoutPage() {
   const dueAmount = Math.max(0, finalAmount - paidAmount);
   const isDue = dueAmount > 0;
 
+  const rxItems = items.filter((i: any) => needsRx(i.medicine?.name, i.medicine?.genericName, i.medicine?.requiresPrescription ?? i.medicine?.rxRequired));
+  const rxMissing = rxItems.length > 0 && !prescriptionUrl;
   const isValidPhone = /^01[3-9]\d{8}$/.test(formData.deliveryPhone);
 
   const handlePlaceOrder = async () => {
     if (!formData.deliveryAddress || !isValidPhone) {
       setMessage(tr("co.errFill", "Please fill all required fields with a valid phone number.")); return;
+    }
+    if (rxMissing) {
+      setMessage(tr("co.errRx", "Rx medicine-er jonno prescription upload korun."));
+      rxInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); return;
     }
     if (!agreeTerms) {
       setMessage(tr("co.errTerms", "Please agree to the Terms & Conditions.")); return;
@@ -250,7 +257,8 @@ export default function CheckoutPage() {
 
         {/* Prescription */}
         <div className={cardCls}>
-          <Sec icon={<FileText size={18} />} title={tr("co.rx", "Prescription (Optional)")} />
+          <Sec icon={<FileText size={18} />} title={rxItems.length ? tr("co.rxReq", "Prescription (Required — Rx medicine)") : tr("co.rx", "Prescription (Optional)")} />
+          {rxItems.length > 0 && <p className="mb-3 text-[13px] font-bold text-red-700 bg-red-50 border border-red-100 rounded-xl px-3 py-2">{rxLabel()}: {rxItems.map((i: any) => cleanText(i.medicine?.name)).join(", ")} — {tr("co.rxGate", "prescription upload chara order hobe na.")}</p>}
           <input type="file" accept="image/*" ref={rxInputRef} onChange={handlePrescriptionUpload} className="hidden" />
           {prescriptionPreview ? (
             <div className="relative w-full h-40 rounded-2xl border border-slate-200 overflow-hidden">
@@ -378,10 +386,10 @@ export default function CheckoutPage() {
           </div>
           <button
             onClick={handlePlaceOrder}
-            disabled={placing || !agreeTerms}
-            className={`flex-1 h-14 rounded-2xl font-bold text-base transition-all active:scale-[0.98] flex items-center justify-center gap-2 ${placing || !agreeTerms ? "bg-slate-200 text-slate-400" : "bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-lg shadow-blue-500/25"}`}
+            disabled={placing || !agreeTerms || rxMissing}
+            className={`flex-1 h-14 rounded-2xl font-bold text-base transition-all active:scale-[0.98] flex items-center justify-center gap-2 ${placing || !agreeTerms || rxMissing ? "bg-slate-200 text-slate-400" : "bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-lg shadow-blue-500/25"}`}
           >
-            {placing ? tr("co.placing", "Placing...") : tr("co.confirm", "Confirm Order")}
+            {placing ? tr("co.placing", "Placing...") : rxMissing ? tr("co.uploadRxFirst", "Upload prescription first") : tr("co.confirm", "Confirm Order")}
             {!placing && <ChevronRight size={20} className="rtl:rotate-180" />}
           </button>
         </div>

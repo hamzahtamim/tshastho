@@ -32,6 +32,11 @@ const bodySchema = z.strictObject({
   tourVideoUrl: httpLink.optional(),
   gallery: z.array(httpLink.refine((v) => v !== '', 'Gallery link is empty')).max(12).optional(),
   faqs: z.array(z.strictObject({ q: z.string().trim().min(1).max(200), a: z.string().trim().min(1).max(800) })).max(10).optional(),
+  emergencyPhone: z.string().trim().max(20).optional(),
+  facebook: httpLink.optional(),
+  addressNote: z.string().trim().max(300).optional(),
+  openingHours: z.string().trim().max(120).optional(),
+  accreditation: z.string().trim().max(200).optional(),
 });
 
 const nul = (v: string | undefined) => (v === undefined ? undefined : v === '' ? null : v);
@@ -93,12 +98,17 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (b.establishedYear !== undefined) data.establishedYear = b.establishedYear;
 
   // gallery, tour video and FAQs live in the hospital's metadata (other keys are kept)
-  if (b.gallery !== undefined || b.tourVideoUrl !== undefined || b.faqs !== undefined) {
+  if (b.gallery !== undefined || b.tourVideoUrl !== undefined || b.faqs !== undefined || b.emergencyPhone !== undefined || b.facebook !== undefined || b.addressNote !== undefined || b.openingHours !== undefined || b.accreditation !== undefined) {
     const cur = await prisma.hospital.findUnique({ where: { id }, select: { metadata: true } });
     const meta: Record<string, unknown> = cur?.metadata && typeof cur.metadata === 'object' && !Array.isArray(cur.metadata) ? { ...(cur.metadata as Record<string, unknown>) } : {};
     if (b.gallery !== undefined) meta.gallery = b.gallery;
     if (b.tourVideoUrl !== undefined) meta.tourVideoUrl = b.tourVideoUrl;
     if (b.faqs !== undefined) meta.faqs = b.faqs;
+    if (b.emergencyPhone !== undefined) meta.emergencyPhone = b.emergencyPhone;
+    if (b.facebook !== undefined) meta.facebook = b.facebook;
+    if (b.addressNote !== undefined) meta.addressNote = b.addressNote;
+    if (b.openingHours !== undefined) meta.openingHours = b.openingHours;
+    if (b.accreditation !== undefined) meta.accreditation = b.accreditation;
     data.metadata = meta as Prisma.InputJsonValue;
   }
 

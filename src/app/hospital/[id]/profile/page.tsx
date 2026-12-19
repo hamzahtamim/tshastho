@@ -10,7 +10,7 @@ const card =
 const field =
   'w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
 
-type Form = {
+type Form = { emergencyPhone:string; facebook:string; addressNote:string; openingHours:string; accreditation:string;
   nameBn: string;
   type: string;
   about: string;
@@ -50,7 +50,7 @@ export default function HospitalProfilePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [ok, setOk] = useState('');
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState(false); const [initial,setInitial]=useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -64,7 +64,7 @@ export default function HospitalProfilePage() {
         setName(h.name);
         setLicenseNo(h.licenseNo ?? '');
         setStatus(h.status);
-        setForm({
+        const f={
           nameBn: h.nameBn ?? '',
           type: h.type ?? 'GENERAL',
           about: h.about ?? '',
@@ -76,7 +76,8 @@ export default function HospitalProfilePage() {
           tourVideoUrl: typeof h.metadata?.tourVideoUrl === 'string' ? h.metadata.tourVideoUrl : '',
           gallery: Array.isArray(h.metadata?.gallery) ? h.metadata.gallery.filter((u: unknown) => typeof u === 'string') : [],
           faqs: Array.isArray(h.metadata?.faqs) ? h.metadata.faqs.filter((f: { q?: unknown; a?: unknown }) => typeof f?.q === 'string' && typeof f?.a === 'string') : [],
-        });
+          emergencyPhone: typeof h.metadata?.emergencyPhone==='string'?h.metadata.emergencyPhone:'', facebook: typeof h.metadata?.facebook==='string'?h.metadata.facebook:'', addressNote: typeof h.metadata?.addressNote==='string'?h.metadata.addressNote:'', openingHours: typeof h.metadata?.openingHours==='string'?h.metadata.openingHours:'', accreditation: typeof h.metadata?.accreditation==='string'?h.metadata.accreditation:'',
+        }; setForm(f); setInitial(JSON.stringify(f));
       }
     } catch {
       setError('Network error');
@@ -89,7 +90,8 @@ export default function HospitalProfilePage() {
     load();
   }, [load]);
 
-  const set = (k: 'nameBn' | 'type' | 'about' | 'logo' | 'website' | 'phone' | 'coverImage' | 'establishedYear' | 'tourVideoUrl') => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+  const dirty = !!form && JSON.stringify(form)!==initial;
+  const set = (k: 'emergencyPhone'|'facebook'|'addressNote'|'openingHours'|'accreditation'|'nameBn' | 'type' | 'about' | 'logo' | 'website' | 'phone' | 'coverImage' | 'establishedYear' | 'tourVideoUrl') => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setForm((f) => (f ? { ...f, [k]: e.target.value } : f));
 
   async function uploadLogo(e: React.ChangeEvent<HTMLInputElement>) {
@@ -154,13 +156,13 @@ export default function HospitalProfilePage() {
           coverImage: form.coverImage,
           establishedYear: form.establishedYear.trim() === '' ? null : Number(form.establishedYear),
           tourVideoUrl: form.tourVideoUrl,
-          gallery: form.gallery,
+          gallery: form.gallery, emergencyPhone: form.emergencyPhone, facebook: form.facebook, addressNote: form.addressNote, openingHours: form.openingHours, accreditation: form.accreditation,
           faqs: form.faqs.filter((f) => f.q.trim() && f.a.trim()),
         }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) setError(errMsg(json, 'Save failed'));
-      else setOk('Profile save হয়েছে।');
+      else { setOk('Profile saved.'); setInitial(JSON.stringify(form)); }
     } catch {
       setError('Network error');
     } finally {
@@ -176,7 +178,7 @@ export default function HospitalProfilePage() {
         এই তথ্য patient দের কাছে hospital এর public page এ দেখাবে।
       </p>
 
-      {loading && <p className="mt-6 text-sm text-slate-500">Loading...</p>}
+      {loading && <p className="mt-6 text-sm text-slate-500">Loading…</p>}
       {error && <p className="mt-4 rounded-2xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {ok && <p className="mt-4 rounded-2xl bg-green-50 px-3 py-2 text-sm text-green-800">{ok}</p>}
 
@@ -221,7 +223,7 @@ export default function HospitalProfilePage() {
               )}
               <div className="flex flex-wrap gap-2">
                 <label className="cursor-pointer rounded-2xl border border-blue-200 px-4 py-2 text-sm font-semibold text-blue-700">
-                  {uploading ? 'Uploading...' : 'Upload logo'}
+                  {uploading ? 'Uploading…' : 'Upload logo'}
                   <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={uploadLogo} disabled={uploading} />
                 </label>
                 {form.logo && (
@@ -247,7 +249,7 @@ export default function HospitalProfilePage() {
             )}
             <div className="flex flex-wrap gap-2">
               <label className="cursor-pointer rounded-2xl border border-blue-200 px-4 py-2 text-sm font-semibold text-blue-700">
-                {uploading ? 'Uploading...' : 'Upload cover'}
+                {uploading ? 'Uploading…' : 'Upload cover'}
                 <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={uploadCover} disabled={uploading} />
               </label>
               {form.coverImage && (
@@ -269,7 +271,7 @@ export default function HospitalProfilePage() {
             </div>
             {form.gallery.length < 12 && (
               <label className="mt-2 inline-block cursor-pointer rounded-2xl border border-blue-200 px-4 py-2 text-sm font-semibold text-blue-700">
-                {uploading ? 'Uploading...' : '+ Add photo'}
+                {uploading ? 'Uploading…' : '+ Add photo'}
                 <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={uploadGallery} disabled={uploading} />
               </label>
             )}
@@ -299,6 +301,12 @@ export default function HospitalProfilePage() {
             )}
           </div>
 
+          <div className="rounded-2xl bg-blue-50 px-4 py-3 text-sm text-blue-900">Profile completeness: <b>{Math.round(([form.about,form.phone,form.logo,form.coverImage,form.website,form.emergencyPhone,form.addressNote,form.openingHours].filter(Boolean).length/8)*100)}%</b> — add phone, emergency number, address, hours, about and photos so patients can trust and contact you.</div>
+          <Label text="Emergency phone"><input type="tel" className={field} value={form.emergencyPhone} onChange={set('emergencyPhone')} maxLength={20} placeholder="01XXXXXXXXX" /></Label>
+          <Label text="Address note"><input className={field} value={form.addressNote} onChange={set('addressNote')} maxLength={300} /></Label>
+          <Label text="Opening hours"><input className={field} value={form.openingHours} onChange={set('openingHours')} maxLength={120} placeholder="24/7 or 8am-10pm" /></Label>
+          <Label text="Accreditation"><input className={field} value={form.accreditation} onChange={set('accreditation')} maxLength={200} /></Label>
+          <Label text="Facebook page (https://...)"><input className={field} value={form.facebook} onChange={set('facebook')} maxLength={500} placeholder="https://" /></Label>
           <Label text="Website (https://...)">
             <input className={field} value={form.website} onChange={set('website')} maxLength={500} placeholder="https://" />
           </Label>
@@ -307,9 +315,10 @@ export default function HospitalProfilePage() {
             <input type="tel" className={field} value={form.phone} onChange={set('phone')} maxLength={20} />
           </Label>
 
-          <button type="submit" disabled={saving} className="w-full rounded-2xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
-            {saving ? 'Saving...' : 'Save profile'}
+          <button type="submit" disabled={saving || !dirty} className="w-full rounded-2xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
+            {saving ? 'Saving…' : dirty ? 'Save profile' : 'No changes'}
           </button>
+          {dirty && <button type="button" onClick={()=>{setForm(JSON.parse(initial));setOk('');}} className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700">Cancel changes</button>}
         </form>
       )}
     </main>

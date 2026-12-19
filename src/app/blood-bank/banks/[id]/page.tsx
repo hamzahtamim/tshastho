@@ -6,7 +6,7 @@ import { MapPin, Phone, Clock, Loader2, BadgeCheck, Navigation, Siren, ShieldChe
 import BackHeader from "@/components/BackHeader";
 import { Sheet } from "@/components/blood-bank/Sheet";
 import { GROUPS } from "@/lib/bd-locations";
-import { STATUS_WORD, STATUS_TILE, STATUS_DOT, hoursText, joinAddr, ago } from "@/lib/blood-bank-ui";
+import { STATUS_WORD, STATUS_TILE, STATUS_DOT, hoursText, joinAddr, ago, stockStale } from "@/lib/blood-bank-ui";
 
 export default function BloodBankDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -24,7 +24,7 @@ export default function BloodBankDetailPage() {
       .catch((e) => setErr(e.message));
   }, [id]);
 
-  const address = bank ? joinAddr(bank.address, bank.district) : "";
+  const address = bank ? joinAddr(bank.address, bank.area, bank.district) : "";
   const mapUrl = bank ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(joinAddr(bank.name, bank.address, bank.district))}` : "#";
   const have = bank ? GROUPS.filter((g) => bank.stock[g.v] !== "OUT").length : 0;
 
@@ -48,14 +48,14 @@ export default function BloodBankDetailPage() {
             onClose={() => setPick("")}
             footer={
               st === "OUT" ? (
-                <Link href={`/blood-bank/request?group=${pick}&district=${encodeURIComponent(bank.district)}`} className="block text-center bg-red-600 text-white font-bold py-3.5 rounded-xl shadow-md shadow-red-200">Post a request for {g.l}</Link>
+                <Link href={`/blood-bank/request?group=${pick}&district=${encodeURIComponent(bank.district)}`} className="block text-center bg-red-600 text-white font-bold py-3.5 rounded-xl shadow-md shadow-red-200">Post a request for <bdi dir="ltr">{g.l}</bdi></Link>
               ) : (
-                <a href={`tel:${bank.phone}`} className="block text-center bg-emerald-600 text-white font-bold py-3.5 rounded-xl shadow-md shadow-emerald-200">Call to confirm {g.l}</a>
+                <a href={`tel:${bank.phone}`} className="block text-center bg-emerald-600 text-white font-bold py-3.5 rounded-xl shadow-md shadow-emerald-200">Call to confirm <bdi dir="ltr">{g.l}</bdi></a>
               )
             }
           >
             <div className={`rounded-2xl border p-5 text-center ${STATUS_TILE[st]}`}>
-              <p className="text-4xl font-black leading-none">{g.l}</p>
+              <p className="text-4xl font-black leading-none"><bdi dir="ltr">{g.l}</bdi></p>
               <p className="text-sm font-bold mt-2">{STATUS_WORD[st]}</p>
             </div>
             <p className="text-sm text-slate-600">
@@ -104,7 +104,7 @@ export default function BloodBankDetailPage() {
                   const st = bank.stock[g.v] || "OUT";
                   return (
                     <button key={g.v} type="button" onClick={() => setPick(g.v)} className={`rounded-2xl border p-2.5 text-center active:scale-95 transition ${STATUS_TILE[st]}`}>
-                      <p className="text-xl font-black leading-none">{g.l}</p>
+                      <p className="text-xl font-black leading-none"><bdi dir="ltr">{g.l}</bdi></p>
                       <p className="text-[10px] font-bold mt-1.5 leading-tight">{STATUS_WORD[st]}</p>
                     </button>
                   );
@@ -115,6 +115,7 @@ export default function BloodBankDetailPage() {
                   <span key={k} className="flex items-center gap-1.5"><span className={`w-2 h-2 rounded-full ${STATUS_DOT[k]}`} />{STATUS_WORD[k]}</span>
                 ))}
               </div>
+              {stockStale(bank.stockUpdatedAt) && <p className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2 mt-3">Stock last updated {ago(bank.stockUpdatedAt)} — it may be outdated. Please call to confirm before you travel.</p>}
               <p className="text-xs text-slate-400 mt-3">Only tested and unexpired bags are counted. Availability can change quickly, so please call to confirm before you travel.</p>
             </section>
 

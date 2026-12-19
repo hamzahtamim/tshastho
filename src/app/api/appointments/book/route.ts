@@ -17,6 +17,7 @@ const schema = z.object({
   fee: z.coerce.number().min(0).optional(),
   paymentMethod: z.enum(['WALLET', 'CASH']).default('WALLET'),
   scheduleId: z.string().optional(),
+  chamberId: z.string().optional(), // Part A: kon chamber-e appointment
   notes: z.string().optional(),
 });
 
@@ -39,6 +40,25 @@ export async function POST(req: Request) {
     // 2. Check slot availability
     const sched = data.scheduleId ? await prisma.doctorSchedule.findUnique({ where: { id: data.scheduleId } }) : null;
     const clinicTz = (sched?.chamberId ? (await prisma.doctorChamber.findUnique({ where: { id: sched.chamberId }, select: { timezone: true } }))?.timezone : null) || 'Asia/Dhaka';
+    // Part A chamber branch: client chamberId > schedule-er chamber >
+    // in-person hole primary chamber. Online (video) hole chamber khali.
+    let resolvedChamberId: string | null = null;
+    if (data.slotType !== 'ONLINE') {
+      if (data.chamberId) {
+        const ch = await prisma.doctorChamber.findFirst({
+          where: { id: data.chamberId, doctorId: data.doctorId, isActive: true }, select: { id: true },
+        });
+        if (!ch) return errorResponse(ErrorCodes.VALIDATION_ERROR, 'Selected chamber is not available', 400);
+        resolvedChamberId = ch.id;
+      } else if (sched?.chamberId && sched.doctorId === data.doctorId) {
+        resolvedChamberId = sched.chamberId;
+      } else {
+        const primary = await prisma.doctorChamber.findFirst({
+          where: { doctorId: data.doctorId, isPrimary: true, isActive: true }, select: { id: true },
+        });
+        resolvedChamberId = primary?.id ?? null;
+      }
+    }
     const isSerial = !!sched && sched.doctorId === data.doctorId && sched.bookingMode === 'SERIAL';
     const available = await isSlotAvailable(data.doctorId, data.date, data.time, data.scheduleId);
     if (!available) return errorResponse(ErrorCodes.CONFLICT, 'This slot is no longer available', 409);
@@ -135,7 +155,9 @@ export async function POST(req: Request) {
           doctorId: data.doctorId,
           date: data.date,
           time: serialInfo ? serialInfo.time : data.time,
-          ...(serialInfo ? { serialNo: serialInfo.serialNo, scheduleId: serialInfo.scheduleId, source: 'ONLINE' } : {}),
+          ...(serialInfo ? { serialNo: serialInfo.serialNo, source: 'ONLINE' } : {}),
+          scheduleId: serialInfo ? serialInfo.scheduleId : (data.scheduleId ?? null),
+          chamberId: resolvedChamberId,
           slotType: data.slotType,
           consultationFee: fee,
           paymentStatus: paymentStatus,

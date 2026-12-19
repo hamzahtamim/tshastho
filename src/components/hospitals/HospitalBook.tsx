@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, BadgeCheck, Calendar, Check, ChevronDown, Clock, Headset, Home, Lock, MapPin, ShieldCheck, Star, Stethoscope, ClipboardList, LayoutGrid } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
-import { Cover, HospitalNav, deptIcon } from "./shared";
+import { Cover, deptIcon } from "./shared";
 
 export type BookDoctor = { id: string; doctorId: string; name: string; avatar: string | null; designation: string | null; department: string | null; specialty: string; fee: number; rating: number; reviews: number };
 export type BookData = {
@@ -68,7 +68,6 @@ export default function HospitalBook({ data: d }: { data: BookData }) {
 
   return (
     <div className="min-h-screen overflow-x-hidden" style={bg}>
-      <div className="hidden min-[960px]:block"><HospitalNav active="none" /></div>
       <header className="min-[960px]:hidden sticky top-0 z-50 h-14 px-3 flex items-center gap-2 bg-white/90 backdrop-blur-md border-b border-slate-200/60">
         <button type="button" onClick={() => { if (window.history.length > 1) router.back(); else router.push(`/hospitals/${d.slug}`); }} aria-label={t("hd.back", "Back")} className="h-10 w-10 rounded-full flex items-center justify-center text-slate-900 active:bg-slate-100"><ArrowLeft size={22} className="rtl:rotate-180" /></button>
         <h1 className="flex-1 min-w-0 truncate text-[18px] font-extrabold text-slate-900">{t("hd.book", "Book Appointment")}</h1>

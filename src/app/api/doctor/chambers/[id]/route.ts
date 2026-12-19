@@ -15,10 +15,10 @@ const schema = z.object({
   area: z.string().optional(),
   city: z.string().optional(),
   phone: z.string().optional(),
-  gpsLatitude: z.coerce.number().optional(),
-  gpsLongitude: z.coerce.number().optional(),
+  gpsLatitude: z.coerce.number().min(-90).max(90).optional(),
+  gpsLongitude: z.coerce.number().min(-180).max(180).optional(),
   mapUrl: z.string().optional(),
-  defaultFee: z.coerce.number().min(0).optional(),
+  defaultFee: z.coerce.number().finite().min(0).max(100000).optional(),
   isPrimary: z.boolean().optional(),
   isActive: z.boolean().optional(),
   operatingHours: z.string().optional(),
@@ -44,16 +44,27 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       return errorResponse(ErrorCodes.FORBIDDEN, 'Not yours', 403);
     }
 
-    if (data.isPrimary && doctor) {
-      await prisma.doctorChamber.updateMany({
-        where: { doctorId: chamber.doctorId, id: { not: id } },
-        data: { isPrimary: false },
+    // Duplicate naam+thikana conflict (nijeke baad diye)
+    if (data.name || data.address) {
+      const dup = await prisma.doctorChamber.findFirst({
+        where: {
+          doctorId: chamber.doctorId, isActive: true, id: { not: id },
+          name: { equals: (data.name || chamber.name).trim(), mode: 'insensitive' },
+          address: { equals: (data.address || chamber.address).trim(), mode: 'insensitive' },
+        },
+        select: { id: true },
       });
+      if (dup) return errorResponse(ErrorCodes.CONFLICT, 'Ei naam o thikanay arekta chamber ache.', 409);
     }
 
-    const updated = await prisma.doctorChamber.update({
-      where: { id },
-      data,
+    const updated = await prisma.$transaction(async (tx) => {
+      if (data.isPrimary) {
+        await tx.doctorChamber.updateMany({
+          where: { doctorId: chamber.doctorId, id: { not: id } },
+          data: { isPrimary: false },
+        });
+      }
+      return tx.doctorChamber.update({ where: { id }, data });
     });
 
     return NextResponse.json({ success: true, chamber: updated });
@@ -81,6 +92,22 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     }
   }
 
-  await prisma.doctorChamber.update({ where: { id }, data: { isActive: false } });
-  return NextResponse.json({ success: true });
+  // Active schedule thakle chupchap bondho na — slot hothat gayeb hobe.
+  // ?cascade=1 dile schedule-guloo bondho kore chamber bondho hoy.
+  const activeSchedules = await prisma.doctorSchedule.count({ where: { chamberId: id, isActive: true } });
+  const cascade = new URL(req.url).searchParams.get('cascade') === '1';
+  if (activeSchedules > 0 && !cascade) {
+    return errorResponse(
+      ErrorCodes.CONFLICT,
+      `Ei chamber-e ${activeSchedules}ti active schedule ache. Age Schedule page theke segulo soran, ba chamber shoho schedule bondho korte confirm korun.`,
+      409
+    );
+  }
+  await prisma.$transaction(async (tx) => {
+    if (activeSchedules > 0) {
+      await tx.doctorSchedule.updateMany({ where: { chamberId: id }, data: { isActive: false } });
+    }
+    await tx.doctorChamber.update({ where: { id }, data: { isActive: false, isPrimary: false } });
+  });
+  return NextResponse.json({ success: true, closedSchedules: activeSchedules });
 }

@@ -75,7 +75,7 @@ export default function AnalyticsPage() {
       <Link href="/hospital" className="text-sm font-semibold text-blue-700">
         ← Dashboard
       </Link>
-      <h1 className="mt-2 text-2xl font-bold text-slate-900">Analytics</h1>
+      <div className="mt-2 flex items-center justify-between gap-2"><h1 className="text-2xl font-bold text-slate-900">Analytics</h1><div className="flex gap-2 print:hidden"><button onClick={()=>{if(!data)return;const rows=[["Metric","Value"],["Collected",data.revenue.collected],["Invoiced",data.revenue.invoiced],["Due",data.revenue.due],["Visits",data.visits.total],...data.revenue.daily.map((x:any)=>[x.date,x.amount])];const s=rows.map(r=>r.join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([s],{type:"text/csv"}));a.download="hospital-analytics.csv";a.click()}} className="rounded-2xl bg-blue-600 px-3 py-2 text-sm font-bold text-white">Export CSV</button><button onClick={()=>window.print()} className="rounded-2xl border border-blue-200 px-3 py-2 text-sm font-bold text-blue-700">Print</button></div></div>
 
       <div className={`${card} mt-4 space-y-2 p-4`}>
         <div className="flex flex-wrap gap-2">
@@ -95,8 +95,8 @@ export default function AnalyticsPage() {
           ))}
         </div>
         <div className="flex gap-2">
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${input} flex-1`} />
-          <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${input} flex-1`} />
+          <label className="flex-1 text-xs font-bold text-slate-600">From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${input} w-full`} /></label>
+          <label className="flex-1 text-xs font-bold text-slate-600">To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${input} w-full`} /></label>
         </div>
       </div>
 
@@ -145,6 +145,7 @@ export default function AnalyticsPage() {
             </div>
           )}
 
+          {data.doctors.length > 0 && (()=>{const by:Record<string,number>={};data.doctors.forEach((x:any)=>{by[x.specialty||"General"]=(by[x.specialty||"General"]||0)+x.total});return <div className={`${card} mt-3 p-4 text-sm`}><p className="font-semibold text-slate-900">Visits by department / specialty</p>{Object.entries(by).map(([k,v])=><div key={k} className="mt-1 flex justify-between text-slate-700"><span>{k}</span><span>{v}</span></div>)}</div>})()}
           {data.doctors.length > 0 && (
             <div className={`${card} mt-3 p-4 text-sm`}>
               <p className="font-semibold text-slate-900">Doctors (by visits)</p>

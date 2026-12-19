@@ -122,8 +122,7 @@ export default function Branding() {
         <button onClick={saveRooms} disabled={busy} className={ui.btn}>Save room numbers</button>
       </div>
 
-      <div className={CARD + " space-y-3"}>
-        <div className="flex items-start gap-3">
+      <div className={CARD + " space-y-3"}>        <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white shadow-lg"><ScrollText size={18} /></span>
           <div>
             <h2 className="text-base font-black text-slate-800">Memo policy / terms</h2>

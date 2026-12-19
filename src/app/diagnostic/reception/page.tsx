@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { ui } from "@/lib/diagnostic/ui";
@@ -60,6 +60,7 @@ export default function Reception() {
   const router = useRouter();
 
   const [tests, setTests] = useState<Test[]>([]);
+  const [testsState, setTestsState] = useState<"loading" | "ready" | "error">("loading");
   const [refs, setRefs] = useState<Ref[]>([]);
   const [pq, setPq] = useState("");
   const [found, setFound] = useState<Patient[]>([]);
@@ -158,10 +159,16 @@ export default function Reception() {
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState("");
 
+  const loadTests = useCallback(() => {
+    setTestsState("loading");
+    fetch("/api/diagnostic/tests?active=1", { credentials: "include" })
+      .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok || !d.success) throw new Error(d.message || "load failed"); return d; })
+      .then((d) => { setTests((d.tests || []).filter((t: Test) => t.isActive)); setTestsState("ready"); })
+      .catch(() => setTestsState("error"));
+  }, []);
   useEffect(() => {
     if (!user) return;
-    fetch("/api/diagnostic/tests?active=1", { credentials: "include" }).then((r) => r.json())
-      .then((d) => d.success && setTests(d.tests.filter((t: Test) => t.isActive)));
+    loadTests();
     fetch("/api/diagnostic/referrers?nt=DOCTOR", { credentials: "include" }).then((r) => r.json())
       .then((d) => d.success && setRefs(d.referrers));
   }, [user]);
@@ -345,7 +352,10 @@ export default function Reception() {
                 ))}
               </div>
             )}
-            {tests.length === 0 && <p className="mt-2 text-xs text-slate-500">Tests loading… search above, or add prices in the Test Catalog and activate them.</p>}
+            {testsState === "loading" && <div className="mt-2 space-y-2" aria-label="Tests loading">{[0, 1, 2].map((i) => <div key={i} className="h-14 animate-pulse rounded-2xl bg-slate-100" />)}</div>}
+            {testsState === "error" && <p className="mt-2 text-xs font-semibold text-rose-600">Tests load hoyni. <button type="button" onClick={loadTests} className="underline">Abar try korun</button></p>}
+            {testsState === "ready" && tests.length === 0 && <p className="mt-2 text-xs text-slate-500">Kono active test nai — Test Catalog-e price diye activate korun.</p>}
+            {testsState === "ready" && tests.length > 0 && tq.trim() && results.length === 0 && <p className="mt-2 text-xs text-slate-500">Ei name/code-e active test pawa jayni.</p>}
             <div className="mt-2 space-y-2">
               {results.map((t) => (
                 <button key={t.id} onClick={() => { setCart([...cart, t]); setTq(""); }}

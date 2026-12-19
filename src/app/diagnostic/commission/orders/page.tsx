@@ -130,8 +130,7 @@ export default function CommissionBoard() {
               <div key={r.orderId} className={CARD + " !p-4 space-y-2"}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-sm font-bold">Memo {r.orderNo} <span className="text-xs font-normal text-slate-400">{new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dhaka"}).format(new Date(r.date))}</span></div>
-                    <div className="truncate text-xs text-slate-500">{r.patient}</div>
+                    <div className="text-sm font-bold">Memo {r.orderNo} <span className="text-xs font-normal text-slate-400">{new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dhaka"}).format(new Date(r.date))}</span></div>                    <div className="truncate text-xs text-slate-500">{r.patient}</div>
                   </div>
                   <div className="shrink-0 text-right">
                     <div className="text-lg font-black">{money(r.total)}</div>

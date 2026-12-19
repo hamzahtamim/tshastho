@@ -10,10 +10,12 @@ import {
   Zap, Stethoscope, Clock, Printer, Bookmark
 } from "lucide-react";
 import { useLanguage } from "@/i18n/LanguageProvider";
+import MedicineAutocomplete, { medicineFormShort } from "@/components/doctor/MedicineAutocomplete";
 
 const COMMON_TESTS = ["CBC", "Blood Sugar (F)", "Blood Sugar (R)", "Creatinine", "Lipid Profile", "ECG", "USG Whole Abdomen", "X-Ray Chest"];
 const COMMON_DIAGNOSES = ["Fever", "URTI", "Gastritis", "Diarrhea", "Hypertension", "Diabetes", "Allergic Rhinitis"];
-const DOSAGE_PRESETS = ["1+0+1", "1+1+1", "0+0+1", "1+0+0", "0+0+0"];
+const DOSAGE_PRESETS = ["1+0+1", "1+1+1", "0+0+1", "1+0+0", "0+1+0"];
+const FREQ_BN: Record<string,string> = { "1+0+1": "সকাল+রাত", "1+1+1": "সকাল+দুপুর+রাত", "0+0+1": "শুধু রাতে", "1+0+0": "শুধু সকালে", "0+1+0": "শুধু দুপুরে" };
 const DURATION_PRESETS = ["3 days", "5 days", "7 days", "10 days", "14 days", "1 month", "Continue"];
 const DOSAGE_FORMS = ["Tab", "Cap", "Syr", "Inj", "Drop", "Cream", "Inhaler", "Supp"];
 
@@ -72,7 +74,7 @@ function NewPrescriptionForm() {
   });
 
   const [items, setItems] = useState<any[]>([
-    { medicineName: "", strength: "", dosageForm: "", dosage: "", frequency: "", duration: "", quantity: "", beforeAfterMeal: "", instructions: "" },
+    { medicineName: "", strength: "", dosageForm: "", dosage: "", frequency: "", duration: "", quantity: "", beforeAfterMeal: "", instructions: "", generic: "", company: "", price: "" },
   ]);
 
   const [listeningField, setListeningField] = useState<string | null>(null);
@@ -161,7 +163,7 @@ function NewPrescriptionForm() {
   };
 
   const addItem = () => {
-    setItems([...items, { medicineName: "", strength: "", dosageForm: "", dosage: "", frequency: "", duration: "", quantity: "", beforeAfterMeal: "", instructions: "" }]);
+    setItems([...items, { medicineName: "", strength: "", dosageForm: "", dosage: "", frequency: "", duration: "", quantity: "", beforeAfterMeal: "", instructions: "", generic: "", company: "", price: "" }]);
     setTimeout(() => {
       const lastIndex = items.length;
       medicineInputRefs.current[lastIndex]?.focus();
@@ -236,31 +238,19 @@ function NewPrescriptionForm() {
   };
 
   
-  const [medQuery, setMedQuery] = useState("");
-  const [medResults, setMedResults] = useState<any[]>([]);
-  const [activeMed, setActiveMed] = useState<number | null>(null);
-  const FORM_MAP: Record<string, string> = { tablet: "Tab", capsule: "Cap", syrup: "Syr", suspension: "Syr", injection: "Inj", drop: "Drop", drops: "Drop", cream: "Cream", ointment: "Cream", inhaler: "Inhaler", suppository: "Supp" };
-  const pickMedicine = (idx: number, m: any) => {
-    const form = FORM_MAP[String(m.category || "").toLowerCase()] || "";
-    setItems(items.map((it, i) => i === idx ? { ...it, medicineName: m.name, strength: m.strength || it.strength, dosageForm: it.dosageForm || form } : it));
-    setActiveMed(null);
-    setMedResults([]);
-  };
   const [medSuggestions, setMedSuggestions] = useState<string[]>(MEDICINE_SUGGESTIONS);
-  useEffect(() => {
-    const q = medQuery.trim();
-    if (q.length < 2) return;
-    const t = setTimeout(async () => {
-      try {
-        const res = await fetch("/api/master-medicines", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q }) });
-        const data = await res.json();
-        setMedResults(data.medicines || []);
-        const names: string[] = [];
-        if (names.length) setMedSuggestions(Array.from(new Set(names)));
-      } catch {}
-    }, 300);
-    return () => clearTimeout(t);
-  }, [medQuery]);
+  const pickMedicine = (idx: number, m: any) => {
+    const form = medicineFormShort(m.form || m.category);
+    setItems((prev: any[]) => prev.map((it, i) => i === idx ? {
+      ...it,
+      medicineName: m.name,
+      strength: m.strength || it.strength,
+      dosageForm: form || it.dosageForm,
+      generic: m.generic || m.genericName || "",
+      company: m.company || m.manufacturer || "",
+      price: m.price != null ? String(m.price) : "",
+    } : it));
+  };
 
   const checkInteractions = async (): Promise<any[]> => {
     const names = items.map(i => i.medicineName.trim()).filter(Boolean);
@@ -504,25 +494,17 @@ function NewPrescriptionForm() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                   <div className="md:col-span-2">
                     <label className="text-xs font-bold text-slate-600 mb-1 block">{tr("px.8ecad55f", "Medicine Name *")}</label>
-                    <input 
-                      required 
-                      autoComplete="off"
-                      value={item.medicineName} 
-                      onChange={(e) => { updateItem(idx, "medicineName", e.target.value); setMedQuery(e.target.value); setActiveMed(idx); }}
-                      onKeyDown={(e) => handleKeyDown(e, idx)}
-                      ref={el => { medicineInputRefs.current[idx] = el; }}
-                      placeholder={tr("px.da3c4dcd", "e.g. Napa Extend, Seclo 20")} 
-                      className="w-full px-4 py-3 border border-slate-300 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500 outline-none" />
-                {activeMed === idx && medResults.length > 0 && item.medicineName.trim().length >= 2 && (
-                  <div className="mt-1 max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
-                    {medResults.slice(0, 12).map((m: any) => (
-                      <button key={m.id} type="button" onClick={() => pickMedicine(idx, m)} className="w-full text-left px-4 py-2.5 border-b border-slate-100 last:border-0 active:bg-blue-100">
-                        <div className="text-sm font-semibold text-slate-900">{m.name}{m.strength ? " " + m.strength : ""}</div>
-                        <div className="text-xs text-slate-500">{[m.genericName, m.category, m.manufacturer].filter(Boolean).join(" · ")}</div>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                    <MedicineAutocomplete
+                      value={item.medicineName}
+                      onChange={(v) => updateItem(idx, "medicineName", v)}
+                      onPick={(m) => pickMedicine(idx, m)}
+                    />
+                    {(item.generic || item.company) && (
+                      <div className="mt-1.5 text-xs text-slate-500">
+                        {[item.generic, item.company].filter(Boolean).join("  ·  ")}
+                        {item.price ? <span className="ml-2 font-bold text-teal-700">৳{Number(item.price).toFixed(2)}</span> : null}
+                      </div>
+                    )}
                   </div>
                   <div>
                     <label className="text-xs font-bold text-slate-600 mb-1 block">{tr("px.24d3e4fd", "Strength")}</label>
@@ -559,7 +541,7 @@ function NewPrescriptionForm() {
                       {DOSAGE_PRESETS.map(preset => (
                         <button key={preset} type="button" onClick={() => updateItem(idx, "frequency", preset)}
                           className={`flex-1 text-[10px] font-bold py-1 rounded border transition-colors ${item.frequency === preset ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-500 border-slate-200 hover:border-blue-300'}`}>
-                          {preset}
+                          {preset}<span className="block text-[9px] font-medium opacity-70">{FREQ_BN[preset] || ""}</span>
                         </button>
                       ))}
                     </div>
@@ -589,12 +571,12 @@ function NewPrescriptionForm() {
                 <div className="mb-4">
                   <label className="text-xs font-bold text-slate-600 mb-2 block">{tr("px.0ac903a3", "Meal Timing")}</label>
                   <div className="flex flex-wrap gap-2">
-                    {['30m Before', '1h Before', 'After meal', 'Empty stomach', 'Bedtime', 'Not applicable'].map((meal) => (
+                    {[['30m Before','খাওয়ার ৩০ মি. আগে'],['1h Before','খাওয়ার ১ ঘণ্টা আগে'],['After meal','খাওয়ার পরে'],['Empty stomach','খালি পেটে'],['Bedtime','রাতে ঘুমানোর আগে'],['Not applicable','প্রযোজ্য নয়']].map(([meal, mealBn]) => (
                       <button key={meal} type="button" onClick={() => updateItem(idx, "beforeAfterMeal", meal)}
                         className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-all ${
                           item.beforeAfterMeal === meal ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-slate-600 border-slate-300 hover:border-blue-400'
                         }`}>
-                        {meal}
+                        {mealBn} <span className="opacity-60 text-[10px]">{meal}</span>
                       </button>
                     ))}
                   </div>

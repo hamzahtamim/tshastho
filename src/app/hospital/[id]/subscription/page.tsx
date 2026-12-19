@@ -60,6 +60,7 @@ export default function HospitalSubscriptionPage() {
   }, [id]);
 
   const s = data?.subscription;
+  const act = async (body:any,msg:string)=>{ if(!window.confirm(msg))return; const r=await fetch(`/api/hospitals/${id}/subscription`,{method:"PATCH",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}); const d=await r.json().catch(()=>({})); if(!r.ok) setError(d.error||"Failed"); else window.location.reload(); };
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-6 pb-20">
@@ -100,6 +101,7 @@ export default function HospitalSubscriptionPage() {
             <Usage label="Branches" u={data.usage.branches} />
             <Usage label="Doctors" u={data.usage.doctors} />
             <Usage label="Staff" u={data.usage.staff} />
+            <div className="flex gap-2 pt-2">{s.status!=="CANCELLED" ? <button onClick={()=>act({action:"cancel"},"Cancel subscription? Features stop until reactivated.")} className="rounded-2xl border border-red-200 px-4 py-2 text-sm font-bold text-red-700">Cancel subscription</button> : <button onClick={()=>act({action:"reactivate"},"Reactivate with a 30-day trial period?")} className="rounded-2xl bg-blue-600 px-4 py-2 text-sm font-bold text-white">Reactivate</button>}</div>
           </div>
         </>
       )}
@@ -115,11 +117,11 @@ export default function HospitalSubscriptionPage() {
                 </p>
                 <p className="text-xs text-slate-500">
                   Branches {lim(p.maxBranches)} · Doctors {lim(p.maxDoctors)} · Staff {lim(p.maxStaff)}
-                </p>
+                </p><button onClick={()=>act({action:"changePlan",planId:p.id},`Switch to ${p.name} plan?`)} className="mt-2 rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">Choose {p.name}</button>
               </div>
             ))}
           </div>
-          <p className="mt-2 text-xs text-slate-500">To change your plan, contact Tshastho support.</p>
+          <p className="mt-2 text-xs text-slate-500">Choose a plan below. Paid invoices are handled by Tshastho support until online payment is configured.</p>
         </div>
       )}
 

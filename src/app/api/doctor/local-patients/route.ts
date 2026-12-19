@@ -32,9 +32,13 @@ export async function GET(req: Request) {
 
   const where: any = { doctorId: doctor.id };
   if (search) {
+    const qd = search.replace(/\D/g, '');
     where.OR = [
       { name: { contains: search, mode: 'insensitive' } },
       { phone: { contains: search } },
+      // +8801... diye khujle 01... save kora number-o milbe (shesh 10 digit)
+      ...(qd.length >= 10 ? [{ phone: { contains: qd.slice(-10) } }, { phone: { contains: '0' + qd.slice(-10) } }] : []),
+      ...(qd.length >= 3 && qd.length < 10 ? [{ phone: { contains: qd } }] : []),
     ];
   }
 

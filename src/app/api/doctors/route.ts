@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { PUBLIC_CACHE } from "@/lib/cache";
 import { prisma } from '@/lib/prisma';
+import { withConsistentFees, canonicalSpecialty, specialtyVariants, canonicalDistrict, districtVariants } from '@/lib/doctor-seo';
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -11,16 +12,19 @@ export async function GET(req: Request) {
   const minFee = url.searchParams.get('minFee');
   const maxFee = url.searchParams.get('maxFee');
   const sort = url.searchParams.get('sort') || 'rating';
-  const limit = Math.min(Number(url.searchParams.get('limit') || 50), 100);
+  const limit = Math.max(1, Math.min(Number(url.searchParams.get('limit')) || 50, 100));
   const lite = url.searchParams.get('lite') === '1';
   const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
 
   const mode = url.searchParams.get('mode') || 'all';
+  // Bookable = claimed + KYC approved (VERIFIED) + active doctor account.
+  // mode=booking must never return a PENDING/REJECTED doctor.
   const registeredCond = { user: { isActive: true, role: 'DOCTOR' } };
+  const bookableCond = { claimStatus: 'CLAIMED', verificationStatus: 'VERIFIED', user: { isActive: true, role: 'DOCTOR' } };
   const directoryCond = { claimStatus: { in: ['UNCLAIMED', 'PENDING'] as any } };
   const where: any = {
     AND: [
-      mode === 'booking' ? registeredCond : mode === 'directory' ? directoryCond : { OR: [registeredCond, directoryCond] },
+      mode === 'booking' ? bookableCond : mode === 'directory' ? directoryCond : { OR: [registeredCond, directoryCond] },
     ],
   };
 
@@ -33,10 +37,19 @@ export async function GET(req: Request) {
       { licenseNumber: { contains: q, mode: 'insensitive' } },
     ] });
   }
-  if (specialty) where.AND.push({ OR: [
-    { specialty: { contains: specialty, mode: 'insensitive' } },
-    { specialties: { some: { name: { contains: specialty, mode: 'insensitive' } } } },
-  ] });
+  if (specialty) {
+    // Canonical mapping: ?specialty=Medicine Specialist / internal-medicine
+    // / medicine all match the same doctors (exact alias spellings).
+    const canon = canonicalSpecialty(specialty.replace(/-/g, ' '));
+    const variants = specialtyVariants(canon.slug);
+    where.AND.push(variants.length ? { OR: variants.flatMap((v: string) => [
+      { specialty: { equals: v, mode: 'insensitive' } },
+      { specialties: { some: { name: { equals: v, mode: 'insensitive' } } } },
+    ]) } : { OR: [
+      { specialty: { contains: specialty, mode: 'insensitive' } },
+      { specialties: { some: { name: { contains: specialty, mode: 'insensitive' } } } },
+    ] });
+  }
   const hospital = (url.searchParams.get('hospital') || '').trim();
   if (hospital) where.AND.push({ OR: [
     { hospitalAffiliation: { contains: hospital, mode: 'insensitive' } },
@@ -48,7 +61,17 @@ export async function GET(req: Request) {
   if (minExp > 0) where.experience = { gte: minExp };
   const minRating = Number(url.searchParams.get('minRating'));
   if (minRating > 0) where.averageRating = { gte: minRating };
-  if (city) where.chamberAddress = { contains: city, mode: 'insensitive' };
+  if (city) {
+    const canonCity = canonicalDistrict(city.replace(/-/g, ' '));
+    where.AND.push({ OR: [
+      ...districtVariants(canonCity.slug).map((v: string) => ({ district: { equals: v, mode: 'insensitive' } })),
+      { chamberAddress: { contains: city, mode: 'insensitive' } },
+      { chambers: { some: { isActive: true, OR: [
+        { city: { contains: city, mode: 'insensitive' } },
+        { area: { contains: city, mode: 'insensitive' } },
+      ] } } },
+    ] });
+  }
   if (online) where.onlineAvailable = true;
   if (minFee || maxFee) {
     where.consultationFee = {};
@@ -71,17 +94,19 @@ export async function GET(req: Request) {
     include: {
       user: { select: { id: true, name: true, avatarUrl: true } },
       specialties: true,
+      chambers: { where: { isActive: true }, orderBy: { isPrimary: 'desc' } },
       ...(lite ? {} : {
         qualifications: { orderBy: { year: 'desc' }, take: 3 },
-        chambers: { where: { isActive: true }, orderBy: { isPrimary: 'desc' } },
       }),
     },
   });
 
   const out = doctors.map((d: any) => {
-    const isClaimed = d.claimStatus === 'CLAIMED' && !!d.userId;
-    const base: any = { ...d, isClaimed, displayName: d.user?.name || d.fullName || 'Doctor' };
-    if (!isClaimed) { delete base.bookingPhone; delete base.userId; }
+    const base: any = withConsistentFees({ ...d, displayName: d.user?.name || d.fullName || 'Doctor' });
+    // Non-bookable (directory or KYC pending/rejected): no booking phone,
+    // no license number, no user id. isClaimed in the payload = bookable
+    // (see withConsistentFees); isClaimedReal keeps the true claim state.
+    if (!base.isBookable) { delete base.bookingPhone; delete base.userId; delete base.licenseNumber; }
     return base;
   });
   return NextResponse.json({ success: true, doctors: out, count: out.length, total, page, pages: Math.ceil(total / limit) }, { headers: url.search ? { 'Cache-Control': 'no-store' } : PUBLIC_CACHE });
